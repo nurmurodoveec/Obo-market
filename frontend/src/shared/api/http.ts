@@ -29,6 +29,40 @@ export async function getJson<T>(
     credentials: 'same-origin',
     signal,
   })
+  return readJson(response, schema)
+}
+
+interface PostOptions {
+  /** The session's (or registration's) CSRF token; the API requires it on changes. */
+  csrfToken?: string
+  signal?: AbortSignal
+}
+
+/**
+ * POST a JSON body and validate the JSON answer against a schema.
+ * The API accepts changes only as JSON from the shop's own origin, with the cookie it set.
+ */
+export async function postJson<T>(
+  path: string,
+  payload: unknown,
+  schema: Parser<T>,
+  { csrfToken, signal }: PostOptions = {},
+): Promise<T> {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
+    },
+    body: JSON.stringify(payload),
+    credentials: 'same-origin',
+    signal,
+  })
+  return readJson(response, schema)
+}
+
+async function readJson<T>(response: Response, schema: Parser<T>): Promise<T> {
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) {
     const code = readErrorCode(body) ?? 'REQUEST_FAILED'
