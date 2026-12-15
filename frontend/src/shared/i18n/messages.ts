@@ -140,7 +140,6 @@ const uz = {
   'checkout.busy': 'So‘rovlar ko‘p. Biroz kutib, qayta urinib ko‘ring.',
   'checkout.failed': 'So‘rov bajarilmadi. Qayta urinib ko‘ring.',
   'checkout.staff': 'Saytda buyurtma berish mehmonlar va mijozlar uchun mavjud.',
-  'checkout.paymentStep': 'To‘lov bosqichi ochildi. To‘lov sahifasi tayyorlanmoqda.',
   'order.done.title': 'Buyurtma qabul qilindi',
   'order.done.next':
     'Raqamni xodimga ko‘rsating. Avtoturargoh, yetkazish yoki arava uchun do‘kon bilan kelishishni kuting.',
@@ -161,6 +160,30 @@ const uz = {
   'order.status.ISSUED': 'Topshirildi',
   'order.status.COMPLETED': 'Yakunlangan',
   'order.status.CANCELLED': 'Bekor qilingan',
+  'payment.title': 'Buyurtma uchun to‘lov',
+  'payment.instructions':
+    'QR-kodni bank ilovangizda skanerlang. Ko‘rsatilgan summani qo‘lda kiriting va ilova imkon bersa, buyurtma raqamini yozing.',
+  'payment.final': 'Buyurtmani yakuniy tasdiqlash',
+  'payment.viewOrder': 'Buyurtmani ko‘rish',
+  'payment.openImage': 'Asl rasmni ochish',
+  'payment.download': 'Rasmni saqlash',
+  'payment.qrAlt': 'To‘lov QR-kodi',
+  'payment.amount': 'To‘lov summasi',
+  'payment.recipient': 'Qabul qiluvchi',
+  'payment.confirmBy': 'Tasdiqlash muddati',
+  'payment.expired':
+    'Bu buyurtmani tasdiqlash muddati tugagan. To‘lagan bo‘lsangiz, qayta to‘lashdan oldin buyurtma raqami bilan do‘konga murojaat qiling.',
+  'payment.unavailable':
+    'To‘lov QR-kodi mavjud emas. To‘lagan bo‘lsangiz, buyurtmani yakuniy tasdiqlab, raqamini do‘konga yuborishingiz mumkin.',
+  'payment.status.PENDING': 'Tasdig‘ingiz kutilmoqda',
+  'payment.status.EXPIRED': 'Muddati tugagan',
+  'payment.status.FINALIZED': 'Buyurtma yuborilgan',
+  'payment.nextStep':
+    'Summani tasdiqlasangiz, to‘lov QR-kodi ochiladi. Buyurtma keyingi ekranda yakunlanadi.',
+  'payment.confirmCart': 'Buyurtmani tasdiqlash',
+  'payment.availabilityChanged':
+    'To‘lov QR-kodi hozir mavjud emas. Buyurtmani tekshirib, qayta yuboring.',
+  'payment.signIn': 'To‘lov sahifasini ko‘rish uchun hisobingizga kiring.',
 } as const
 
 export type MessageKey = keyof typeof uz
@@ -296,7 +319,6 @@ const uzc: Messages = {
   'checkout.busy': 'Сўровлар кўп. Бироз кутиб, қайта уриниб кўринг.',
   'checkout.failed': 'Сўров бажарилмади. Қайта уриниб кўринг.',
   'checkout.staff': 'Сайтда буюртма бериш меҳмонлар ва мижозлар учун мавжуд.',
-  'checkout.paymentStep': 'Тўлов босқичи очилди. Тўлов саҳифаси тайёрланмоқда.',
   'order.done.title': 'Буюртма қабул қилинди',
   'order.done.next':
     'Рақамни ходимга кўрсатинг. Автотураргоҳ, етказиш ёки арава учун дўкон билан келишишни кутинг.',
@@ -317,6 +339,30 @@ const uzc: Messages = {
   'order.status.ISSUED': 'Топширилди',
   'order.status.COMPLETED': 'Якунланган',
   'order.status.CANCELLED': 'Бекор қилинган',
+  'payment.title': 'Буюртма учун тўлов',
+  'payment.instructions':
+    'QR-кодни банк иловангизда сканерланг. Кўрсатилган суммани қўлда киритинг ва илова имкон берса, буюртма рақамини ёзинг.',
+  'payment.final': 'Буюртмани якуний тасдиқлаш',
+  'payment.viewOrder': 'Буюртмани кўриш',
+  'payment.openImage': 'Асл расмни очиш',
+  'payment.download': 'Расмни сақлаш',
+  'payment.qrAlt': 'Тўлов QR-коди',
+  'payment.amount': 'Тўлов суммаси',
+  'payment.recipient': 'Қабул қилувчи',
+  'payment.confirmBy': 'Тасдиқлаш муддати',
+  'payment.expired':
+    'Бу буюртмани тасдиқлаш муддати тугаган. Тўлаган бўлсангиз, қайта тўлашдан олдин буюртма рақами билан дўконга мурожаат қилинг.',
+  'payment.unavailable':
+    'Тўлов QR-коди мавжуд эмас. Тўлаган бўлсангиз, буюртмани якуний тасдиқлаб, рақамини дўконга юборишингиз мумкин.',
+  'payment.status.PENDING': 'Тасдиғингиз кутилмоқда',
+  'payment.status.EXPIRED': 'Муддати тугаган',
+  'payment.status.FINALIZED': 'Буюртма юборилган',
+  'payment.nextStep':
+    'Суммани тасдиқласангиз, тўлов QR-коди очилади. Буюртма кейинги экранда якунланади.',
+  'payment.confirmCart': 'Буюртмани тасдиқлаш',
+  'payment.availabilityChanged':
+    'Тўлов QR-коди ҳозир мавжуд эмас. Буюртмани текшириб, қайта юборинг.',
+  'payment.signIn': 'Тўлов саҳифасини кўриш учун ҳисобингизга киринг.',
 }
 
 const ru: Messages = {
@@ -449,7 +495,6 @@ const ru: Messages = {
   'checkout.busy': 'Слишком много запросов. Немного подождите и повторите.',
   'checkout.failed': 'Не удалось выполнить запрос. Повторите попытку.',
   'checkout.staff': 'Заказы через сайт доступны гостям и клиентам.',
-  'checkout.paymentStep': 'Открыт этап оплаты. Страница оплаты готовится.',
   'order.done.title': 'Заказ принят',
   'order.done.next':
     'Покажите номер сотруднику. Для парковки, доставки или тележки дождитесь согласования с магазином.',
@@ -470,6 +515,30 @@ const ru: Messages = {
   'order.status.ISSUED': 'Выдан',
   'order.status.COMPLETED': 'Завершён',
   'order.status.CANCELLED': 'Отменён',
+  'payment.title': 'Оплата заказа',
+  'payment.instructions':
+    'Отсканируйте QR-код в приложении банка. Введите указанную сумму вручную и добавьте номер заказа, если приложение это позволяет.',
+  'payment.final': 'Окончательно подтвердить заказ',
+  'payment.viewOrder': 'Посмотреть заказ',
+  'payment.openImage': 'Открыть оригинал',
+  'payment.download': 'Сохранить изображение',
+  'payment.qrAlt': 'Платёжный QR-код',
+  'payment.amount': 'Сумма к оплате',
+  'payment.recipient': 'Получатель',
+  'payment.confirmBy': 'Подтвердите до',
+  'payment.expired':
+    'Срок подтверждения заказа истёк. Если вы уже оплатили, свяжитесь с магазином и сообщите номер заказа, прежде чем платить повторно.',
+  'payment.unavailable':
+    'Платёжный QR-код недоступен. Если вы уже оплатили, вы можете окончательно подтвердить заказ и сообщить его номер магазину.',
+  'payment.status.PENDING': 'Ожидает вашего подтверждения',
+  'payment.status.EXPIRED': 'Срок истёк',
+  'payment.status.FINALIZED': 'Заказ отправлен',
+  'payment.nextStep':
+    'После подтверждения суммы откроется платёжный QR. Заказ завершается на следующем экране.',
+  'payment.confirmCart': 'Подтвердить заказ',
+  'payment.availabilityChanged':
+    'Платёжный QR сейчас недоступен. Проверьте заказ и отправьте его снова.',
+  'payment.signIn': 'Войдите в аккаунт, чтобы открыть страницу оплаты.',
 }
 
 const en: Messages = {
@@ -602,7 +671,6 @@ const en: Messages = {
   'checkout.busy': 'Too many requests. Wait a moment and try again.',
   'checkout.failed': 'The request could not be completed. Please try again.',
   'checkout.staff': 'Guests and customers can place orders through the website.',
-  'checkout.paymentStep': 'The payment step was opened. The payment page is being prepared.',
   'order.done.title': 'Order received',
   'order.done.next':
     'Show this number to a staff member. For parking, delivery or trolley pickup, wait for confirmation from the shop.',
@@ -623,6 +691,30 @@ const en: Messages = {
   'order.status.ISSUED': 'Issued',
   'order.status.COMPLETED': 'Completed',
   'order.status.CANCELLED': 'Cancelled',
+  'payment.title': 'Pay for your order',
+  'payment.instructions':
+    'Scan the QR code in your banking app. Enter the amount shown here manually and include the order number if your app allows it.',
+  'payment.final': 'Finalize order',
+  'payment.viewOrder': 'View order',
+  'payment.openImage': 'Open original image',
+  'payment.download': 'Save image',
+  'payment.qrAlt': 'Payment QR code',
+  'payment.amount': 'Amount to pay',
+  'payment.recipient': 'Recipient',
+  'payment.confirmBy': 'Confirm by',
+  'payment.expired':
+    'This checkout has expired. If you already paid, contact the shop with your order number before paying again.',
+  'payment.unavailable':
+    'The payment QR is unavailable. If you already paid, you can still finalize this order and share its number with the shop.',
+  'payment.status.PENDING': 'Awaiting your confirmation',
+  'payment.status.EXPIRED': 'Expired',
+  'payment.status.FINALIZED': 'Order submitted',
+  'payment.nextStep':
+    'Confirming the amount opens the payment QR. The order is completed on the next screen.',
+  'payment.confirmCart': 'Confirm order',
+  'payment.availabilityChanged':
+    'The payment QR is currently unavailable. Review the order and submit it again.',
+  'payment.signIn': 'Sign in to open the payment page.',
 }
 
 export const MESSAGES: Record<Lang, Messages> = { uz, uzc, ru, en }

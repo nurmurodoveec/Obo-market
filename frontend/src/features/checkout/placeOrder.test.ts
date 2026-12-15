@@ -71,12 +71,16 @@ function answers(...responses: Array<Response | Error>) {
   return fetchMock
 }
 
-function place(shown: Quote = quote({ canSubmit: false, quoteToken: null, expiresAt: null })) {
+function place(
+  shown: Quote = quote({ canSubmit: false, quoteToken: null, expiresAt: null }),
+  payFirst = false,
+) {
   const remembered: Array<Attempt | null> = []
   const outcome = placeOrder({
     lines,
     fulfillment,
     shown,
+    payFirst,
     context: context(),
     remember: (attempt) => remembered.push(attempt),
     newRequestKey: () => KEY,
@@ -137,10 +141,24 @@ describe('placeOrder', () => {
     expect(remembered.at(-1)).toBeNull()
   })
 
-  it('reports the payment step for a customer who pays first', async () => {
-    answers(ok(quote()), ok({ outcome: 'PAYMENT', id: order.id }, 201))
+  it('insists on the payment step for a customer who was told they pay first', async () => {
+    const fetchMock = answers(ok(quote()), ok({ outcome: 'PAYMENT', id: order.id }, 201))
 
-    await expect(place().outcome).resolves.toEqual({ kind: 'payment', id: order.id })
+    const { outcome, remembered } = place(undefined, true)
+
+    await expect(outcome).resolves.toEqual({ kind: 'payment', id: order.id })
+    const attempt = { quoteToken: 'q'.repeat(43), requestKey: KEY, requirePaymentQr: true }
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual(attempt)
+    expect(remembered).toEqual([attempt, null])
+  })
+
+  it('orders nothing when the shop switched the payment QR off in the meantime', async () => {
+    answers(ok(quote()), error(409, 'PAYMENT_QR_UNAVAILABLE'))
+
+    await expect(place(undefined, true).outcome).resolves.toEqual({
+      kind: 'refused',
+      reason: 'qr',
+    })
   })
 
   it.each([

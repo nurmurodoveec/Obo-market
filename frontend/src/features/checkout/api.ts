@@ -34,6 +34,11 @@ export interface Attempt {
   quoteToken: string
   /** Chosen once per attempt; a retry must reuse it. */
   requestKey: string
+  /**
+   * Set when the customer was told they would pay by QR first: the order must then never be
+   * created without that step, even if the shop switched the QR off in the meantime.
+   */
+  requirePaymentQr?: true
 }
 
 export function submitOrder(attempt: Attempt, csrfToken: string): Promise<SubmitResult> {

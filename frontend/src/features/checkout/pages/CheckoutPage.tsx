@@ -1,11 +1,12 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import type { User } from '@/features/auth/model'
 import { useSession } from '@/features/auth/session'
 import type { ContextSource } from '@/features/cart/api'
 import type { Quote, QuoteItem } from '@/features/cart/model'
 import { useCartQuote, useCheckoutContext } from '@/features/cart/queries'
 import { cart, useCartLines, type CartLine } from '@/features/cart/store'
+import { useCurrentPayment } from '@/features/payment/queries'
 import { useI18n } from '@/shared/i18n/I18nProvider'
 import type { MessageKey } from '@/shared/i18n/messages'
 import { formatUzs } from '@/shared/lib/money'
@@ -19,7 +20,7 @@ import {
   type FulfillmentField,
   type FulfillmentForm,
 } from '../model'
-import { placeOrder, retryAttempt, type Outcome } from '../placeOrder'
+import { placeOrder, retryAttempt, type Outcome, type Refusal } from '../placeOrder'
 import { readAttempt, writeAttempt, writePlacedOrder } from '../storage'
 import styles from './CheckoutPage.module.css'
 
@@ -68,9 +69,10 @@ interface CheckoutProps {
   context: ContextSource
 }
 
-const REFUSALS: Record<'expired' | 'busy' | 'failed', MessageKey> = {
+const REFUSALS: Record<Exclude<Refusal, 'phone'>, MessageKey> = {
   expired: 'checkout.expired',
   busy: 'checkout.busy',
+  qr: 'payment.availabilityChanged',
   failed: 'checkout.failed',
 }
 
@@ -78,6 +80,9 @@ function Checkout({ buyer, user, lines, context }: CheckoutProps) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const cartQuote = useCartQuote(lines)
+  /** For a customer: whether they pay by QR first, and a payment step they already opened. */
+  const payment = useCurrentPayment()
+  const payFirst = payment.data?.qrEnabled === true
   const formRef = useRef<HTMLFormElement>(null)
   const [form, setForm] = useState<FulfillmentForm>({
     deliveryMethod: 'STORE',
@@ -126,7 +131,7 @@ function Checkout({ buyer, user, lines, context }: CheckoutProps) {
         setNotice('checkout.cartProblem')
         return
       case 'payment':
-        setNotice('checkout.paymentStep')
+        void navigate(`/payment/${outcome.id}`, { replace: true })
         return
       case 'unknown':
         setNotice('checkout.unknown')
@@ -138,6 +143,7 @@ function Checkout({ buyer, user, lines, context }: CheckoutProps) {
           focusFirstProblem()
         } else {
           setNotice(REFUSALS[outcome.reason])
+          if (outcome.reason === 'qr') void payment.refetch()
         }
     }
   }
@@ -149,7 +155,7 @@ function Checkout({ buyer, user, lines, context }: CheckoutProps) {
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (working || !shown) return
+    if (working || !shown || payment.isLoading) return
     if (attempt) {
       setWorking(true)
       void retryAttempt(attempt, context, remember).then(settle)
@@ -168,6 +174,7 @@ function Checkout({ buyer, user, lines, context }: CheckoutProps) {
       fulfillment: toFulfillment(form),
       shown,
       context,
+      payFirst,
       remember,
     }).then(settle)
   }
@@ -206,6 +213,13 @@ function Checkout({ buyer, user, lines, context }: CheckoutProps) {
         )}
       </div>
     )
+
+  // One payment step at a time: an open one is finished before another checkout starts.
+  if (payment.data?.id && !attempt && !working) {
+    return <Navigate to={`/payment/${payment.data.id}`} replace />
+  }
+  // Until it is known whether this customer pays first, the button cannot say what it does.
+  const ready = shown !== undefined && !payment.isLoading
 
   return (
     <form ref={formRef} className={styles.layout} onSubmit={submit} noValidate>
@@ -278,17 +292,19 @@ function Checkout({ buyer, user, lines, context }: CheckoutProps) {
             {t('checkout.fixCart')}
           </Link>
         ) : (
-          <button type="submit" className={styles.submit} disabled={working || !shown}>
+          <button type="submit" className={styles.submit} disabled={working || !ready}>
             {working
               ? t('checkout.submitting')
               : attempt
                 ? t('checkout.retry')
                 : reviewed
                   ? t('checkout.confirmChanged')
-                  : t('checkout.submit')}
+                  : payFirst
+                    ? t('payment.confirmCart')
+                    : t('checkout.submit')}
           </button>
         )}
-        <p className={styles.privacy}>{t('order.notPayment')}</p>
+        <p className={styles.privacy}>{t(payFirst ? 'payment.nextStep' : 'order.notPayment')}</p>
       </aside>
     </form>
   )

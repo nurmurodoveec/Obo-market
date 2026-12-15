@@ -5,6 +5,7 @@ import { useI18n } from '@/shared/i18n/I18nProvider'
 import { formatDateTime } from '@/shared/lib/date'
 import { formatUzs } from '@/shared/lib/money'
 import { fetchGuestOrder } from '../api'
+import { OrderNumber } from '../components/OrderNumber'
 import { readPlacedOrder } from '../storage'
 import styles from './OrderPlacedPage.module.css'
 
@@ -12,7 +13,6 @@ import styles from './OrderPlacedPage.module.css'
 export function OrderPlacedPage() {
   const { t } = useI18n()
   const [order] = useState(readPlacedOrder)
-  const [copied, setCopied] = useState(false)
   // A guest can ask how their order is doing; a customer will find it in their account.
   const current = useQuery({
     queryKey: ['order', 'guest', order?.publicToken],
@@ -22,29 +22,13 @@ export function OrderPlacedPage() {
 
   if (!order) return <Navigate to="/catalog" replace />
 
-  const copy = () => {
-    void navigator.clipboard
-      .writeText(order.number)
-      .then(() => setCopied(true))
-      .catch(() => setCopied(false))
-  }
-  const [prefix, digits = ''] = order.number.split('-')
-
   return (
     <section className={`page ${styles.page}`}>
       <div className={styles.card}>
         <h1>{t('order.done.title')}</h1>
         <div className={styles.number}>
           <p>{t('order.number')}</p>
-          <strong aria-label={order.number}>
-            <span>{prefix}</span>
-            {(digits.match(/.{1,4}/g) ?? []).map((group, index) => (
-              <span key={index}>{group}</span>
-            ))}
-          </strong>
-          <button type="button" onClick={copy} aria-live="polite">
-            {copied ? t('order.copied') : t('order.copy')}
-          </button>
+          <OrderNumber number={order.number} />
         </div>
         <dl className={styles.facts}>
           <div>
