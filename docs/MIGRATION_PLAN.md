@@ -18,7 +18,7 @@ route group at a time and can move back.
 |---|---|---|---|
 | 0 | Foundation: repository, docs, CI, schema baseline, frontend shell | Everything else builds on it | Done |
 | 1 | Catalog (public read) | Read-only, no money movement, most traffic | Built and tested; shadow comparison and switch not done |
-| 2 | Identity | Every protected module needs it | — |
+| 2 | Identity | Every protected module needs it | Sign-in, session, sign-out built and tested; registration, password change, accounts and roles not yet |
 | 3 | Catalog management, import, media | Admin writes for module 1 | — |
 | 4 | Ordering: quote, checkout, orders | Core revenue path; needs 1–2 | — |
 | 5 | Payment and finance | Depends on orders | — |

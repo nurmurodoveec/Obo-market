@@ -54,6 +54,15 @@ Modules, in migration order (endpoint counts are from the current system):
 | `settings` | Shop settings, exports, notifications, audit log | 7 |
 | `common` | Error model, money, pagination, clock | — |
 
+### Signed-in requests
+
+`identity` owns accounts and sessions. A controller method that needs a signed-in user is marked
+`@RequireSession` (optionally with roles) and takes an `AuthenticatedSession` parameter. One
+interceptor guards every `/api` call in a fixed order: a request that changes something must come
+from the shop's own origin as JSON; a marked method needs a live session; a changing request with a
+session must repeat that session's CSRF token. Controllers never read cookies or check tokens
+themselves. See [adr/0004-sessions-compatible-with-the-running-system.md](adr/0004-sessions-compatible-with-the-running-system.md).
+
 ## Database
 
 PostgreSQL 16. The schema is **kept as it is** during the migration: 41 tables, snake_case names.
