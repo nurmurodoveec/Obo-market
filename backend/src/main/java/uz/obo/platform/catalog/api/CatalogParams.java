@@ -8,6 +8,7 @@ import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
 import uz.obo.platform.common.pack.SaleUnit;
 import uz.obo.platform.common.page.PageQuery;
+import uz.obo.platform.common.web.PageParams;
 import uz.obo.platform.common.web.QueryParams;
 import uz.obo.platform.common.web.Uuids;
 
@@ -17,15 +18,8 @@ import uz.obo.platform.common.web.Uuids;
  */
 final class CatalogParams {
 
-  static final int DEFAULT_PAGE_SIZE = 24;
-  static final int MAX_PAGE_SIZE = 100;
   static final int MAX_SEARCH_LENGTH = 200;
 
-  /** Deep pages are refused: reading them costs the database more than any buyer gains. */
-  static final long MAX_OFFSET = 1_000_000;
-
-  private static final Pattern PAGE = Pattern.compile("[1-9][0-9]{0,6}");
-  private static final Pattern PAGE_SIZE = Pattern.compile("[1-9][0-9]{0,2}");
   private static final Pattern QUANTITY = Pattern.compile("[1-9][0-9]{0,9}");
   private static final Pattern CONTROL_CHARACTER = Pattern.compile("[\\u0000-\\u001f\\u007f]");
   // The whitespace the existing API trims: Java's strip() plus no-break spaces and the BOM.
@@ -42,14 +36,12 @@ final class CatalogParams {
 
   /** {@code page}, {@code limit}, {@code query}, {@code category} and {@code active=true}. */
   static ProductSearch productSearch(QueryParams query) {
-    int page = query.get("page").map(value -> number(value, PAGE)).orElse(1);
-    int limit = query.get("limit").map(value -> number(value, PAGE_SIZE)).orElse(DEFAULT_PAGE_SIZE);
+    PageQuery pageQuery = PageParams.of(query);
     Optional<String> text = query.get("query").map(CatalogParams::searchText);
     Optional<UUID> categoryId = query.get("category").map(CatalogParams::uuid);
     boolean activeIsValid = query.get("active").map("true"::equals).orElse(true);
 
-    PageQuery pageQuery = new PageQuery(page, limit);
-    if (limit > MAX_PAGE_SIZE || pageQuery.offset() > MAX_OFFSET || !activeIsValid) {
+    if (!activeIsValid) {
       throw invalid();
     }
     return new ProductSearch(
@@ -73,13 +65,6 @@ final class CatalogParams {
 
   static UUID uuid(String value) {
     return Uuids.parse(value);
-  }
-
-  private static int number(String value, Pattern form) {
-    if (!form.matcher(value).matches()) {
-      throw invalid();
-    }
-    return Integer.parseInt(value);
   }
 
   private static String searchText(String value) {

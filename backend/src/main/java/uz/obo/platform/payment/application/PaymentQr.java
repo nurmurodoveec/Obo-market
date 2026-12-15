@@ -64,12 +64,47 @@ public class PaymentQr {
     }
   }
 
+  /** Why the payment QR cannot be shown, or that it can. */
+  public enum State {
+    /** No image has been uploaded. */
+    NOT_CONFIGURED,
+    /** The stored image is not the one the owner approved. */
+    UNVERIFIED,
+    /** The administrator has switched the payment QR off. */
+    DISABLED,
+    ACTIVE
+  }
+
+  /**
+   * @param qr the image to pay with; present exactly when {@code state} is {@link State#ACTIVE}
+   */
+  public record Status(State state, Optional<ActiveQr> qr) {}
+
+  /**
+   * Whether the payment QR can be shown right now and, if not, why. Must be called inside a
+   * transaction; the setting cannot change until that transaction ends.
+   */
+  public Status status() {
+    QrAssets.Setting setting = assets.lock();
+    if (setting.asset().isEmpty()) {
+      return new Status(State.NOT_CONFIGURED, Optional.empty());
+    }
+    QrAsset asset = setting.asset().get();
+    if (!settings.approvedQrHash().filter(asset.sha256()::equals).isPresent()) {
+      return new Status(State.UNVERIFIED, Optional.empty());
+    }
+    if (!setting.enabled()) {
+      return new Status(State.DISABLED, Optional.empty());
+    }
+    return new Status(State.ACTIVE, Optional.of(ActiveQr.of(asset)));
+  }
+
   /**
    * The image to pay with, if the payment step is on. Must be called inside a transaction; the
    * setting cannot change until that transaction ends.
    */
   public Optional<ActiveQr> active() {
-    return settings.approvedQrHash().flatMap(assets::lockEnabledAsset).map(ActiveQr::of);
+    return settings.approvedQrHash().isEmpty() ? Optional.empty() : status().qr();
   }
 
   /**

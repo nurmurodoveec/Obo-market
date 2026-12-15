@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Obo ordering API (checkout, orders and the payment step)
+  title: Obo ordering API (checkout, the payment step and a customer's orders)
   version: 1.0.0
   description: >
     Checkout for guests and signed-in customers. A customer checks out under their session and
@@ -283,6 +283,143 @@ paths:
         '403': { $ref: '#/components/responses/AccountError' }
         '404': { $ref: '#/components/responses/AccountError' }
         '503': { $ref: '#/components/responses/AccountError' }
+  /api/account/orders:
+    get:
+      operationId: accountOrders
+      summary: The signed-in customer's orders, newest first
+      description: Includes orders staff placed for the customer.
+      parameters:
+        - { name: page, in: query, required: false, schema: { type: string, pattern: '^[1-9][0-9]{0,6}$' } }
+        - { name: limit, in: query, required: false, schema: { type: string, pattern: '^[1-9][0-9]{0,2}$' }, description: 24 by default; at most 100. }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, pagination]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 100
+                    items: { $ref: '#/components/schemas/OrderSummary' }
+                  pagination:
+                    type: object
+                    additionalProperties: false
+                    required: [page, limit, total, totalPages]
+                    properties:
+                      page: { type: integer, minimum: 1 }
+                      limit: { type: integer, minimum: 1, maximum: 100 }
+                      total: { type: integer, minimum: 0 }
+                      totalPages: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/AccountError' }
+        '401': { $ref: '#/components/responses/AccountError' }
+        '403': { $ref: '#/components/responses/AccountError' }
+  /api/account/orders/{id}:
+    get:
+      operationId: accountOrder
+      summary: One of the customer's orders, as it was agreed
+      description: >
+        Product names, packaging and prices are the ones recorded when the order was placed. An
+        order staff corrected shows the lines of its current revision.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [item]
+                properties:
+                  item: { $ref: '#/components/schemas/OrderDetail' }
+        '400': { $ref: '#/components/responses/AccountError' }
+        '401': { $ref: '#/components/responses/AccountError' }
+        '403': { $ref: '#/components/responses/AccountError' }
+        '404': { $ref: '#/components/responses/AccountError' }
+  /api/account/orders/{orderId}/payment-qr:
+    get:
+      operationId: accountOrderPaymentQr
+      summary: Whether this order can be paid by the payment QR right now
+      description: >
+        Only for an order the customer placed themselves that is not cancelled; otherwise 404.
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [available, asset]
+                    properties:
+                      available: { type: boolean, enum: [true] }
+                      asset: { $ref: '#/components/schemas/QrAsset' }
+                  - type: object
+                    additionalProperties: false
+                    required: [available, reason]
+                    properties:
+                      available: { type: boolean, enum: [false] }
+                      reason:
+                        type: string
+                        enum: [NOT_CONFIGURED, UNVERIFIED, DISABLED]
+                        description: >
+                          No image uploaded; the stored image is not the approved one; or the
+                          payment QR is switched off.
+        '400': { $ref: '#/components/responses/AccountError' }
+        '401': { $ref: '#/components/responses/AccountError' }
+        '403': { $ref: '#/components/responses/AccountError' }
+        '404': { $ref: '#/components/responses/AccountError' }
+  /api/account/orders/{orderId}/payment-qr/image/{assetId}:
+    get:
+      operationId: accountOrderPaymentQrImage
+      summary: The payment QR for an order, as a picture
+      description: '`.../download/{assetId}` serves the same file as an attachment.'
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string } }
+        - { name: assetId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The PNG file.
+          headers:
+            ETag: { schema: { type: string } }
+            Content-Disposition: { schema: { type: string } }
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/AccountError' }
+        '401': { $ref: '#/components/responses/AccountError' }
+        '403': { $ref: '#/components/responses/AccountError' }
+        '404': { $ref: '#/components/responses/AccountError' }
+        '503': { $ref: '#/components/responses/AccountError' }
+  /api/account/orders/{orderId}/payment-qr/download/{assetId}:
+    get:
+      operationId: accountOrderPaymentQrDownload
+      summary: The same picture as a file to save
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string } }
+        - { name: assetId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The PNG file, as an attachment.
+          headers:
+            ETag: { schema: { type: string } }
+            Content-Disposition: { schema: { type: string } }
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/AccountError' }
+        '401': { $ref: '#/components/responses/AccountError' }
+        '403': { $ref: '#/components/responses/AccountError' }
+        '404': { $ref: '#/components/responses/AccountError' }
+        '503': { $ref: '#/components/responses/AccountError' }
   /api/payment-qr/availability:
     get:
       operationId: paymentQrAvailability
@@ -360,20 +497,103 @@ components:
         status: { type: string, enum: [PENDING, EXPIRED, FINALIZED] }
         quote: { $ref: '#/components/schemas/Quote' }
         asset:
-          type: object
+          allOf: [{ $ref: '#/components/schemas/QrAsset' }]
           nullable: true
-          additionalProperties: false
-          required: [id, sha256, sizeBytes, width, height, createdAt]
           description: >
             The QR image to pay with. Null unless the step is pending and this image is still the
             shop's active payment QR.
+    QrAsset:
+      type: object
+      additionalProperties: false
+      required: [id, sha256, sizeBytes, width, height, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        sha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+        sizeBytes: { type: integer, minimum: 1 }
+        width: { type: integer, minimum: 1 }
+        height: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+    OrderOrigin: { type: string, enum: [GUEST, CUSTOMER, EMPLOYEE, ADMIN] }
+    OrderSummary:
+      type: object
+      additionalProperties: false
+      required: [id, number, totalUzs, currency, deliveryMethod, status, createdAt, origin]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, minLength: 1, maxLength: 40 }
+        totalUzs: { $ref: '#/components/schemas/Uzs' }
+        currency: { type: string, enum: [UZS] }
+        deliveryMethod: { $ref: '#/components/schemas/DeliveryMethod' }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        createdAt: { type: string, format: date-time }
+        origin: { $ref: '#/components/schemas/OrderOrigin' }
+    OrderDetail:
+      type: object
+      additionalProperties: false
+      required: [id, number, totalUzs, currency, deliveryMethod, status, createdAt, origin, currentRevision, fulfillment, items]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, minLength: 1, maxLength: 40 }
+        totalUzs: { $ref: '#/components/schemas/Uzs' }
+        currency: { type: string, enum: [UZS] }
+        deliveryMethod: { $ref: '#/components/schemas/DeliveryMethod' }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        createdAt: { type: string, format: date-time }
+        origin: { $ref: '#/components/schemas/OrderOrigin' }
+        currentRevision: { type: integer, minimum: 1 }
+        inventoryWorkflow: { type: string, enum: [LEGACY, V5] }
+        fulfillment: { $ref: '#/components/schemas/StoredFulfillment' }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/OrderItem' }
+    StoredFulfillment:
+      type: object
+      additionalProperties: false
+      required: [deliveryMethod, contactName, contactPhone, carNumber, deliveryAddress, deliveryDetails, note]
+      properties:
+        deliveryMethod: { $ref: '#/components/schemas/DeliveryMethod' }
+        contactName: { type: string }
+        contactPhone: { type: string, nullable: true }
+        carNumber: { type: string, nullable: true }
+        deliveryAddress: { type: string, nullable: true }
+        deliveryDetails: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        requestedAt: { type: string, format: date-time }
+    OrderItem:
+      type: object
+      additionalProperties: false
+      required: [productId, sku, nameRu, nameUz, packType, piecesPerBox, blocksPerBox, piecesPerBlock, unit, quantity, unitPriceUzs, lineTotalUzs, fulfilledQuantity, fulfillmentSource]
+      description: The product as it was when the order was placed.
+      properties:
+        productId: { type: string, format: uuid }
+        sku: { type: string }
+        nameRu: { type: string }
+        nameUz: { type: string }
+        nameEn: { type: string }
+        nameUzc: { type: string }
+        variantId: { type: string, format: uuid }
+        variant:
+          type: object
+          additionalProperties: false
+          required: [id, kind, nameRu, nameUz, nameUzc, nameEn]
           properties:
             id: { type: string, format: uuid }
-            sha256: { type: string, pattern: '^[a-f0-9]{64}$' }
-            sizeBytes: { type: integer, minimum: 1 }
-            width: { type: integer, minimum: 1 }
-            height: { type: integer, minimum: 1 }
-            createdAt: { type: string, format: date-time }
+            kind: { type: string, nullable: true }
+            nameRu: { type: string, nullable: true }
+            nameUz: { type: string, nullable: true }
+            nameUzc: { type: string, nullable: true }
+            nameEn: { type: string, nullable: true }
+        packType: { type: string, enum: [A, B] }
+        piecesPerBox: { type: integer, minimum: 1 }
+        blocksPerBox: { type: integer, nullable: true }
+        piecesPerBlock: { type: integer, nullable: true }
+        unit: { $ref: '#/components/schemas/SaleUnit' }
+        quantity: { type: integer, minimum: 1 }
+        unitPriceUzs: { $ref: '#/components/schemas/Uzs' }
+        lineTotalUzs: { $ref: '#/components/schemas/Uzs' }
+        fulfilledQuantity: { type: integer, minimum: 0 }
+        fulfillmentSource: { type: string, enum: [STORE, WAREHOUSE, BOTH], nullable: true }
     SubmitResult:
       oneOf:
         - type: object

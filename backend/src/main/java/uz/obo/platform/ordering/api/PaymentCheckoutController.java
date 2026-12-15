@@ -6,9 +6,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,8 +29,6 @@ import uz.obo.platform.ordering.application.OrderView;
 import uz.obo.platform.ordering.application.PaymentCheckoutService;
 import uz.obo.platform.ordering.application.PaymentCheckoutService.Current;
 import uz.obo.platform.ordering.application.PaymentCheckoutService.View;
-import uz.obo.platform.payment.application.PaymentQr;
-import uz.obo.platform.payment.application.PaymentQr.ActiveQr;
 
 /**
  * A customer's payment step: what to pay, the QR to pay with, and finishing the step. Contract:
@@ -47,13 +42,13 @@ class PaymentCheckoutController {
       DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
 
   private final PaymentCheckoutService checkouts;
-  private final PaymentQr paymentQr;
+  private final QrPictures pictures;
   private final JsonMapper json;
 
   PaymentCheckoutController(
-      PaymentCheckoutService checkouts, PaymentQr paymentQr, JsonMapper json) {
+      PaymentCheckoutService checkouts, QrPictures pictures, JsonMapper json) {
     this.checkouts = checkouts;
-    this.paymentQr = paymentQr;
+    this.pictures = pictures;
     this.json = json;
   }
 
@@ -84,7 +79,7 @@ class PaymentCheckoutController {
     answer.put("expiresAt", TIMESTAMP.format(view.expiresAt()));
     answer.put("status", view.status());
     answer.put("quote", view.quote());
-    answer.put("asset", view.asset().map(PaymentCheckoutController::asset).orElse(null));
+    answer.put("asset", view.asset().map(QrPictures::describe).orElse(null));
     return answer;
   }
 
@@ -132,37 +127,12 @@ class PaymentCheckoutController {
       String assetId,
       MultiValueMap<String, String> query,
       boolean download) {
-    ActiveQr qr;
-    try {
-      QueryParams.of(query);
-      qr = checkouts.pendingQr(session, Uuids.parse(id), Uuids.parse(assetId));
-    } catch (ApplicationException failure) {
-      if (failure.code() == ErrorCode.INVALID_REQUEST) {
-        throw new ApplicationException(
-            ErrorCode.INVALID_REQUEST, "The payment QR request is invalid");
-      }
-      throw failure;
-    }
-    ContentDisposition disposition =
-        (download ? ContentDisposition.attachment() : ContentDisposition.inline())
-            .filename("obo-payment-qr.png")
-            .build();
-    return ResponseEntity.ok()
-        .contentType(MediaType.IMAGE_PNG)
-        .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-        .eTag("\"" + qr.sha256() + "\"")
-        .body(paymentQr.image(qr));
-  }
-
-  private static Map<String, Object> asset(ActiveQr qr) {
-    Map<String, Object> asset = new LinkedHashMap<>();
-    asset.put("id", qr.id());
-    asset.put("sha256", qr.sha256());
-    asset.put("sizeBytes", qr.sizeBytes());
-    asset.put("width", qr.width());
-    asset.put("height", qr.height());
-    asset.put("createdAt", TIMESTAMP.format(qr.createdAt()));
-    return asset;
+    return pictures.picture(
+        () -> {
+          QueryParams.of(query);
+          return checkouts.pendingQr(session, Uuids.parse(id), Uuids.parse(assetId));
+        },
+        download);
   }
 
   private static UUID checkoutId(String id) {
