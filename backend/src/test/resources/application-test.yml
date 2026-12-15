@@ -1,0 +1,9 @@
+# Integration tests (*IT) run against a real PostgreSQL 16 that they may freely write to.
+# Flyway builds the schema from db/migration; every test rolls its own rows back.
+spring:
+  datasource:
+    url: ${OBO_TEST_DB_URL:jdbc:postgresql://localhost:5432/obo_test}
+    username: ${OBO_TEST_DB_USER:obo}
+    password: ${OBO_TEST_DB_PASSWORD:obo}
+  flyway:
+    enabled: true

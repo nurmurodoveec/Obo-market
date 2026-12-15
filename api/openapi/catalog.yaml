@@ -3,11 +3,13 @@ info:
   title: Obo catalog API (public)
   version: 1.0.0
   description: >
-    Public, read-only catalog. Prices are the retail prices a guest sees, in whole Uzbek so'm,
-    sent as decimal strings because they are 64-bit integers.
+    Public, read-only catalog: what any visitor can browse, at retail prices. Amounts are whole
+    Uzbek so'm sent as decimal strings, because they are 64-bit integers. Every endpoint rejects
+    query parameters it does not list, and parameters given more than once.
 paths:
   /api/categories:
     get:
+      operationId: listCategories
       summary: Active categories in display order
       responses:
         '200':
@@ -16,31 +18,44 @@ paths:
             application/json:
               schema:
                 type: object
+                additionalProperties: false
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/Category' } }
+        '400': { $ref: '#/components/responses/Error' }
   /api/products:
     get:
-      summary: Active products, paginated
+      operationId: listProducts
+      summary: Products on sale, ordered by Russian name, paginated
+      description: A product is on sale when it is active and its category is active.
       parameters:
-        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 12 } }
-        - { name: query, in: query, description: Name, SKU or barcode, schema: { type: string, maxLength: 200 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000001, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 24 } }
+        - name: query
+          in: query
+          description: >
+            Found anywhere in a name (any language), the SKU or the barcode, ignoring case.
+            Surrounding whitespace is ignored.
+          schema: { type: string, maxLength: 200 }
         - { name: category, in: query, schema: { type: string, format: uuid } }
+        - { name: active, in: query, description: 'Accepted for compatibility; has no effect.', schema: { type: string, enum: ['true'] } }
       responses:
         '200':
-          description: OK
+          description: OK. A page past the end has no items.
           content:
             application/json:
               schema:
                 type: object
+                additionalProperties: false
                 required: [items, pagination]
                 properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+                  items: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Product' } }
                   pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/Error' }
   /api/products/{id}:
     get:
-      summary: One active product
+      operationId: getProduct
+      summary: One product on sale
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -50,60 +65,80 @@ paths:
             application/json:
               schema:
                 type: object
+                additionalProperties: false
                 required: [item]
                 properties:
                   item: { $ref: '#/components/schemas/Product' }
-        '404': { description: Not found or inactive }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /api/products/{id}/price:
     get:
-      summary: Price of a quantity of one sale unit
+      operationId: quotePrice
+      summary: Retail price of a quantity of one sale unit
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: unit, in: query, required: true, schema: { $ref: '#/components/schemas/SaleUnit' } }
-        - { name: quantity, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: quantity, in: query, required: true, schema: { type: integer, format: int64, minimum: 1, maximum: 2147483647 } }
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PriceQuote' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
 components:
+  responses:
+    Error:
+      description: >
+        400 `INVALID_REQUEST`, `UNSUPPORTED_UNIT` or `INVALID_QUANTITY`; 404 `NOT_FOUND`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
   schemas:
     Uzs: { type: string, pattern: '^[1-9][0-9]{0,18}$', example: '486000' }
     SaleUnit: { type: string, enum: [BOX, BLOCK, PIECE] }
     Category:
       type: object
-      required: [id, nameRu, nameUz, sortOrder]
+      additionalProperties: false
+      required: [id, nameRu, nameUz, nameUzc, nameEn, sortOrder]
       properties:
         id: { type: string, format: uuid }
         nameRu: { type: string }
         nameUz: { type: string }
         nameUzc: { type: string, nullable: true }
         nameEn: { type: string, nullable: true }
-        sortOrder: { type: integer }
+        sortOrder: { type: integer, minimum: 0 }
     Product:
       type: object
-      required: [id, sku, barcode, categoryId, nameRu, nameUz, descriptionRu, descriptionUz, packType, piecesPerBox, blocksPerBox, piecesPerBlock, imageUrl, active, pricing]
+      additionalProperties: false
+      required: [id, sku, barcode, nameRu, nameUz, nameUzc, nameEn, allowedUnits, descriptionRu, descriptionUz, categoryId, packType, piecesPerBox, blocksPerBox, piecesPerBlock, imageUrl, active, pricing]
       properties:
         id: { type: string, format: uuid }
         sku: { type: string }
         barcode: { type: string, nullable: true }
-        categoryId: { type: string, format: uuid }
-        nameRu: { type: string }
-        nameUz: { type: string }
-        nameUzc: { type: string, nullable: true }
-        nameEn: { type: string, nullable: true }
-        allowedUnits: { type: array, items: { $ref: '#/components/schemas/SaleUnit' } }
+        nameRu: { type: string, description: 'Never blank. When no Russian name is stored, the first stored name.' }
+        nameUz: { type: string, description: 'Never blank. When no Uzbek name is stored, the first stored name.' }
+        nameUzc: { type: string, nullable: true, description: 'Uzbek in Cyrillic script, as stored.' }
+        nameEn: { type: string, nullable: true, description: As stored. }
+        allowedUnits:
+          type: array
+          minItems: 1
+          maxItems: 2
+          description: The units the shop sells this product in, in the order the shop listed them.
+          items: { $ref: '#/components/schemas/SaleUnit' }
         descriptionRu: { type: string, nullable: true }
         descriptionUz: { type: string, nullable: true }
+        categoryId: { type: string, format: uuid }
         packType: { type: string, enum: [A, B], description: 'A: box > block > piece (box and block sold). B: box > piece (box and piece sold).' }
         piecesPerBox: { type: integer, minimum: 1 }
-        blocksPerBox: { type: integer, minimum: 1, nullable: true }
-        piecesPerBlock: { type: integer, minimum: 1, nullable: true }
+        blocksPerBox: { type: integer, minimum: 1, nullable: true, description: Type A only. }
+        piecesPerBlock: { type: integer, minimum: 1, nullable: true, description: Type A only. }
         imageUrl: { type: string, nullable: true }
-        active: { type: boolean }
+        active: { type: boolean, enum: [true] }
         pricing:
           type: object
+          additionalProperties: false
           required: [currency, prices, informationalPiecePriceUzs]
           properties:
             currency: { type: string, enum: [UZS] }
@@ -111,27 +146,46 @@ components:
               type: array
               minItems: 1
               maxItems: 2
+              description: One entry per allowed unit, largest unit first.
               items:
                 type: object
+                additionalProperties: false
                 required: [unit, priceUzs]
                 properties:
                   unit: { $ref: '#/components/schemas/SaleUnit' }
                   priceUzs: { $ref: '#/components/schemas/Uzs' }
-            informationalPiecePriceUzs: { $ref: '#/components/schemas/Uzs' }
+            informationalPiecePriceUzs:
+              allOf: [{ $ref: '#/components/schemas/Uzs' }]
+              description: Price of a single piece, for comparison. Type A is not sold by the piece.
     Pagination:
       type: object
+      additionalProperties: false
       required: [page, limit, total, totalPages]
       properties:
         page: { type: integer, minimum: 1 }
-        limit: { type: integer, minimum: 1 }
+        limit: { type: integer, minimum: 1, maximum: 100 }
         total: { type: integer, minimum: 0 }
         totalPages: { type: integer, minimum: 0 }
     PriceQuote:
       type: object
+      additionalProperties: false
       required: [unit, currency, quantity, unitPriceUzs, lineTotalUzs]
       properties:
         unit: { $ref: '#/components/schemas/SaleUnit' }
         currency: { type: string, enum: [UZS] }
-        quantity: { type: string }
+        quantity: { type: string, pattern: '^[1-9][0-9]*$' }
         unitPriceUzs: { $ref: '#/components/schemas/Uzs' }
         lineTotalUzs: { $ref: '#/components/schemas/Uzs' }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, requestId]
+          properties:
+            code: { type: string, pattern: '^[A-Z][A-Z_]*$' }
+            message: { type: string, description: Fixed text for the code. Never contains request data. }
+            requestId: { type: string, format: uuid, description: Quote it when reporting a problem. }
