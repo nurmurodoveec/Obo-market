@@ -28,3 +28,13 @@ export function MoonIcon() {
     </svg>
   )
 }
+
+export function CartIcon() {
+  return (
+    <svg {...base}>
+      <path d="M3 4h2.2l2.1 10.2a1.6 1.6 0 0 0 1.6 1.3h7.9a1.6 1.6 0 0 0 1.6-1.2L20 8H6.2" />
+      <circle cx="9.6" cy="19.4" r="1.3" />
+      <circle cx="17" cy="19.4" r="1.3" />
+    </svg>
+  )
+}

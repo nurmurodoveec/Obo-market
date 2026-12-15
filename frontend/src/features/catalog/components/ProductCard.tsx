@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AddToCartButton } from '@/features/cart/components/AddToCartButton'
 import { useI18n } from '@/shared/i18n/I18nProvider'
 import { formatUzs } from '@/shared/lib/money'
 import type { Product, SaleUnit } from '../model'
@@ -43,6 +44,7 @@ export function ProductCard({ product }: { product: Product }) {
         {formatUzs(priceOf(product, unit))} {t('currency')}
         <span> / {t(`unit.${unit}`)}</span>
       </p>
+      <AddToCartButton productId={product.id} unit={unit} productName={name} />
     </article>
   )
 }

@@ -81,6 +81,20 @@ const uz = {
     'Bu parol juda oddiy yoki telefon raqamingizga o‘xshaydi. Boshqasini tanlang.',
   'auth.error.ACCOUNT_CONFLICT': 'Bu raqam bilan hisob bor. Kirib ko‘ring.',
   'auth.error.unknown': 'Amal bajarilmadi. Qayta urinib ko‘ring.',
+  'cart.title': 'Savat',
+  'cart.add': 'Savatga',
+  'cart.inCart': 'Savatda: {count}',
+  'cart.empty': 'Savat bo‘sh',
+  'cart.toCatalog': 'Katalogga o‘tish',
+  'cart.total': 'Jami',
+  'cart.remove': 'Olib tashlash',
+  'cart.clear': 'Savatni tozalash',
+  'cart.decrease': 'Kamaytirish',
+  'cart.increase': 'Ko‘paytirish',
+  'cart.quantity': 'Miqdor',
+  'cart.lines': 'Savatdagi tovarlar',
+  'cart.unavailable': 'Bu tovar hozir sotuvda yo‘q',
+  'cart.unsupportedUnit': 'Bu tovar ushbu qadoqda sotilmaydi',
 } as const
 
 export type MessageKey = keyof typeof uz
@@ -158,6 +172,20 @@ const uzc: Messages = {
     'Бу парол жуда оддий ёки телефон рақамингизга ўхшайди. Бошқасини танланг.',
   'auth.error.ACCOUNT_CONFLICT': 'Бу рақам билан ҳисоб бор. Кириб кўринг.',
   'auth.error.unknown': 'Амал бажарилмади. Қайта уриниб кўринг.',
+  'cart.title': 'Сават',
+  'cart.add': 'Саватга',
+  'cart.inCart': 'Саватда: {count}',
+  'cart.empty': 'Сават бўш',
+  'cart.toCatalog': 'Каталогга ўтиш',
+  'cart.total': 'Жами',
+  'cart.remove': 'Олиб ташлаш',
+  'cart.clear': 'Саватни тозалаш',
+  'cart.decrease': 'Камайтириш',
+  'cart.increase': 'Кўпайтириш',
+  'cart.quantity': 'Миқдор',
+  'cart.lines': 'Саватдаги товарлар',
+  'cart.unavailable': 'Бу товар ҳозир сотувда йўқ',
+  'cart.unsupportedUnit': 'Бу товар ушбу қадоқда сотилмайди',
 }
 
 const ru: Messages = {
@@ -232,6 +260,20 @@ const ru: Messages = {
     'Этот пароль слишком простой или похож на ваш номер. Выберите другой.',
   'auth.error.ACCOUNT_CONFLICT': 'Аккаунт с этим номером уже есть. Попробуйте войти.',
   'auth.error.unknown': 'Не получилось. Попробуйте ещё раз.',
+  'cart.title': 'Корзина',
+  'cart.add': 'В корзину',
+  'cart.inCart': 'В корзине: {count}',
+  'cart.empty': 'Корзина пуста',
+  'cart.toCatalog': 'Перейти в каталог',
+  'cart.total': 'Итого',
+  'cart.remove': 'Убрать',
+  'cart.clear': 'Очистить корзину',
+  'cart.decrease': 'Уменьшить',
+  'cart.increase': 'Увеличить',
+  'cart.quantity': 'Количество',
+  'cart.lines': 'Товары в корзине',
+  'cart.unavailable': 'Этого товара сейчас нет в продаже',
+  'cart.unsupportedUnit': 'Этот товар не продаётся в такой упаковке',
 }
 
 const en: Messages = {
@@ -306,6 +348,20 @@ const en: Messages = {
     'This password is too common or looks like your phone number. Choose another.',
   'auth.error.ACCOUNT_CONFLICT': 'This number already has an account. Try signing in.',
   'auth.error.unknown': 'That did not work. Please try again.',
+  'cart.title': 'Cart',
+  'cart.add': 'Add to cart',
+  'cart.inCart': 'In cart: {count}',
+  'cart.empty': 'Your cart is empty',
+  'cart.toCatalog': 'Go to the catalog',
+  'cart.total': 'Total',
+  'cart.remove': 'Remove',
+  'cart.clear': 'Empty the cart',
+  'cart.decrease': 'Decrease',
+  'cart.increase': 'Increase',
+  'cart.quantity': 'Quantity',
+  'cart.lines': 'Items in the cart',
+  'cart.unavailable': 'This product is not on sale right now',
+  'cart.unsupportedUnit': 'This product is not sold in this pack',
 }
 
 export const MESSAGES: Record<Lang, Messages> = { uz, uzc, ru, en }

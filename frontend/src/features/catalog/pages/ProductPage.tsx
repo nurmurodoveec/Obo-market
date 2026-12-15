@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { AddToCartButton } from '@/features/cart/components/AddToCartButton'
 import { useI18n } from '@/shared/i18n/I18nProvider'
 import { ApiError } from '@/shared/api/http'
 import { formatUzs } from '@/shared/lib/money'
@@ -84,6 +85,8 @@ export function ProductPage() {
               ))}
             </div>
           </section>
+
+          <AddToCartButton productId={item.id} unit={unit} productName={name} size="large" />
 
           <section className={styles.specifications} aria-labelledby="about-title">
             <h2 id="about-title">{t('product.about')}</h2>

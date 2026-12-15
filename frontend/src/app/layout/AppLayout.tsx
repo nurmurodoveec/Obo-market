@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { AccountMenu } from '@/features/auth/components/AccountMenu'
+import { CartLink } from '@/features/cart/components/CartLink'
 import { useI18n, isLang } from '@/shared/i18n/I18nProvider'
 import { LANGUAGES, LANGUAGE_NAMES } from '@/shared/i18n/messages'
 import { useTheme } from '@/shared/theme/ThemeProvider'
@@ -84,6 +85,9 @@ export function AppLayout() {
             ))}
           </select>
           <AccountMenu />
+          <span className={styles.cart}>
+            <CartLink />
+          </span>
         </div>
       </header>
 

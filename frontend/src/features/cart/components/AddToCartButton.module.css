@@ -1,0 +1,25 @@
+.button {
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-solid);
+  color: var(--color-on-solid);
+  font-weight: 700;
+}
+.compact {
+  min-height: 44px;
+  font-size: 13.5px;
+}
+.large {
+  min-height: 56px;
+  border-radius: 16px;
+  font-size: 15.5px;
+}
+/* Already in the cart: the brand colour answers the tap. */
+.added {
+  background: var(--gradient-brand);
+  color: var(--color-ink);
+}
+.button:disabled {
+  opacity: 0.6;
+}
