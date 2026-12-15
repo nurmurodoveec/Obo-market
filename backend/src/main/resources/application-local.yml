@@ -4,3 +4,8 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration,classpath:db/local
+
+obo:
+  auth:
+    app-origin: ${OBO_APP_ORIGIN:http://localhost:5173}
+    secure-cookies: false

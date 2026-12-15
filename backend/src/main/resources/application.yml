@@ -15,9 +15,26 @@ spring:
     # (docs/MIGRATION_PLAN.md). The `local` and `test` profiles turn it on for their own databases.
     enabled: false
 
+  jackson:
+    deserialization:
+      # A request with a field the API does not know is a mistake, not something to ignore.
+      fail-on-unknown-properties: true
+    mapper:
+      # "123" is not 123 and 1 is not true: JSON types must be the documented ones.
+      allow-coercion-of-scalars: false
+
 server:
   port: ${PORT:8080}
   shutdown: graceful
+  # Behind the reverse proxy, take the client address from the headers it sets.
+  forward-headers-strategy: native
+
+obo:
+  auth:
+    # The browser origin of the shop. Requests that change anything must come from it.
+    app-origin: ${OBO_APP_ORIGIN}
+    # Only plain-HTTP local development may turn this off.
+    secure-cookies: ${OBO_SECURE_COOKIES:true}
 
 management:
   endpoints:

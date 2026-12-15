@@ -17,6 +17,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
+import uz.obo.platform.common.error.RateLimitedException;
 
 /**
  * Turns every failure into an {@link ErrorResponse}. Exception messages, SQL and stack traces stay
@@ -29,7 +30,13 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(ApplicationException.class)
   ResponseEntity<Object> onApplicationException(ApplicationException failure, WebRequest request) {
-    return respond(failure.code(), failure.getMessage(), request);
+    ResponseEntity<Object> response = respond(failure.code(), failure.getMessage(), request);
+    if (failure instanceof RateLimitedException limited) {
+      return ResponseEntity.status(response.getStatusCode())
+          .header(HttpHeaders.RETRY_AFTER, Long.toString(limited.retryAfterSeconds()))
+          .body(response.getBody());
+    }
+    return response;
   }
 
   @ExceptionHandler({
@@ -63,6 +70,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         switch (status.value()) {
           case 404 -> ErrorCode.NOT_FOUND;
           case 405 -> ErrorCode.METHOD_NOT_ALLOWED;
+          case 415 -> ErrorCode.UNSUPPORTED_MEDIA_TYPE;
           default -> ErrorCode.INVALID_REQUEST;
         },
         request);
@@ -83,7 +91,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   static HttpStatus statusOf(ErrorCode code) {
     return switch (code.kind()) {
       case INVALID -> HttpStatus.BAD_REQUEST;
+      case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
+      case FORBIDDEN -> HttpStatus.FORBIDDEN;
       case NOT_FOUND -> HttpStatus.NOT_FOUND;
+      case UNSUPPORTED_MEDIA_TYPE -> HttpStatus.UNSUPPORTED_MEDIA_TYPE;
+      case RATE_LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
       case METHOD_NOT_ALLOWED -> HttpStatus.METHOD_NOT_ALLOWED;
       case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
       case INTERNAL -> HttpStatus.INTERNAL_SERVER_ERROR;
