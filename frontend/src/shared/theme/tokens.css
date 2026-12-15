@@ -1,0 +1,144 @@
+/*
+ * Design tokens for the "B — Nur" theme. Night is the default; `data-theme="day"` on <html> switches to day.
+ * Components read these variables only — no colour literals outside this file (brand gradient aside).
+ */
+:root {
+  --color-bg: #07070c;
+  --color-surface: #12121a;
+  --color-text: #f5f3ef;
+  --color-text-soft: #cfc9c1;
+  --color-text-muted: #a7a199;
+  --color-heading: #ffffff;
+  --color-line: rgba(255, 255, 255, 0.1);
+  --color-glass: rgba(255, 255, 255, 0.07);
+  --color-glass-border: rgba(255, 255, 255, 0.13);
+  --color-chip: rgba(255, 255, 255, 0.08);
+  --color-solid: #ffffff;
+  --color-on-solid: #17120e;
+  --color-outline-text: rgba(255, 255, 255, 0.42);
+  --color-accent: #ff7900;
+  --color-link: #ffb25e;
+  --color-danger: #ff9a8a;
+  --color-bar: rgba(18, 18, 26, 0.82);
+  --color-ink: #17120e;
+  --shadow-tile: 0 40px 70px -24px rgba(0, 0, 0, 0.85);
+  --shadow-card: none;
+  --light-strength: 1;
+  --gradient-brand: linear-gradient(115deg, #e9500a 0%, #ff7900 48%, #ffc400 100%);
+  --gradient-shine: linear-gradient(90deg, #e9500a, #ff7900, #ffc400, #ff7900, #e9500a);
+  --font-text: 'Onest', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Unbounded', 'Onest', ui-sans-serif, system-ui, sans-serif;
+  --radius-control: 14px;
+  --radius-card: 22px;
+  --page-width: 1368px;
+  --page-gutter: clamp(16px, 3vw, 24px);
+}
+
+:root[data-theme='day'] {
+  --color-bg: #f7f3ed;
+  --color-surface: #ffffff;
+  --color-text: #17120e;
+  --color-text-soft: #4a423b;
+  --color-text-muted: #6a6159;
+  --color-heading: #17120e;
+  --color-line: rgba(23, 18, 14, 0.1);
+  --color-glass: rgba(255, 255, 255, 0.68);
+  --color-glass-border: rgba(255, 255, 255, 0.95);
+  --color-chip: rgba(23, 18, 14, 0.06);
+  --color-solid: #17120e;
+  --color-on-solid: #ffffff;
+  --color-outline-text: rgba(23, 18, 14, 0.36);
+  --color-accent: #ea580c;
+  --color-link: #b8430a;
+  --color-danger: #b42318;
+  --color-bar: rgba(255, 255, 255, 0.86);
+  --shadow-tile: 0 34px 60px -26px rgba(110, 60, 10, 0.5);
+  --shadow-card: 0 16px 30px -24px rgba(90, 50, 10, 0.5);
+  --light-strength: 0.56;
+  --gradient-shine: linear-gradient(90deg, #c2410c, #ea580c, #d9530a, #ea580c, #c2410c);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  scrollbar-gutter: stable;
+}
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-text);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+img {
+  max-width: 100%;
+  display: block;
+}
+:where(a, button, input, select, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-link);
+  outline-offset: 3px;
+}
+
+.page {
+  width: 100%;
+  max-width: var(--page-width);
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+}
+.glass {
+  background: var(--color-glass);
+  border: 1px solid var(--color-glass-border);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

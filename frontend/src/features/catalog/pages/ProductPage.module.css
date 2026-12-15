@@ -1,0 +1,133 @@
+.product {
+  padding-top: 30px;
+  padding-bottom: 56px;
+}
+.loading {
+  min-height: 520px;
+}
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 26px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.breadcrumb a:hover {
+  color: var(--color-link);
+}
+.layout {
+  display: grid;
+  gap: 30px;
+  min-width: 0;
+}
+.gallery {
+  aspect-ratio: 1.05;
+  overflow: hidden;
+  border-radius: 32px;
+  background: #ffffff;
+  box-shadow: var(--shadow-card);
+}
+.details {
+  min-width: 0;
+}
+.meta {
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+.details h1 {
+  margin-top: 12px;
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.6vw, 38px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin-top: 20px;
+  color: var(--color-text-muted);
+}
+.price strong {
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: clamp(26px, 2.4vw, 35px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.purchase,
+.specifications {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-line);
+}
+.purchase h2,
+.specifications h2 {
+  margin-bottom: 12px;
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+}
+.packs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.packs button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 76px;
+  padding: 14px;
+  border: 1px solid var(--color-glass-border);
+  border-radius: 18px;
+  background: var(--color-glass);
+  text-align: left;
+}
+.packs button span {
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+.packs button[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--color-solid);
+  color: var(--color-on-solid);
+}
+.packs button[aria-pressed='true'] span {
+  color: inherit;
+  opacity: 0.72;
+}
+.specifications dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 13.5px;
+}
+.specifications dt {
+  color: var(--color-text-muted);
+}
+.specifications dd {
+  font-weight: 600;
+}
+.pieceInfo {
+  margin-top: 16px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 44px;
+  }
+}

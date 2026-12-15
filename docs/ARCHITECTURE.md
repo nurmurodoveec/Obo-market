@@ -1,0 +1,91 @@
+# Architecture
+
+## Goals
+
+1. A team lead who has never seen the project can find any feature in under a minute.
+2. Business rules live in one place, are named after the business, and are covered by tests.
+3. The new system can replace the old one module by module with no downtime and no data migration.
+
+## System overview
+
+```
+Browser ── HTTPS ──> Caddy ──┬─> frontend (static files)
+                             └─> /api ──> backend (Spring Boot) ──> PostgreSQL 16
+                                                └─> media storage (product photos, payment QR)
+```
+
+One deployable backend (a **modular monolith**), one database, one static frontend.
+Micro-services are deliberately not used: one small team, one database, strong transactional needs
+(orders, stock, payments). Module boundaries are enforced in code instead of over the network.
+
+## Backend
+
+Java 21, Spring Boot 3, Maven. Base package `uz.obo.platform`.
+
+Every business capability is a **module** — a top-level package with the same four layers:
+
+```
+uz.obo.platform.<module>
+├── api             REST controllers and request/response records. No business logic.
+├── application     Use cases (services). Transactions start here.
+├── domain          Entities, value objects, business rules. No Spring, no SQL.
+└── infrastructure  Persistence (Spring Data JPA), external systems.
+```
+
+Rules:
+
+- A module talks to another module only through that module's `application` layer.
+- `domain` depends on nothing but the JDK. Business rules are plain Java and unit-tested without Spring.
+- Controllers return records that match the OpenAPI contract in `api/openapi`.
+- Money is `long` so'm in the domain (`Uzs` value object), `bigint` in the database, a decimal string in JSON.
+- Errors leave the API in one shape: `{ "error": { "code": "...", "message": "..." } }`.
+
+Modules, in migration order (endpoint counts are from the current system):
+
+| Module | Responsibility | Endpoints today |
+|---|---|---|
+| `catalog` | Categories, products, prices, variants, import, media | 5 public + 16 management + 3 import + 1 variants + 2 media |
+| `identity` | Sessions, registration, password policy, roles and permissions | 12 auth + 12 RBAC |
+| `ordering` | Cart quote, checkout, orders, returns, seller orders | 17 + 2 + 5 |
+| `payment` | Static payment QR, payment recording, settlements, customer ledger | 9 + 10 finance |
+| `customer` | Customer profile, purchase history, customer price overrides | 3 |
+| `inventory` | Stock, locations, movements, reconciliation | 15 + 3 |
+| `settings` | Shop settings, exports, notifications, audit log | 7 |
+| `common` | Error model, money, pagination, clock | — |
+
+## Database
+
+PostgreSQL 16. The schema is **kept as it is** during the migration: 41 tables, snake_case names.
+`database/baseline/V1__baseline.sql` is the schema captured from the current migrations; it becomes the
+Flyway baseline. Until cut-over the old system owns schema changes; after cut-over Flyway does.
+
+## Frontend
+
+React 19 + TypeScript, built with Vite. Feature-first structure:
+
+```
+frontend/src
+├── app        Application shell: providers, router, layout.
+├── features   One folder per business feature (catalog, home, later: cart, checkout, account...).
+│   └── <feature>/  model.ts (API contract types) · api.ts · queries.ts · components/ · pages/
+└── shared     Code with no business meaning: http client, money, i18n, theme, ui primitives.
+```
+
+Rules:
+
+- A feature may import from `shared` and from another feature's public files; `shared` never imports a feature.
+- Every API response is validated with Zod at the boundary (`shared/api/http.ts`); components trust their types.
+- Server state lives in TanStack Query; URL state (filters, page) lives in the URL; no global store until one is needed.
+- Styling: CSS Modules + design tokens in `shared/theme/tokens.css`. No colour literals in components.
+- All text goes through `shared/i18n`; a test fails if a language misses a key or a placeholder.
+
+## Quality gates
+
+| Check | Frontend | Backend |
+|---|---|---|
+| Format | Prettier | Spotless (google-java-format) |
+| Static analysis | ESLint, TypeScript strict | compiler warnings as errors, ArchUnit for module rules |
+| Tests | Vitest + Testing Library | JUnit 5; domain unit tests; API tests against PostgreSQL (Testcontainers) |
+| Contract | Zod schemas mirror OpenAPI | controllers verified against OpenAPI |
+
+CI runs all of them on every pull request (`.github/workflows/ci.yml`).

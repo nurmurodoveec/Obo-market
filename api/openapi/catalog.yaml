@@ -1,0 +1,137 @@
+openapi: 3.0.3
+info:
+  title: Obo catalog API (public)
+  version: 1.0.0
+  description: >
+    Public, read-only catalog. Prices are the retail prices a guest sees, in whole Uzbek so'm,
+    sent as decimal strings because they are 64-bit integers.
+paths:
+  /api/categories:
+    get:
+      summary: Active categories in display order
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Category' } }
+  /api/products:
+    get:
+      summary: Active products, paginated
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 12 } }
+        - { name: query, in: query, description: Name, SKU or barcode, schema: { type: string, maxLength: 200 } }
+        - { name: category, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, pagination]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+  /api/products/{id}:
+    get:
+      summary: One active product
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item]
+                properties:
+                  item: { $ref: '#/components/schemas/Product' }
+        '404': { description: Not found or inactive }
+  /api/products/{id}/price:
+    get:
+      summary: Price of a quantity of one sale unit
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: unit, in: query, required: true, schema: { $ref: '#/components/schemas/SaleUnit' } }
+        - { name: quantity, in: query, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PriceQuote' }
+components:
+  schemas:
+    Uzs: { type: string, pattern: '^[1-9][0-9]{0,18}$', example: '486000' }
+    SaleUnit: { type: string, enum: [BOX, BLOCK, PIECE] }
+    Category:
+      type: object
+      required: [id, nameRu, nameUz, sortOrder]
+      properties:
+        id: { type: string, format: uuid }
+        nameRu: { type: string }
+        nameUz: { type: string }
+        nameUzc: { type: string, nullable: true }
+        nameEn: { type: string, nullable: true }
+        sortOrder: { type: integer }
+    Product:
+      type: object
+      required: [id, sku, barcode, categoryId, nameRu, nameUz, descriptionRu, descriptionUz, packType, piecesPerBox, blocksPerBox, piecesPerBlock, imageUrl, active, pricing]
+      properties:
+        id: { type: string, format: uuid }
+        sku: { type: string }
+        barcode: { type: string, nullable: true }
+        categoryId: { type: string, format: uuid }
+        nameRu: { type: string }
+        nameUz: { type: string }
+        nameUzc: { type: string, nullable: true }
+        nameEn: { type: string, nullable: true }
+        allowedUnits: { type: array, items: { $ref: '#/components/schemas/SaleUnit' } }
+        descriptionRu: { type: string, nullable: true }
+        descriptionUz: { type: string, nullable: true }
+        packType: { type: string, enum: [A, B], description: 'A: box > block > piece (box and block sold). B: box > piece (box and piece sold).' }
+        piecesPerBox: { type: integer, minimum: 1 }
+        blocksPerBox: { type: integer, minimum: 1, nullable: true }
+        piecesPerBlock: { type: integer, minimum: 1, nullable: true }
+        imageUrl: { type: string, nullable: true }
+        active: { type: boolean }
+        pricing:
+          type: object
+          required: [currency, prices, informationalPiecePriceUzs]
+          properties:
+            currency: { type: string, enum: [UZS] }
+            prices:
+              type: array
+              minItems: 1
+              maxItems: 2
+              items:
+                type: object
+                required: [unit, priceUzs]
+                properties:
+                  unit: { $ref: '#/components/schemas/SaleUnit' }
+                  priceUzs: { $ref: '#/components/schemas/Uzs' }
+            informationalPiecePriceUzs: { $ref: '#/components/schemas/Uzs' }
+    Pagination:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        limit: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    PriceQuote:
+      type: object
+      required: [unit, currency, quantity, unitPriceUzs, lineTotalUzs]
+      properties:
+        unit: { $ref: '#/components/schemas/SaleUnit' }
+        currency: { type: string, enum: [UZS] }
+        quantity: { type: string }
+        unitPriceUzs: { $ref: '#/components/schemas/Uzs' }
+        lineTotalUzs: { $ref: '#/components/schemas/Uzs' }

@@ -1,0 +1,45 @@
+# Migration plan
+
+The current system (Node.js / Fastify / Prisma, React) stays in production until the new one has
+replaced it. Both use the **same PostgreSQL database and the same HTTP API**, so traffic can move one
+route group at a time and can move back.
+
+## Method
+
+1. **Contract first.** Write the OpenAPI contract of a module from the behaviour of the current system.
+2. **Port the rules.** Re-implement the module in Java; port the existing tests as the acceptance suite.
+3. **Shadow.** Run both implementations against a copy of production data; compare responses.
+4. **Switch.** Route that module's paths to the new backend in Caddy. Keep the old route as rollback.
+5. **Remove.** Delete the old module once the new one has run cleanly.
+
+## Order
+
+| # | Module | Why this order | Status |
+|---|---|---|---|
+| 0 | Foundation: repository, docs, CI, schema baseline, frontend shell | Everything else builds on it | Done |
+| 1 | Catalog (public read) | Read-only, no money movement, most traffic | Frontend done; backend not started |
+| 2 | Identity | Every protected module needs it | — |
+| 3 | Catalog management, import, media | Admin writes for module 1 | — |
+| 4 | Ordering: quote, checkout, orders | Core revenue path; needs 1–2 | — |
+| 5 | Payment and finance | Depends on orders | — |
+| 6 | Customer profile, price overrides | — | — |
+| 7 | Inventory | Currently switched off in production (`inventoryEnabled: false`) | — |
+| 8 | Settings, exports, notifications, audit | — | — |
+| 9 | Admin and staff frontend | After the APIs they use | — |
+| 10 | Cut-over: Flyway owns the schema, old code archived | — | — |
+
+## What is already known about the current system
+
+- 122 method + URL pairs in 17 route files; 41 tables; 21 SQL migrations.
+- Production serves 303 products in 8 categories; default language is Uzbek (Cyrillic).
+- Production runs code that is newer than the newest branch on GitHub (payment checkout pages).
+  That code exists on the owner's computer only and must be pushed before work on modules 4–5 starts.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Behaviour differs between old and new implementation | Contract tests + shadow comparison before every switch |
+| Money rounding differs | One `Uzs` type, half-up rule ported with its test vectors |
+| Schema drift while both systems run | Old system owns migrations until cut-over; baseline is re-captured before each module |
+| Sessions break at the identity switch | Same session table and cookie; switch in a quiet hour with rollback route |
