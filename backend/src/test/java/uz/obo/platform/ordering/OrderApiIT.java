@@ -38,7 +38,8 @@ import uz.obo.platform.testing.MovableClock;
 @ActiveProfiles("test")
 @Transactional
 @Import(MovableClock.Configuration.class)
-@TestPropertySource(properties = "obo.payment.qr-approved-sha256=" + OrderApiIT.APPROVED_QR)
+// Set the way an installation sets it, so the test also proves the setting is wired up.
+@TestPropertySource(properties = "OBO_PAYMENT_QR_APPROVED_SHA256=" + OrderApiIT.APPROVED_QR)
 class OrderApiIT {
 
   static final String APPROVED_QR =

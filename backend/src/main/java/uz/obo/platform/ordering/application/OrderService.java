@@ -141,7 +141,9 @@ public class OrderService {
       CheckoutQuote current =
           quoting.price(cart, Optional.ofNullable(request.fulfillment()), buyer);
       Optional<UUID> qrAsset =
-          buyer instanceof Buyer.Customer ? paymentQr.activeAssetId() : Optional.empty();
+          buyer instanceof Buyer.Customer
+              ? paymentQr.active().map(PaymentQr.ActiveQr::id)
+              : Optional.empty();
       if (paymentRequired && qrAsset.isEmpty()) {
         throw new ApplicationException(ErrorCode.PAYMENT_QR_UNAVAILABLE);
       }
@@ -286,7 +288,7 @@ public class OrderService {
     }
   }
 
-  private static NewOrderItem line(CheckoutQuote.Item item) {
+  static NewOrderItem line(CheckoutQuote.Item item) {
     return new NewOrderItem(
         item.productId(),
         item.sku(),

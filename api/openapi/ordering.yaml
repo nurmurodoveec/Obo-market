@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Obo ordering API (checkout context, quote and order)
+  title: Obo ordering API (checkout, orders and the payment step)
   version: 1.0.0
   description: >
     Checkout for guests and signed-in customers. A customer checks out under their session and
@@ -171,8 +171,146 @@ paths:
         '413': { $ref: '#/components/responses/Error' }
         '415': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /api/account/payment-checkouts:
+    get:
+      operationId: currentPaymentCheckout
+      summary: The signed-in customer's open payment step, and whether customers pay first
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id, qrEnabled]
+                properties:
+                  id: { type: string, format: uuid, nullable: true, description: The open payment step. }
+                  qrEnabled: { type: boolean, description: Whether a new checkout goes through the payment step. }
+        '400': { $ref: '#/components/responses/AccountError' }
+        '401': { $ref: '#/components/responses/AccountError' }
+        '403': { $ref: '#/components/responses/AccountError' }
+  /api/account/payment-checkouts/{id}:
+    get:
+      operationId: paymentCheckout
+      summary: One of the customer's payment steps
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentCheckout' }
+        '400': { $ref: '#/components/responses/AccountError' }
+        '401': { $ref: '#/components/responses/AccountError' }
+        '403': { $ref: '#/components/responses/AccountError' }
+        '404': { $ref: '#/components/responses/AccountError' }
+  /api/account/payment-checkouts/{id}/finalize:
+    post:
+      operationId: finalizePaymentCheckout
+      summary: Finish the payment step and create the order
+      description: >
+        The order is created from the quote the customer confirmed, with the step's id and
+        number, whatever prices are today. Finishing a finished step returns its order again.
+        The body is an empty JSON object. Limited to 40 requests a minute per client address and
+        20 per customer, shared with order submission.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/AccountError' }
+        '401': { $ref: '#/components/responses/AccountError' }
+        '403': { $ref: '#/components/responses/AccountError' }
+        '404': { $ref: '#/components/responses/AccountError' }
+        '409': { $ref: '#/components/responses/AccountError' }
+        '413': { $ref: '#/components/responses/AccountError' }
+        '415': { $ref: '#/components/responses/AccountError' }
+        '429': { $ref: '#/components/responses/AccountError' }
+  /api/account/payment-checkouts/{id}/image/{assetId}:
+    get:
+      operationId: paymentCheckoutQrImage
+      summary: The payment QR of a pending step, as a picture
+      description: >
+        Served only while the step is pending and `assetId` is both the step's image and the
+        shop's active payment QR. The file is checked against its recorded size and SHA-256
+        before it is sent. `.../download/{assetId}` serves the same file as an attachment.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: assetId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The PNG file.
+          headers:
+            ETag: { schema: { type: string } }
+            Content-Disposition: { schema: { type: string } }
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/AccountError' }
+        '401': { $ref: '#/components/responses/AccountError' }
+        '403': { $ref: '#/components/responses/AccountError' }
+        '404': { $ref: '#/components/responses/AccountError' }
+        '503': { $ref: '#/components/responses/AccountError' }
+  /api/account/payment-checkouts/{id}/download/{assetId}:
+    get:
+      operationId: paymentCheckoutQrDownload
+      summary: The same picture as a file to save
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: assetId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The PNG file, as an attachment.
+          headers:
+            ETag: { schema: { type: string } }
+            Content-Disposition: { schema: { type: string } }
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/AccountError' }
+        '401': { $ref: '#/components/responses/AccountError' }
+        '403': { $ref: '#/components/responses/AccountError' }
+        '404': { $ref: '#/components/responses/AccountError' }
+        '503': { $ref: '#/components/responses/AccountError' }
+  /api/payment-qr/availability:
+    get:
+      operationId: paymentQrAvailability
+      summary: Whether customers currently pay by the payment QR before their order is created
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [qrEnabled]
+                properties:
+                  qrEnabled: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
 components:
   responses:
+    AccountError:
+      description: >
+        400 `INVALID_REQUEST`; 401 `UNAUTHENTICATED`; 403 `FORBIDDEN` (not a customer),
+        `ORIGIN_INVALID`, `CSRF_INVALID`, `PASSWORD_CHANGE_REQUIRED`; 404 `NOT_FOUND` (not this
+        customer's step), `PAYMENT_QR_UNAVAILABLE` (no such image for this step now);
+        409 `PAYMENT_CHECKOUT_EXPIRED`, `ORDER_BUSY`; 413 `REQUEST_TOO_LARGE`;
+        429 `RATE_LIMITED`; 503 `MEDIA_UNAVAILABLE`, `PAYMENT_QR_INTEGRITY`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     Error:
       description: >
         400 `INVALID_REQUEST`, `INVALID_PHONE`, `INVALID_QUANTITY`, `MONEY_OVERFLOW`;
@@ -210,6 +348,32 @@ components:
           pattern: '^[A-Za-z0-9_-]{43}$'
           description: >
             For a guest: the token to look the order up again with. Null for a customer.
+    PaymentCheckout:
+      type: object
+      additionalProperties: false
+      required: [id, number, createdAt, expiresAt, status, quote, asset]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, pattern: '^OBO-[0-9A-F]{32}$', description: The reference to pay under; it becomes the order number. }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time, description: A day after the step was opened. }
+        status: { type: string, enum: [PENDING, EXPIRED, FINALIZED] }
+        quote: { $ref: '#/components/schemas/Quote' }
+        asset:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [id, sha256, sizeBytes, width, height, createdAt]
+          description: >
+            The QR image to pay with. Null unless the step is pending and this image is still the
+            shop's active payment QR.
+          properties:
+            id: { type: string, format: uuid }
+            sha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+            sizeBytes: { type: integer, minimum: 1 }
+            width: { type: integer, minimum: 1 }
+            height: { type: integer, minimum: 1 }
+            createdAt: { type: string, format: date-time }
     SubmitResult:
       oneOf:
         - type: object

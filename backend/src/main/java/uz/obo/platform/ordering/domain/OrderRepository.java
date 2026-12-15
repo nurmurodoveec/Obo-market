@@ -61,6 +61,19 @@ public interface OrderRepository {
       Instant now,
       Instant expiresAt);
 
+  /**
+   * The customer's own payment step.
+   *
+   * @param forUpdate keeps it from being finished twice at the same moment
+   */
+  Optional<PaymentCheckout> findPaymentCheckout(UUID customerId, UUID id, boolean forUpdate);
+
+  /** Records that the payment step became the order with the same id. */
+  void finalizePaymentCheckout(UUID id, Instant now);
+
+  /** An order as its buyer is told about it. */
+  Optional<OrderReceipt> findOrder(UUID id);
+
   /** One line of a new order, with what the product was at that moment. */
   record NewOrderItem(
       UUID productId,

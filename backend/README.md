@@ -8,8 +8,8 @@ system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
 **Status:** implemented and tested: the public catalog (4 endpoints), the customer side of identity
 (6 endpoints: sign-in, session, sign-out, registration, password change) and the start of ordering
-(4 endpoints: checkout context, cart quote, order submission, guest order look-up). Nothing is
-deployed.
+(checkout context, cart quote, order submission, guest order look-up, and the six endpoints of a
+customer's payment step). Nothing is deployed.
 
 ## Run
 
@@ -37,6 +37,7 @@ nothing in it.
 | `OBO_APP_ORIGIN` | none; `http://localhost:5173` with `local` | The shop's browser origin, e.g. `https://obo.markets`. Required: the application does not start without it |
 | `OBO_SECURE_COOKIES` | `true`; `false` with `local` | `false` only for plain-HTTP local development |
 | `OBO_PAYMENT_QR_APPROVED_SHA256` | empty | SHA-256 (64 hex digits) of the payment QR image the owner approved. Empty keeps the payment step off |
+| `OBO_MEDIA_LOCAL_ROOT` | empty | Absolute directory with the stored images (the running system's `MEDIA_LOCAL_ROOT`). Empty means no image storage: image requests answer 503 |
 | `PORT` | `8080` | HTTP port |
 
 Health for containers and load balancers: `GET /actuator/health`.
@@ -79,7 +80,8 @@ src/main/java/uz/obo/platform
 │   ├── application         CheckoutService, OrderService, CheckoutQuote, SubmitResult
 │   ├── domain              CartItem, Fulfillment, Buyer, StoredQuote, OrderReceipt ... plain Java
 │   └── infrastructure      JPA entities, order SQL, request limiter
-├── payment                 the shop's payment QR (so far: whether the payment step is on)
+├── payment                 the shop's payment QR: whether it is on, and its verified image
+├── media                   stored images, read from a directory (ImageStore)
 ├── identity                accounts and sign-in sessions
 │   ├── api                 AuthController, SessionInterceptor (origin, session and CSRF checks)
 │   ├── application         AuthService, @RequireSession, AuthSettings
@@ -201,7 +203,26 @@ SHA-256 is stored.
 writes a `payment_checkouts` row instead of an order and answers `outcome: PAYMENT`. The payment QR
 counts as on only when it is enabled *and* the stored image's SHA-256 equals
 `OBO_PAYMENT_QR_APPROVED_SHA256`, so replacing the image cannot put an unapproved QR in front of
-customers. Showing the QR and finishing the step are not built yet.
+customers.
+
+A customer's payment step lives under `/api/account/payment-checkouts` (customers only,
+`@RequireCustomer`):
+
+| Request | Answer |
+|---|---|
+| `GET` | The open step's id, if any, and whether a new checkout would go through the payment step |
+| `GET /{id}` | The step: number to pay under, status (`PENDING`, `EXPIRED` after a day, `FINALIZED`), the confirmed quote, and the QR image's details while it can be shown |
+| `GET /{id}/image/{assetId}`, `.../download/{assetId}` | The QR as a PNG, inline or as an attachment |
+| `POST /{id}/finalize` | Creates the order from the confirmed quote, with the step's id and number; repeating it returns the same order |
+
+The order is made from the quote stored with the step, not from today's prices: the customer has
+already paid that amount. The QR image is served only for a pending step, only while it is still
+the shop's active payment QR, and only after the file read from `OBO_MEDIA_LOCAL_ROOT` has been
+checked against the size and SHA-256 recorded at upload (`503 PAYMENT_QR_INTEGRITY` otherwise).
+`GET /api/payment-qr/availability` tells anyone whether customers currently pay by QR.
+
+Image storage: the running system can also keep images in S3-compatible storage; production uses
+a local directory, and only that is implemented here (`media.infrastructure.LocalImageStore`).
 
 ### Request size
 
@@ -210,5 +231,5 @@ Every request body is limited to 16 KB unless the handler says otherwise with `@
 refused with `413 REQUEST_TOO_LARGE` before it is interpreted, also when it does not declare its
 length.
 
-Not built yet: showing and finishing the payment step, order history, and everything staff do with
-orders.
+Not built yet: order history, the payment QR shown on an existing order, and everything staff do
+with orders and payments.

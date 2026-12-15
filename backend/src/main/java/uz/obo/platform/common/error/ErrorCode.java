@@ -34,6 +34,10 @@ public enum ErrorCode {
   QUOTE_EXPIRED(Kind.CONFLICT, "Review the current checkout before submitting"),
   QUOTE_INVALID(Kind.CONFLICT, "Review the current checkout before submitting"),
   PAYMENT_QR_UNAVAILABLE(Kind.CONFLICT, "The payment QR is unavailable; review the checkout again"),
+  /** Reported as {@code PAYMENT_QR_UNAVAILABLE}, the code the running system uses for both. */
+  PAYMENT_QR_NOT_FOUND(Kind.NOT_FOUND, "PAYMENT_QR_UNAVAILABLE", "The payment QR is not available"),
+  PAYMENT_CHECKOUT_EXPIRED(
+      Kind.CONFLICT, "The checkout expired; contact the shop with your reference if you paid"),
   ACCOUNT_CONFLICT(Kind.CONFLICT, "An account with that identity already exists"),
   REQUEST_TOO_LARGE(Kind.TOO_LARGE, "The request exceeds the allowed size"),
   UNSUPPORTED_MEDIA_TYPE(Kind.UNSUPPORTED_MEDIA_TYPE, "A JSON request is required"),
@@ -41,6 +45,9 @@ public enum ErrorCode {
   METHOD_NOT_ALLOWED(Kind.METHOD_NOT_ALLOWED, "The method is not allowed"),
   CATALOG_DATA_INVALID(Kind.INTERNAL, "Catalog data could not be displayed"),
   DATABASE_UNAVAILABLE(Kind.UNAVAILABLE, "The service is temporarily unavailable"),
+  MEDIA_UNAVAILABLE(Kind.UNAVAILABLE, "Persistent image storage is unavailable"),
+  PAYMENT_QR_INTEGRITY(Kind.UNAVAILABLE, "The payment image could not be verified"),
+  ORDER_INTEGRITY(Kind.INTERNAL, "The order could not be loaded"),
   INTERNAL_ERROR(Kind.INTERNAL, "The request could not be completed");
 
   /** What went wrong, independent of transport. The web layer maps it to an HTTP status. */
@@ -59,11 +66,22 @@ public enum ErrorCode {
   }
 
   private final Kind kind;
+  private final String code;
   private final String message;
 
   ErrorCode(Kind kind, String message) {
+    this(kind, null, message);
+  }
+
+  ErrorCode(Kind kind, String code, String message) {
     this.kind = kind;
+    this.code = code == null ? name() : code;
     this.message = message;
+  }
+
+  /** The {@code code} clients receive; the constant's own name unless stated otherwise. */
+  public String code() {
+    return code;
   }
 
   public Kind kind() {
