@@ -124,6 +124,12 @@
 }
 
 /* Phones: logo, theme, language and account on the first row; catalog and search on the second. */
+/* From tablet width up everything sits on one row; the search field gives way first. */
+@media (min-width: 768px) {
+  .bar {
+    flex-wrap: nowrap;
+  }
+}
 @media (max-width: 767px) {
   .logo {
     margin-right: auto;
@@ -153,5 +159,20 @@
   }
   .language {
     padding-inline: 4px;
+  }
+}
+/* Older, smaller phones: the language name is cut short so the row still fits. */
+@media (max-width: 359px) {
+  .bar {
+    gap: 4px;
+    padding-left: 12px;
+    padding-right: 10px;
+  }
+  .language {
+    width: 74px;
+    text-overflow: ellipsis;
+  }
+  .control {
+    width: 36px;
   }
 }

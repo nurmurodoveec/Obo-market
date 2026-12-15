@@ -18,6 +18,22 @@
   gap: 10px;
   min-width: 0;
 }
+.orders {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  color: var(--color-text-soft);
+}
+.orders:hover,
+.orders:focus-visible {
+  color: var(--color-link);
+}
+.orders .name {
+  color: inherit;
+}
 .name {
   max-width: 16ch;
   overflow: hidden;
@@ -30,12 +46,51 @@
 .signOut:disabled {
   opacity: 0.6;
 }
-@media (max-width: 767px) {
+.signOut svg {
+  display: none;
+}
+/* Between phone and desktop the search field needs the room: the icon alone leads to the orders. */
+@media (max-width: 1023px) {
   .name {
     display: none;
   }
-  .signIn,
-  .signOut {
+}
+@media (max-width: 767px) {
+  .account {
+    gap: 2px;
+  }
+  .signIn {
     padding-inline: 12px;
+  }
+  .signOut {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .signOut svg {
+    display: block;
+  }
+  .signOut span {
+    display: none;
+  }
+}
+/* The narrowest phones: every control in the first row gives up a little width. */
+@media (max-width: 400px) {
+  .orders,
+  .signOut {
+    min-width: 38px;
+    width: 38px;
+  }
+}
+@media (max-width: 359px) {
+  .account {
+    gap: 0;
+  }
+  .orders,
+  .signOut {
+    min-width: 34px;
+    width: 34px;
   }
 }

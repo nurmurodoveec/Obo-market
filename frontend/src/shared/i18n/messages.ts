@@ -184,6 +184,18 @@ const uz = {
   'payment.availabilityChanged':
     'To‘lov QR-kodi hozir mavjud emas. Buyurtmani tekshirib, qayta yuboring.',
   'payment.signIn': 'To‘lov sahifasini ko‘rish uchun hisobingizga kiring.',
+  'orders.title': 'Buyurtmalarim',
+  'orders.note':
+    'Bu yerda faqat o‘z buyurtmalaringiz va yuborish paytida saqlangan narxlar ko‘rsatiladi.',
+  'orders.empty': 'Hali buyurtma bermagansiz',
+  'orders.signIn': 'Buyurtmalarni ko‘rish uchun hisobingizga kiring.',
+  'orders.order': 'Buyurtma',
+  'orders.all': 'Barcha buyurtmalar',
+  'orders.lines': 'Tovarlar',
+  'orders.delivery': 'Olish ma’lumotlari',
+  'orders.fulfilled': 'Topshirildi: {count}',
+  'orders.payByQr': 'QR orqali to‘lash',
+  'orders.byShop': 'Do‘kon rasmiylashtirgan',
 } as const
 
 export type MessageKey = keyof typeof uz
@@ -363,6 +375,18 @@ const uzc: Messages = {
   'payment.availabilityChanged':
     'Тўлов QR-коди ҳозир мавжуд эмас. Буюртмани текшириб, қайта юборинг.',
   'payment.signIn': 'Тўлов саҳифасини кўриш учун ҳисобингизга киринг.',
+  'orders.title': 'Буюртмаларим',
+  'orders.note':
+    'Бу ерда фақат ўз буюртмаларингиз ва юбориш пайтида сақланган нархлар кўрсатилади.',
+  'orders.empty': 'Ҳали буюртма бермагансиз',
+  'orders.signIn': 'Буюртмаларни кўриш учун ҳисобингизга киринг.',
+  'orders.order': 'Буюртма',
+  'orders.all': 'Барча буюртмалар',
+  'orders.lines': 'Товарлар',
+  'orders.delivery': 'Олиш маълумотлари',
+  'orders.fulfilled': 'Топширилди: {count}',
+  'orders.payByQr': 'QR орқали тўлаш',
+  'orders.byShop': 'Дўкон расмийлаштирган',
 }
 
 const ru: Messages = {
@@ -539,6 +563,17 @@ const ru: Messages = {
   'payment.availabilityChanged':
     'Платёжный QR сейчас недоступен. Проверьте заказ и отправьте его снова.',
   'payment.signIn': 'Войдите в аккаунт, чтобы открыть страницу оплаты.',
+  'orders.title': 'Мои заказы',
+  'orders.note': 'Здесь показаны только ваши заказы и сохранённые на момент оформления цены.',
+  'orders.empty': 'У вас пока нет заказов',
+  'orders.signIn': 'Войдите в аккаунт, чтобы увидеть заказы.',
+  'orders.order': 'Заказ',
+  'orders.all': 'Все заказы',
+  'orders.lines': 'Товары',
+  'orders.delivery': 'Данные получения',
+  'orders.fulfilled': 'Выдано: {count}',
+  'orders.payByQr': 'Оплата по QR',
+  'orders.byShop': 'Оформлен магазином',
 }
 
 const en: Messages = {
@@ -715,6 +750,18 @@ const en: Messages = {
   'payment.availabilityChanged':
     'The payment QR is currently unavailable. Review the order and submit it again.',
   'payment.signIn': 'Sign in to open the payment page.',
+  'orders.title': 'My orders',
+  'orders.note':
+    'Only your own orders appear here, with the prices recorded when they were placed.',
+  'orders.empty': 'You have not placed an order yet',
+  'orders.signIn': 'Sign in to see your orders.',
+  'orders.order': 'Order',
+  'orders.all': 'All orders',
+  'orders.lines': 'Products',
+  'orders.delivery': 'Collection details',
+  'orders.fulfilled': 'Handed over: {count}',
+  'orders.payByQr': 'Pay by QR',
+  'orders.byShop': 'Placed by the shop',
 }
 
 export const MESSAGES: Record<Lang, Messages> = { uz, uzc, ru, en }
