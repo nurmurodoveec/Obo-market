@@ -16,6 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.annotation.Transactional;
+import uz.obo.platform.testing.CatalogFixture;
 
 /**
  * Every kind of response the catalog API gives is checked against the published contract,

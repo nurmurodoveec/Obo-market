@@ -52,7 +52,7 @@ Modules, in migration order (endpoint counts are from the current system):
 | `customer` | Customer profile, purchase history, customer price overrides | 3 |
 | `inventory` | Stock, locations, movements, reconciliation | 15 + 3 |
 | `settings` | Shop settings, exports, notifications, audit log | 7 |
-| `common` | Error model, money, pagination, clock | — |
+| `common` | Shared kernel: error model, money, sale units, phone numbers, tokens, pagination | — |
 
 ### Signed-in requests
 

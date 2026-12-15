@@ -9,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import uz.obo.platform.common.error.ErrorCode;
 import uz.obo.platform.common.money.Uzs;
+import uz.obo.platform.common.pack.SaleUnit;
 
 class PriceQuoteTest {
 

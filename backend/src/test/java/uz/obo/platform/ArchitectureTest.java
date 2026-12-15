@@ -111,7 +111,12 @@ class ArchitectureTest {
         noClasses()
             .that()
             .resideInAnyPackage(
-                ROOT + "common.error..", ROOT + "common.money..", ROOT + "common.page..")
+                ROOT + "common.error..",
+                ROOT + "common.money..",
+                ROOT + "common.page..",
+                ROOT + "common.pack..",
+                ROOT + "common.contact..",
+                ROOT + "common.security..")
             .should()
             .dependOnClassesThat()
             .resideInAnyPackage(FRAMEWORKS);

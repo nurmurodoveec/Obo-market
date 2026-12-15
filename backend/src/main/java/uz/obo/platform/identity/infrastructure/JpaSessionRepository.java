@@ -7,10 +7,11 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import uz.obo.platform.common.contact.PhoneNumber;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
-import uz.obo.platform.identity.domain.PhoneNumber;
 import uz.obo.platform.identity.domain.Session;
 import uz.obo.platform.identity.domain.SessionRepository;
 
@@ -145,6 +146,14 @@ class JpaSessionRepository implements SessionRepository {
             "{\"credentialVersion\":" + user.credentialVersion() + ",\"mustChangePassword\":false}",
             now));
     return Optional.of(toSession(session, user));
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Optional<Session> lockLive(String tokenHash, Instant now, Duration idleTimeout) {
+    return lockAccountThenSession(tokenHash)
+        .flatMap(this::toSession)
+        .filter(session -> session.isLiveAt(now, idleTimeout));
   }
 
   @Override

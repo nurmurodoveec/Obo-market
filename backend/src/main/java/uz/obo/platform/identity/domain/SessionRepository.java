@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import uz.obo.platform.common.contact.PhoneNumber;
 
 /** Sessions as stored. Every change locks the account first, so changes to one account queue up. */
 public interface SessionRepository {
@@ -52,6 +53,12 @@ public interface SessionRepository {
       Instant now,
       Instant expiresAt,
       Duration idleTimeout);
+
+  /**
+   * Inside the caller's transaction: locks the account and the session until the transaction ends
+   * and returns the session if it is live.
+   */
+  Optional<Session> lockLive(String tokenHash, Instant now, Duration idleTimeout);
 
   /** Marks the session as used at {@code now}. {@code false} when it is no longer live. */
   boolean touch(String tokenHash, Instant now, Duration idleTimeout);

@@ -1,13 +1,12 @@
 package uz.obo.platform.identity.api;
 
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
+import uz.obo.platform.common.web.Cookies;
 import uz.obo.platform.identity.application.AuthSettings;
 
 /**
@@ -31,8 +30,8 @@ class AuthCookies {
 
   AuthCookies(AuthSettings settings) {
     this.secure = settings.secureCookies();
-    this.sessionName = secure ? "__Host-obo_session" : "obo_session";
-    this.registrationName = secure ? "__Host-obo_registration" : "obo_registration";
+    this.sessionName = settings.sessionCookieName();
+    this.registrationName = settings.cookieName("obo_registration");
   }
 
   /** The session token, or {@code null} unless the request carries the cookie exactly once. */
@@ -61,13 +60,8 @@ class AuthCookies {
   }
 
   private static String read(HttpServletRequest request, String name) {
-    Cookie[] cookies = request.getCookies();
-    if (cookies == null) {
-      return null;
-    }
-    List<Cookie> matching =
-        Arrays.stream(cookies).filter(cookie -> cookie.getName().equals(name)).toList();
-    return matching.size() == 1 ? matching.get(0).getValue() : null;
+    List<String> values = Cookies.values(request, name);
+    return values.size() == 1 ? values.get(0) : null;
   }
 
   private String cookie(String name, String value, Duration maxAge) {

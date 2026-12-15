@@ -19,13 +19,13 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
+import uz.obo.platform.common.security.Tokens;
 import uz.obo.platform.common.web.QueryParams;
 import uz.obo.platform.identity.application.AuthService;
 import uz.obo.platform.identity.application.AuthSettings;
 import uz.obo.platform.identity.application.AuthenticatedSession;
 import uz.obo.platform.identity.application.IssuedSession;
 import uz.obo.platform.identity.application.RequireSession;
-import uz.obo.platform.identity.domain.SessionToken;
 
 /** Signing in and out, registering, changing a password. Contract: api/openapi/identity.yaml. */
 @RestController
@@ -77,7 +77,7 @@ class AuthController {
       throw new ApplicationException(ErrorCode.ORIGIN_INVALID);
     }
     String current = cookies.registrationToken(request);
-    String token = SessionToken.isWellFormed(current) ? current : SessionToken.generate(random);
+    String token = Tokens.isWellFormed(current) ? current : Tokens.generate(random);
     return ResponseEntity.ok()
         .header(HttpHeaders.SET_COOKIE, cookies.registration(token))
         .body(Map.of("csrfToken", token));
@@ -95,9 +95,9 @@ class AuthController {
     QueryParams.of(query);
     String supplied = request.getHeader("X-CSRF-Token");
     String expected = cookies.registrationToken(request);
-    if (!SessionToken.isWellFormed(supplied)
-        || !SessionToken.isWellFormed(expected)
-        || !SessionToken.matches(expected, supplied)) {
+    if (!Tokens.isWellFormed(supplied)
+        || !Tokens.isWellFormed(expected)
+        || !Tokens.matches(expected, supplied)) {
       throw new ApplicationException(ErrorCode.CSRF_INVALID);
     }
     if (isSignedIn(request)) {

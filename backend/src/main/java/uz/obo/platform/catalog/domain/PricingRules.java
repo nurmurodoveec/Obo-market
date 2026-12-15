@@ -3,6 +3,7 @@ package uz.obo.platform.catalog.domain;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
 import uz.obo.platform.common.money.Uzs;
+import uz.obo.platform.common.pack.SaleUnit;
 
 /**
  * How a price list turns into the price of a package.

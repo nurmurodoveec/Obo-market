@@ -3,6 +3,7 @@ package uz.obo.platform.catalog.domain;
 import java.util.List;
 import java.util.Optional;
 import uz.obo.platform.common.money.Uzs;
+import uz.obo.platform.common.pack.SaleUnit;
 
 /**
  * What a buyer sees for one product: the packages on sale with their prices, and the price of a

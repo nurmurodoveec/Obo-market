@@ -13,12 +13,12 @@ import java.util.List;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import uz.obo.platform.catalog.domain.PackType;
 import uz.obo.platform.catalog.domain.Packaging;
 import uz.obo.platform.catalog.domain.PriceList;
 import uz.obo.platform.catalog.domain.Product;
 import uz.obo.platform.catalog.domain.ProductNames;
-import uz.obo.platform.catalog.domain.SaleUnit;
+import uz.obo.platform.common.pack.PackType;
+import uz.obo.platform.common.pack.SaleUnit;
 
 @Entity
 @Table(name = "products")

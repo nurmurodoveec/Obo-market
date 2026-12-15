@@ -1,4 +1,4 @@
-package uz.obo.platform.identity.domain;
+package uz.obo.platform.common.contact;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static uz.obo.platform.testing.Failures.assertFailsWith;

@@ -1,4 +1,4 @@
-package uz.obo.platform.identity.domain;
+package uz.obo.platform.common.security;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -9,15 +9,15 @@ import java.util.HexFormat;
 import java.util.regex.Pattern;
 
 /**
- * The secret values of a session: 32 random bytes written as 43 URL-safe characters. The browser
- * holds the session token in a cookie; the database stores only its SHA-256, so a leaked database
- * does not let anyone sign in.
+ * Secret tokens: 32 random bytes written as 43 URL-safe characters. A browser holds a token in a
+ * cookie or sends it in a header; the database stores only its SHA-256, so a leaked database does
+ * not let anyone act as someone else.
  */
-public final class SessionToken {
+public final class Tokens {
 
   private static final Pattern FORM = Pattern.compile("[A-Za-z0-9_-]{43}");
 
-  private SessionToken() {}
+  private Tokens() {}
 
   public static String generate(SecureRandom random) {
     byte[] bytes = new byte[32];

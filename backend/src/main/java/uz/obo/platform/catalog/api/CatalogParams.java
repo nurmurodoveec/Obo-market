@@ -4,11 +4,12 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import uz.obo.platform.catalog.domain.ProductFilter;
-import uz.obo.platform.catalog.domain.SaleUnit;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
+import uz.obo.platform.common.pack.SaleUnit;
 import uz.obo.platform.common.page.PageQuery;
 import uz.obo.platform.common.web.QueryParams;
+import uz.obo.platform.common.web.Uuids;
 
 /**
  * Reads catalog request parameters. Anything that is not exactly in the documented form is rejected
@@ -27,12 +28,6 @@ final class CatalogParams {
   private static final Pattern PAGE_SIZE = Pattern.compile("[1-9][0-9]{0,2}");
   private static final Pattern QUANTITY = Pattern.compile("[1-9][0-9]{0,9}");
   private static final Pattern CONTROL_CHARACTER = Pattern.compile("[\\u0000-\\u001f\\u007f]");
-  private static final Pattern UUID_FORM =
-      Pattern.compile(
-          "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"
-              + "|00000000-0000-0000-0000-000000000000"
-              + "|ffffffff-ffff-ffff-ffff-ffffffffffff");
-
   // The whitespace the existing API trims: Java's strip() plus no-break spaces and the BOM.
   private static final Pattern OUTER_WHITESPACE =
       Pattern.compile(
@@ -77,10 +72,7 @@ final class CatalogParams {
   }
 
   static UUID uuid(String value) {
-    if (!UUID_FORM.matcher(value).matches()) {
-      throw invalid();
-    }
-    return UUID.fromString(value);
+    return Uuids.parse(value);
   }
 
   private static int number(String value, Pattern form) {

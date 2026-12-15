@@ -1,4 +1,4 @@
-package uz.obo.platform.catalog.domain;
+package uz.obo.platform.common.pack;
 
 /** A package a customer can buy. Largest first. */
 public enum SaleUnit {

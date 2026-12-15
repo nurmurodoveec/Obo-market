@@ -1,4 +1,4 @@
-package uz.obo.platform.catalog.domain;
+package uz.obo.platform.common.pack;
 
 /** How a product is packed, which decides the packages it is sold in. */
 public enum PackType {

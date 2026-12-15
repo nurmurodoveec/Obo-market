@@ -3,6 +3,8 @@ package uz.obo.platform.catalog.domain;
 import java.util.List;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
+import uz.obo.platform.common.pack.PackType;
+import uz.obo.platform.common.pack.SaleUnit;
 
 /**
  * How many pieces a product's packages hold.

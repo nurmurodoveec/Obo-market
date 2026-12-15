@@ -1,5 +1,7 @@
 package uz.obo.platform.catalog.infrastructure;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -29,6 +31,13 @@ interface ProductJpaRepository extends Repository<ProductEntity, UUID> {
       order by p.nameRu, p.id
       """)
   Page<ProductEntity> findOnSale(UUID categoryId, String pattern, Pageable pageable);
+
+  @Query(
+      """
+      select p from ProductEntity p
+      where p.id in :ids and p.active = true and p.category.active = true
+      """)
+  List<ProductEntity> findOnSaleByIdIn(Collection<UUID> ids);
 
   @Query(
       """

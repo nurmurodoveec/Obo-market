@@ -10,9 +10,9 @@ import uz.obo.platform.catalog.domain.Category;
 import uz.obo.platform.catalog.domain.PriceQuote;
 import uz.obo.platform.catalog.domain.Product;
 import uz.obo.platform.catalog.domain.ProductFilter;
-import uz.obo.platform.catalog.domain.SaleUnit;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
+import uz.obo.platform.common.pack.SaleUnit;
 import uz.obo.platform.common.page.PageQuery;
 import uz.obo.platform.common.page.PageResult;
 
@@ -59,7 +59,7 @@ public class CatalogService {
    */
   private static PricedProduct atRetailPrices(Product product) {
     try {
-      return new PricedProduct(product, product.retailOffer());
+      return new PricedProduct(product, product.offer());
     } catch (ApplicationException invalidData) {
       throw new ApplicationException(ErrorCode.CATALOG_DATA_INVALID);
     }

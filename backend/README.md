@@ -6,9 +6,9 @@ One Spring Boot application, split into business modules. The structure and its 
 [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); the order in which modules replace the running
 system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
-**Status:** the public catalog (4 endpoints) and the customer side of identity (6 endpoints:
-sign-in, session, sign-out, registration, password change) are implemented.
-Nothing is deployed.
+**Status:** implemented and tested: the public catalog (4 endpoints), the customer side of identity
+(6 endpoints: sign-in, session, sign-out, registration, password change) and the start of ordering
+(2 endpoints: checkout context and cart quote). Nothing is deployed.
 
 ## Run
 
@@ -54,8 +54,8 @@ Health for containers and load balancers: `GET /actuator/health`.
 | `CatalogParamsTest` | Every accepted and rejected form of a request parameter |
 | `ArchitectureTest` | The layer and module rules of ARCHITECTURE.md |
 | `Argon2PasswordHasherTest` | Password hashes made by the running system verify here |
-| `CatalogApiIT`, `AuthApiIT` | The APIs end to end against PostgreSQL |
-| `CatalogContractIT`, `IdentityContractIT` | Real responses match the files in [../api/openapi](../api/openapi) |
+| `CatalogApiIT`, `AuthApiIT`, `AccountApiIT`, `CheckoutApiIT` | The APIs end to end against PostgreSQL |
+| `*ContractIT` | Real responses match the files in [../api/openapi](../api/openapi) |
 
 Integration tests (`*IT`) use the database `obo_test` on `localhost:5432` (user and password `obo`),
 which `docker compose up -d db` provides. They build the schema with Flyway and roll back every row
@@ -72,6 +72,11 @@ src/main/java/uz/obo/platform
 │   ├── application         CatalogService — the use cases
 │   ├── domain              Product, Packaging, PricingRules, Offer, PriceQuote ... plain Java
 │   └── infrastructure      JPA entities and queries behind CatalogRepository
+├── ordering                checkout: guest context, cart quote (orders themselves come next)
+│   ├── api                 CheckoutController
+│   ├── application         CheckoutService, CheckoutQuote
+│   ├── domain              CartItem, Fulfillment, Buyer, CheckoutContext ... plain Java
+│   └── infrastructure      JPA entities, request limiter
 ├── identity                accounts and sign-in sessions
 │   ├── api                 AuthController, SessionInterceptor (origin, session and CSRF checks)
 │   ├── application         AuthService, @RequireSession, AuthSettings
@@ -81,7 +86,11 @@ src/main/java/uz/obo/platform
 └── common
     ├── error               ErrorCode — every error the API can return, in one place
     ├── money               Uzs
+    ├── pack                SaleUnit, PackType — the shop's units, used by every module
+    ├── contact             PhoneNumber
+    ├── security            Tokens — random tokens and their hashes
     ├── page                PageQuery, PageResult
+    ├── transaction         SerializableTransactions — retry on collision
     └── web                 request id, response headers, error responses, query string checks
 src/main/resources
 ├── application.yml
@@ -149,3 +158,16 @@ Known differences from the running system:
 
 Not built yet in this module: the profile endpoints, account management by the administrator
 (create, enable, reset password, wholesale approval), staff roles and permissions.
+
+## Checkout: what is ported and what is not
+
+The running system has two modes. Production runs with its newer mode switched off
+(`v5Enabled: false`, `inventoryEnabled: false`), so this backend implements the mode production
+uses: guests may check out, stock variants are not sold (a cart line that names one is answered as
+unavailable), and a customer's fulfillment details are taken as sent.
+
+Module rule in practice: `ordering` prices carts only through `catalog.application.CartPricing` and
+reads who is signed in only through `identity.application`.
+
+Not built yet: submitting a quote as an order, the payment QR step, order history, and everything
+an administrator does with orders.

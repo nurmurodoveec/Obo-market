@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import uz.obo.platform.catalog.domain.SaleUnit;
+import uz.obo.platform.common.pack.SaleUnit;
 
 @Entity
 @Table(name = "product_prices")

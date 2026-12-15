@@ -1,4 +1,4 @@
-package uz.obo.platform.identity;
+package uz.obo.platform.testing;
 
 import jakarta.persistence.EntityManager;
 import java.sql.Timestamp;
@@ -6,33 +6,33 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import uz.obo.platform.identity.domain.SessionToken;
+import uz.obo.platform.common.security.Tokens;
 
 /**
  * Writes accounts and sessions for a test the way the system being replaced stores them, so the
  * tests also prove that this backend accepts that system's rows.
  */
-final class IdentityFixture {
+public final class IdentityFixture {
 
-  static final String PASSWORD = "Correct-Horse-7-Battery";
+  public static final String PASSWORD = "Correct-Horse-7-Battery";
 
   /** Argon2id hash of {@link #PASSWORD}, produced by the system being replaced. */
-  static final String PASSWORD_HASH =
+  public static final String PASSWORD_HASH =
       "$argon2id$v=19$m=65536,p=1,t=3$MDEyMzQ1Njc4OWFiY2RlZg"
           + "$lR49/ZNlNzsREsnm2/G3AcNIS2qckLD7auWsepm6x/8";
 
-  static final String SESSION_TOKEN = "s".repeat(43);
-  static final String CSRF_TOKEN = "c".repeat(43);
+  public static final String SESSION_TOKEN = "s".repeat(43);
+  public static final String CSRF_TOKEN = "c".repeat(43);
 
   private final JdbcClient jdbc;
   private final EntityManager entityManager;
 
-  IdentityFixture(JdbcClient jdbc, EntityManager entityManager) {
+  public IdentityFixture(JdbcClient jdbc, EntityManager entityManager) {
     this.jdbc = jdbc;
     this.entityManager = entityManager;
   }
 
-  UUID customer(String phone, String displayName) {
+  public UUID customer(String phone, String displayName) {
     UUID user = user("CUSTOMER", null, phone, true, false);
     jdbc.sql("INSERT INTO customers (user_id, display_name) VALUES (?, ?)")
         .params(user, displayName)
@@ -40,7 +40,7 @@ final class IdentityFixture {
     return user;
   }
 
-  UUID employee(String login, String displayName) {
+  public UUID employee(String login, String displayName) {
     UUID user = user("EMPLOYEE", login, null, true, false);
     jdbc.sql("INSERT INTO employees (user_id, display_name) VALUES (?, ?)")
         .params(user, displayName)
@@ -48,12 +48,12 @@ final class IdentityFixture {
     return user;
   }
 
-  UUID admin(String login) {
+  public UUID admin(String login) {
     return user("ADMIN", login, null, true, false);
   }
 
   /** A customer an administrator created and who has not yet replaced the temporary password. */
-  UUID customerWithTemporaryPassword(String phone) {
+  public UUID customerWithTemporaryPassword(String phone) {
     UUID user = user("CUSTOMER", null, phone, true, true);
     jdbc.sql("INSERT INTO customers (user_id, display_name) VALUES (?, ?)")
         .params(user, "Yangi mijoz")
@@ -61,8 +61,24 @@ final class IdentityFixture {
     return user;
   }
 
+  /** The customer profile behind a customer's account. */
+  public UUID customerId(UUID user) {
+    return jdbc.sql("SELECT id FROM customers WHERE user_id = ?")
+        .param(user)
+        .query(UUID.class)
+        .single();
+  }
+
+  /** What an administrator does to give a customer wholesale prices. */
+  public void approveWholesale(UUID user) {
+    jdbc.sql("UPDATE customers SET wholesale_approved = true WHERE user_id = ?")
+        .param(user)
+        .update();
+    sync();
+  }
+
   /** Disabling is a credential change: the database ends the account's sessions with it. */
-  void disable(UUID user) {
+  public void disable(UUID user) {
     jdbc.sql(
             """
             UPDATE users SET enabled = false, credential_version = credential_version + 1
@@ -74,7 +90,7 @@ final class IdentityFixture {
   }
 
   /** A session that started {@code age} ago and was last used {@code idle} ago. */
-  void session(UUID user, String token, Duration age, Duration idle) {
+  public void session(UUID user, String token, Duration age, Duration idle) {
     Instant now = Instant.now();
     Instant created = now.minus(age);
     jdbc.sql(
@@ -84,7 +100,7 @@ final class IdentityFixture {
             VALUES (?, ?, ?, 1, ?, ?, ?)
             """)
         .params(
-            SessionToken.sha256(token),
+            Tokens.sha256(token),
             CSRF_TOKEN,
             user,
             Timestamp.from(created),
@@ -94,7 +110,7 @@ final class IdentityFixture {
   }
 
   /** A live session with {@link #SESSION_TOKEN} and {@link #CSRF_TOKEN}. */
-  void liveSession(UUID user) {
+  public void liveSession(UUID user) {
     session(user, SESSION_TOKEN, Duration.ofHours(1), Duration.ofMinutes(5));
   }
 
@@ -102,13 +118,13 @@ final class IdentityFixture {
    * Makes rows written through the application visible to plain SQL and forgets what the
    * application has loaded, as happens between two real requests.
    */
-  void sync() {
+  public void sync() {
     entityManager.flush();
     entityManager.clear();
   }
 
   /** Makes the database run its deferred integrity checks now instead of at commit. */
-  void verifyIntegrity() {
+  public void verifyIntegrity() {
     jdbc.sql("SET CONSTRAINTS ALL IMMEDIATE").update();
     jdbc.sql("SET CONSTRAINTS ALL DEFERRED").update();
   }
