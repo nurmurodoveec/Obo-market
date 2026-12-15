@@ -1,0 +1,129 @@
+package uz.obo.platform.identity;
+
+import jakarta.persistence.EntityManager;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import uz.obo.platform.identity.domain.SessionToken;
+
+/**
+ * Writes accounts and sessions for a test the way the system being replaced stores them, so the
+ * tests also prove that this backend accepts that system's rows.
+ */
+final class IdentityFixture {
+
+  static final String PASSWORD = "Correct-Horse-7-Battery";
+
+  /** Argon2id hash of {@link #PASSWORD}, produced by the system being replaced. */
+  static final String PASSWORD_HASH =
+      "$argon2id$v=19$m=65536,p=1,t=3$MDEyMzQ1Njc4OWFiY2RlZg"
+          + "$lR49/ZNlNzsREsnm2/G3AcNIS2qckLD7auWsepm6x/8";
+
+  static final String SESSION_TOKEN = "s".repeat(43);
+  static final String CSRF_TOKEN = "c".repeat(43);
+
+  private final JdbcClient jdbc;
+  private final EntityManager entityManager;
+
+  IdentityFixture(JdbcClient jdbc, EntityManager entityManager) {
+    this.jdbc = jdbc;
+    this.entityManager = entityManager;
+  }
+
+  UUID customer(String phone, String displayName) {
+    UUID user = user("CUSTOMER", null, phone, true, false);
+    jdbc.sql("INSERT INTO customers (user_id, display_name) VALUES (?, ?)")
+        .params(user, displayName)
+        .update();
+    return user;
+  }
+
+  UUID employee(String login, String displayName) {
+    UUID user = user("EMPLOYEE", login, null, true, false);
+    jdbc.sql("INSERT INTO employees (user_id, display_name) VALUES (?, ?)")
+        .params(user, displayName)
+        .update();
+    return user;
+  }
+
+  UUID admin(String login) {
+    return user("ADMIN", login, null, true, false);
+  }
+
+  /** A customer an administrator created and who has not yet replaced the temporary password. */
+  UUID customerWithTemporaryPassword(String phone) {
+    UUID user = user("CUSTOMER", null, phone, true, true);
+    jdbc.sql("INSERT INTO customers (user_id, display_name) VALUES (?, ?)")
+        .params(user, "Yangi mijoz")
+        .update();
+    return user;
+  }
+
+  /** Disabling is a credential change: the database ends the account's sessions with it. */
+  void disable(UUID user) {
+    jdbc.sql(
+            """
+            UPDATE users SET enabled = false, credential_version = credential_version + 1
+            WHERE id = ?
+            """)
+        .param(user)
+        .update();
+    sync();
+  }
+
+  /** A session that started {@code age} ago and was last used {@code idle} ago. */
+  void session(UUID user, String token, Duration age, Duration idle) {
+    Instant now = Instant.now();
+    Instant created = now.minus(age);
+    jdbc.sql(
+            """
+            INSERT INTO auth_sessions (token_hash, csrf_token, user_id, credential_version,
+                created_at, last_seen_at, expires_at)
+            VALUES (?, ?, ?, 1, ?, ?, ?)
+            """)
+        .params(
+            SessionToken.sha256(token),
+            CSRF_TOKEN,
+            user,
+            Timestamp.from(created),
+            Timestamp.from(now.minus(idle)),
+            Timestamp.from(created.plus(Duration.ofHours(8))))
+        .update();
+  }
+
+  /** A live session with {@link #SESSION_TOKEN} and {@link #CSRF_TOKEN}. */
+  void liveSession(UUID user) {
+    session(user, SESSION_TOKEN, Duration.ofHours(1), Duration.ofMinutes(5));
+  }
+
+  /**
+   * Makes rows written through the application visible to plain SQL and forgets what the
+   * application has loaded, as happens between two real requests.
+   */
+  void sync() {
+    entityManager.flush();
+    entityManager.clear();
+  }
+
+  /** Makes the database run its deferred integrity checks now instead of at commit. */
+  void verifyIntegrity() {
+    jdbc.sql("SET CONSTRAINTS ALL IMMEDIATE").update();
+    jdbc.sql("SET CONSTRAINTS ALL DEFERRED").update();
+  }
+
+  private UUID user(
+      String role, String login, String phone, boolean enabled, boolean mustChangePassword) {
+    UUID id = UUID.randomUUID();
+    jdbc.sql(
+            """
+            INSERT INTO users (id, role, login, phone, password_hash, enabled,
+                must_change_password)
+            VALUES (?, CAST(? AS "UserRole"), ?, ?, ?, ?, ?)
+            """)
+        .params(id, role, login, phone, PASSWORD_HASH, enabled, mustChangePassword)
+        .update();
+    return id;
+  }
+}

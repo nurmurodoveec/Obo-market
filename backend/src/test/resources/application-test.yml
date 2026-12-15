@@ -7,3 +7,8 @@ spring:
     password: ${OBO_TEST_DB_PASSWORD:obo}
   flyway:
     enabled: true
+
+obo:
+  auth:
+    app-origin: https://shop.test
+    secure-cookies: true

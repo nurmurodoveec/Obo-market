@@ -1,0 +1,144 @@
+openapi: 3.0.3
+info:
+  title: Obo identity API (sign-in sessions)
+  version: 1.0.0
+  description: >
+    Signing in, the current session and signing out. A session lives in an HttpOnly cookie
+    (`__Host-obo_session`; `obo_session` in plain-HTTP local development), ends 8 hours after
+    sign-in and after 30 idle minutes.
+
+    Every request that changes something (any method other than GET) must carry the shop's own
+    `Origin` and `Content-Type: application/json`; when it is made with a session it must also
+    repeat that session's `csrfToken` in the `X-CSRF-Token` header. Requests are checked in this
+    order: origin (403), content type (415), session (401), CSRF token (403), then the body (400).
+paths:
+  /api/auth/login:
+    post:
+      operationId: signIn
+      summary: Sign in and start a session
+      description: >
+        Limited to 5 attempts per account and 30 per client address in 15 minutes, counted
+        whether or not they succeed. Every failed sign-in gets the same answer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role, identifier, password]
+              properties:
+                role: { $ref: '#/components/schemas/Role' }
+                identifier:
+                  type: string
+                  minLength: 1
+                  maxLength: 160
+                  description: 'A phone number for a customer, however it is written; a login name for staff.'
+                password: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '200':
+          description: Signed in. The session cookie is set.
+          headers:
+            Set-Cookie: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '429':
+          description: Too many attempts.
+          headers:
+            Retry-After: { description: Seconds until another attempt is allowed., schema: { type: integer, minimum: 1 } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/auth/session:
+    get:
+      operationId: currentSession
+      summary: Who is signed in
+      responses:
+        '200':
+          description: OK. Reading the session counts as activity.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/auth/logout:
+    post:
+      operationId: signOut
+      summary: End the session
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, maxProperties: 0 }
+      responses:
+        '200':
+          description: Signed out. The session cookie is cleared.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ok]
+                properties:
+                  ok: { type: boolean, enum: [true] }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+components:
+  responses:
+    Error:
+      description: >
+        400 `INVALID_REQUEST`; 401 `INVALID_CREDENTIALS` or `UNAUTHENTICATED`;
+        403 `ORIGIN_INVALID` or `CSRF_INVALID`; 415 `UNSUPPORTED_MEDIA_TYPE`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Role: { type: string, enum: [CUSTOMER, EMPLOYEE, ADMIN] }
+    Token: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+    Session:
+      type: object
+      additionalProperties: false
+      required: [user, csrfToken, expiresAt]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        csrfToken:
+          allOf: [{ $ref: '#/components/schemas/Token' }]
+          description: Send it back in `X-CSRF-Token` with every changing request.
+        expiresAt: { type: string, format: date-time, description: 'UTC, when the session ends at the latest.' }
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, role, login, phone, enabled, mustChangePassword, employeeId, customerId, displayName, wholesaleApproved]
+      properties:
+        id: { type: string, format: uuid }
+        role: { $ref: '#/components/schemas/Role' }
+        login: { type: string, nullable: true, description: Staff sign-in name. }
+        phone: { type: string, nullable: true, pattern: '^\+998[0-9]{9}$' }
+        enabled: { type: boolean }
+        mustChangePassword: { type: boolean, description: True while the user still has a temporary password. }
+        employeeId: { type: string, format: uuid, nullable: true }
+        customerId: { type: string, format: uuid, nullable: true }
+        displayName: { type: string, minLength: 1 }
+        wholesaleApproved: { type: boolean, description: Whether this customer buys at wholesale prices. }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, requestId]
+          properties:
+            code: { type: string, pattern: '^[A-Z][A-Z_]*$' }
+            message: { type: string }
+            requestId: { type: string, format: uuid }

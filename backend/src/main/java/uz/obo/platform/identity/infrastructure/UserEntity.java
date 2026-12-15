@@ -1,0 +1,74 @@
+package uz.obo.platform.identity.infrastructure;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import uz.obo.platform.identity.domain.Role;
+
+@Entity
+@Table(name = "users")
+class UserEntity {
+
+  @Id private UUID id;
+
+  @Enumerated(EnumType.STRING)
+  @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+  @Column(nullable = false, columnDefinition = "\"UserRole\"")
+  private Role role;
+
+  private String login;
+
+  private String phone;
+
+  @Column(name = "password_hash")
+  private String passwordHash;
+
+  @Column(nullable = false)
+  private boolean enabled;
+
+  @Column(name = "must_change_password", nullable = false)
+  private boolean mustChangePassword;
+
+  @Column(name = "credential_version", nullable = false)
+  private int credentialVersion;
+
+  protected UserEntity() {}
+
+  UUID id() {
+    return id;
+  }
+
+  Role role() {
+    return role;
+  }
+
+  String login() {
+    return login;
+  }
+
+  String phone() {
+    return phone;
+  }
+
+  String passwordHash() {
+    return passwordHash;
+  }
+
+  boolean enabled() {
+    return enabled;
+  }
+
+  boolean mustChangePassword() {
+    return mustChangePassword;
+  }
+
+  int credentialVersion() {
+    return credentialVersion;
+  }
+}

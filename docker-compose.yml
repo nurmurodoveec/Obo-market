@@ -27,6 +27,8 @@ services:
       OBO_DB_URL: jdbc:postgresql://db:5432/obo
       OBO_DB_USER: obo
       OBO_DB_PASSWORD: obo
+      # Where the browser opens the shop in this stack; sign-in accepts changes only from here.
+      OBO_APP_ORIGIN: http://localhost:8081
     depends_on:
       db:
         condition: service_healthy
