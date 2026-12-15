@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Obo ordering API (checkout context and quote)
+  title: Obo ordering API (checkout context, quote and order)
   version: 1.0.0
   description: >
     Checkout for guests and signed-in customers. A customer checks out under their session and
@@ -79,13 +79,108 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '415': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /api/orders:
+    post:
+      operationId: submitOrder
+      summary: Turn a quote into an order
+      description: >
+        The cart is priced again at this moment. If anything differs from the quote the buyer
+        was shown, nothing is ordered and a fresh quote comes back (`REQUOTE`) to review and
+        submit instead. `requestKey` is chosen by the browser for one attempt: repeating the
+        request with the same key returns the same answer and never creates a second order.
+        When the shop's payment QR is switched on, a signed-in customer pays first: the answer is
+        `PAYMENT` with the id of the payment step, and the order is created when that step is
+        finished. Guests always order directly. The body may not exceed 1024 bytes. Limited to
+        40 requests a minute per client address and 20 per buyer.
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [quoteToken, requestKey]
+              properties:
+                quoteToken: { $ref: '#/components/schemas/Token' }
+                requestKey: { type: string, format: uuid }
+                requirePaymentQr:
+                  type: boolean
+                  enum: [true]
+                  description: >
+                    The buyer expects to pay by the payment QR. The order is then never created
+                    without that step: 403 for a guest, 409 `PAYMENT_QR_UNAVAILABLE` when the
+                    payment QR is off.
+      responses:
+        '201':
+          description: This request placed the order, or opened the payment step.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubmitResult' }
+        '200':
+          description: The answer to an earlier request with this key, or a fresh quote.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubmitResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/orders/public:
+    post:
+      operationId: guestOrder
+      summary: A guest's order, by the token they were given for it
+      description: >
+        The token travels in the body so that it stays out of addresses, logs and history.
+        Orders placed by signed-in customers are not found here; they are in the customer's
+        account. Limited to 120 requests a minute per client address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { $ref: '#/components/schemas/Token' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [number, currency, totalUzs, deliveryMethod, status, createdAt]
+                properties:
+                  number: { type: string, pattern: '^OBO-[0-9A-F]{32}$' }
+                  currency: { type: string, enum: [UZS] }
+                  totalUzs: { $ref: '#/components/schemas/Uzs' }
+                  deliveryMethod: { $ref: '#/components/schemas/DeliveryMethod' }
+                  status: { $ref: '#/components/schemas/OrderStatus' }
+                  createdAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
 components:
   responses:
     Error:
       description: >
         400 `INVALID_REQUEST`, `INVALID_PHONE`, `INVALID_QUANTITY`, `MONEY_OVERFLOW`;
         401 `CHECKOUT_CONTEXT_REQUIRED`; 403 `ORIGIN_INVALID`, `CSRF_INVALID`, `FORBIDDEN`;
-        409 `ORDER_BUSY` (retry the same request); 429 `RATE_LIMITED`.
+        404 `NOT_FOUND` (no such quote for this buyer, or no such guest order);
+        409 `ORDER_BUSY` (retry the same request), `IDEMPOTENCY_CONFLICT` (the request key was
+        used for another quote), `QUOTE_USED`, `QUOTE_EXPIRED`, `QUOTE_INVALID`,
+        `PAYMENT_QR_UNAVAILABLE`; 413 `REQUEST_TOO_LARGE`; 429 `RATE_LIMITED`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -93,6 +188,48 @@ components:
     Token: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
     Uzs: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
     SaleUnit: { type: string, enum: [BOX, BLOCK, PIECE] }
+    DeliveryMethod: { type: string, enum: [STORE, PARKING, DRIVER, TROLLEY] }
+    OrderStatus:
+      type: string
+      enum: [NEW, CONFIRMED, PREPARING, READY, DELIVERING, COMPLETED, CANCELLED, PICKING, ISSUED]
+    Order:
+      type: object
+      additionalProperties: false
+      required: [id, number, currency, totalUzs, deliveryMethod, status, createdAt, publicToken]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, pattern: '^OBO-[0-9A-F]{32}$' }
+        currency: { type: string, enum: [UZS] }
+        totalUzs: { $ref: '#/components/schemas/Uzs' }
+        deliveryMethod: { $ref: '#/components/schemas/DeliveryMethod' }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        createdAt: { type: string, format: date-time }
+        publicToken:
+          type: string
+          nullable: true
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >
+            For a guest: the token to look the order up again with. Null for a customer.
+    SubmitResult:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [outcome, order]
+          properties:
+            outcome: { type: string, enum: [ORDER] }
+            order: { $ref: '#/components/schemas/Order' }
+        - type: object
+          additionalProperties: false
+          required: [outcome, quote]
+          properties:
+            outcome: { type: string, enum: [REQUOTE] }
+            quote: { $ref: '#/components/schemas/Quote' }
+        - type: object
+          additionalProperties: false
+          required: [outcome, id]
+          properties:
+            outcome: { type: string, enum: [PAYMENT] }
+            id: { type: string, format: uuid, description: The payment step. }
     Fulfillment:
       type: object
       additionalProperties: false
@@ -102,7 +239,7 @@ components:
         `deliveryAddress`; TROLLEY needs `contactPhone` or `deliveryDetails`. Details that do not
         belong to the method are discarded; the phone number comes back in its stored form.
       properties:
-        deliveryMethod: { type: string, enum: [STORE, PARKING, DRIVER, TROLLEY] }
+        deliveryMethod: { $ref: '#/components/schemas/DeliveryMethod' }
         contactName: { type: string, maxLength: 160 }
         contactPhone: { type: string, nullable: true }
         carNumber: { type: string, nullable: true, maxLength: 40 }

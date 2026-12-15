@@ -8,7 +8,8 @@ system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
 **Status:** implemented and tested: the public catalog (4 endpoints), the customer side of identity
 (6 endpoints: sign-in, session, sign-out, registration, password change) and the start of ordering
-(2 endpoints: checkout context and cart quote). Nothing is deployed.
+(4 endpoints: checkout context, cart quote, order submission, guest order look-up). Nothing is
+deployed.
 
 ## Run
 
@@ -35,6 +36,7 @@ nothing in it.
 | `OBO_DB_PASSWORD` | empty | Database password |
 | `OBO_APP_ORIGIN` | none; `http://localhost:5173` with `local` | The shop's browser origin, e.g. `https://obo.markets`. Required: the application does not start without it |
 | `OBO_SECURE_COOKIES` | `true`; `false` with `local` | `false` only for plain-HTTP local development |
+| `OBO_PAYMENT_QR_APPROVED_SHA256` | empty | SHA-256 (64 hex digits) of the payment QR image the owner approved. Empty keeps the payment step off |
 | `PORT` | `8080` | HTTP port |
 
 Health for containers and load balancers: `GET /actuator/health`.
@@ -72,11 +74,12 @@ src/main/java/uz/obo/platform
 │   ├── application         CatalogService — the use cases
 │   ├── domain              Product, Packaging, PricingRules, Offer, PriceQuote ... plain Java
 │   └── infrastructure      JPA entities and queries behind CatalogRepository
-├── ordering                checkout: guest context, cart quote (orders themselves come next)
-│   ├── api                 CheckoutController
-│   ├── application         CheckoutService, CheckoutQuote
-│   ├── domain              CartItem, Fulfillment, Buyer, CheckoutContext ... plain Java
-│   └── infrastructure      JPA entities, request limiter
+├── ordering                checkout: guest context, cart quote, placing an order
+│   ├── api                 CheckoutController, OrderController
+│   ├── application         CheckoutService, OrderService, CheckoutQuote, SubmitResult
+│   ├── domain              CartItem, Fulfillment, Buyer, StoredQuote, OrderReceipt ... plain Java
+│   └── infrastructure      JPA entities, order SQL, request limiter
+├── payment                 the shop's payment QR (so far: whether the payment step is on)
 ├── identity                accounts and sign-in sessions
 │   ├── api                 AuthController, SessionInterceptor (origin, session and CSRF checks)
 │   ├── application         AuthService, @RequireSession, AuthSettings
@@ -103,7 +106,8 @@ To find a business rule, open the module's `domain` package: `PricingRules` is t
 ## Database
 
 `db/migration/V1__baseline.sql` is the schema of the running system: 41 tables, produced by applying
-its 21 migrations to an empty PostgreSQL 16 and dumping the result. Flyway is **off** unless the
+its 21 migrations to an empty PostgreSQL 16 and dumping the result. `V2__reference_rows.sql` adds
+the two single-row settings records those migrations insert. Flyway is **off** unless the
 `local` or `test` profile is active, because until cut-over the running system owns the shared
 schema. The application itself only validates on startup that its mappings fit the schema.
 
@@ -153,7 +157,6 @@ Known differences from the running system:
 | Case | Running system | This backend |
 |---|---|---|
 | Session cookie | `Expires` only | `Max-Age` and `Expires` (same moment) |
-| Request body larger than 16 KB | 413 | Read up to the server's limit, then validated |
 | Client address behind the proxy | Trusted proxy ranges from its configuration | Tomcat's defaults (private ranges) via `server.forward-headers-strategy` |
 
 Not built yet in this module: the profile endpoints, account management by the administrator
@@ -169,5 +172,43 @@ unavailable), and a customer's fulfillment details are taken as sent.
 Module rule in practice: `ordering` prices carts only through `catalog.application.CartPricing` and
 reads who is signed in only through `identity.application`.
 
-Not built yet: submitting a quote as an order, the payment QR step, order history, and everything
-an administrator does with orders.
+### Placing an order
+
+`POST /api/orders` turns a stored quote into an order, in one serializable transaction that is
+retried up to five times (then `409 ORDER_BUSY`). What it guarantees:
+
+- **One answer per attempt.** The browser sends a `requestKey` (a UUID) with each attempt. The answer
+  is remembered in `idempotency_records` under the buyer and that key, in the same transaction as
+  the order; a repeat gets the same answer with `200`. The same key with another quote is
+  `409 IDEMPOTENCY_CONFLICT`.
+- **One order per quote.** A quote that already became an order is `409 QUOTE_USED`; after fifteen
+  minutes it is `409 QUOTE_EXPIRED`.
+- **Only its buyer.** A quote can be submitted by the guest context, or the customer account,
+  session and password version, it was made for; for anyone else it does not exist (`404`).
+- **Exactly what was shown.** The cart is priced again at submit. If the result differs in any
+  field from the stored quote (a price, a product taken off sale, lost wholesale approval), nothing
+  is ordered and a fresh quote is returned (`outcome: REQUOTE`).
+- **Written once.** The order, its first revision, its lines (with the product's SKU, names,
+  packaging and prices at that moment), the `ORDER_CREATED` event and the notification for the shop
+  are inserted together; the database's own triggers check their totals at commit.
+
+A guest gets a `publicToken` with the order and can look it up again with
+`POST /api/orders/public`. The token is derived (HMAC-SHA-256 keyed with the guest's checkout
+context token, over the request key and order id), so a retry can be given it again; only its
+SHA-256 is stored.
+
+**Payment step.** When the shop's payment QR is on, a signed-in customer pays first: submitting
+writes a `payment_checkouts` row instead of an order and answers `outcome: PAYMENT`. The payment QR
+counts as on only when it is enabled *and* the stored image's SHA-256 equals
+`OBO_PAYMENT_QR_APPROVED_SHA256`, so replacing the image cannot put an unapproved QR in front of
+customers. Showing the QR and finishing the step are not built yet.
+
+### Request size
+
+Every request body is limited to 16 KB unless the handler says otherwise with `@MaxBody`
+(`common.web`): 64 KB for a quote, 1 KB for submitting and for the guest look-up. A larger body is
+refused with `413 REQUEST_TOO_LARGE` before it is interpreted, also when it does not declare its
+length.
+
+Not built yet: showing and finishing the payment step, order history, and everything staff do with
+orders.

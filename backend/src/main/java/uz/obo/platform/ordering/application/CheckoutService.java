@@ -1,28 +1,16 @@
 package uz.obo.platform.ordering.application;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.json.JsonMapper;
-import uz.obo.platform.catalog.application.CartLine;
-import uz.obo.platform.catalog.application.CartPricing;
-import uz.obo.platform.catalog.application.PricedLine;
-import uz.obo.platform.catalog.application.PricedLine.Status;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
 import uz.obo.platform.common.error.RateLimitedException;
-import uz.obo.platform.common.pack.SaleUnit;
 import uz.obo.platform.common.security.Tokens;
 import uz.obo.platform.common.transaction.SerializableTransactions;
 import uz.obo.platform.identity.application.AuthService;
@@ -44,34 +32,28 @@ import uz.obo.platform.ordering.domain.Fulfillment;
 public class CheckoutService {
 
   static final Duration GUEST_CONTEXT_LIFETIME = Duration.ofHours(24);
-  static final Duration QUOTE_LIFETIME = Duration.ofMinutes(15);
   private static final long RETRY_AFTER_SECONDS = 60;
-  private static final DateTimeFormatter TIMESTAMP =
-      DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
 
   private final CheckoutRepository checkouts;
   private final CheckoutLimiter limiter;
-  private final CartPricing pricing;
+  private final Quoting quoting;
   private final AuthService auth;
   private final SerializableTransactions transactions;
-  private final JsonMapper json;
   private final Clock clock;
   private final SecureRandom random = new SecureRandom();
 
   public CheckoutService(
       CheckoutRepository checkouts,
       CheckoutLimiter limiter,
-      CartPricing pricing,
+      Quoting quoting,
       AuthService auth,
       SerializableTransactions transactions,
-      JsonMapper json,
       Clock clock) {
     this.checkouts = checkouts;
     this.limiter = limiter;
-    this.pricing = pricing;
+    this.quoting = quoting;
     this.auth = auth;
     this.transactions = transactions;
-    this.json = json;
     this.clock = clock;
   }
 
@@ -161,119 +143,12 @@ public class CheckoutService {
   public CheckoutQuote quote(
       Admission admission, List<CartItem> cart, Optional<Fulfillment> fulfillment) {
     List<CartItem> items = CartItem.normalize(cart);
+    Optional<FulfillmentView> details = fulfillment.map(FulfillmentView::from);
     Instant now = now();
     return transactions.run(() -> {
-      Buyer buyer = resolve(admission, now);
-      CheckoutQuote quote = price(items, fulfillment, buyer);
-      if (!quote.canSubmit()) {
-        return quote;
-      }
-      String token = Tokens.generate(random);
-      Instant expiresAt = now.plus(QUOTE_LIFETIME);
-      checkouts.saveQuote(
-          Tokens.sha256(token),
-          buyer,
-          json.writeValueAsString(
-              new StoredRequest(
-                  items.stream().map(StoredItem::from).toList(), quote.fulfillment())),
-          json.writeValueAsString(quote),
-          now,
-          expiresAt);
-      return quote.submittableWith(token, TIMESTAMP.format(expiresAt));
+      Buyer buyer = quoting.resolve(admission, now);
+      return quoting.save(buyer, items, quoting.price(items, details, buyer), now);
     });
-  }
-
-  /** The cart and fulfillment a stored quote was made from. */
-  private record StoredRequest(List<StoredItem> items, FulfillmentView fulfillment) {}
-
-  private record StoredItem(
-      UUID productId,
-      SaleUnit unit,
-      int quantity,
-      @JsonInclude(JsonInclude.Include.NON_NULL) UUID variantId) {
-
-    static StoredItem from(CartItem item) {
-      return new StoredItem(item.productId(), item.unit(), item.quantity(), item.variantId());
-    }
-  }
-
-  /** Inside the transaction: the buyer as they are right now, locked until it ends. */
-  private Buyer resolve(Admission admission, Instant now) {
-    if (admission.customer()) {
-      AuthenticatedSession session = auth.lockLiveSession(admission.secret());
-      if (!session.isCustomer()) {
-        throw new ApplicationException(ErrorCode.FORBIDDEN);
-      }
-      return new Buyer.Customer(
-          session.userId(),
-          session
-              .customerId()
-              .orElseThrow(() ->
-                  new ApplicationException(ErrorCode.FORBIDDEN, "Customer access is unavailable")),
-          session.tokenHash(),
-          session.credentialVersion(),
-          session.wholesaleApproved());
-    }
-    String contextHash = Tokens.sha256(admission.secret());
-    checkouts
-        .lockContext(contextHash)
-        .filter(context -> context.isLiveAt(now))
-        .orElseThrow(() -> new ApplicationException(ErrorCode.CHECKOUT_CONTEXT_REQUIRED));
-    return new Buyer.Guest(contextHash);
-  }
-
-  private CheckoutQuote price(
-      List<CartItem> items, Optional<Fulfillment> fulfillment, Buyer buyer) {
-    List<PricedLine> priced =
-        pricing.price(
-            items.stream()
-                .map(item -> new CartLine(item.productId(), item.unit(), item.quantity()))
-                .toList(),
-            buyer.wholesaleCustomerId());
-    List<CheckoutQuote.Item> lines = new ArrayList<>();
-    long total = 0;
-    boolean allAvailable = true;
-    Iterator<PricedLine> each = priced.iterator();
-    for (CartItem item : items) {
-      PricedLine line = each.next();
-      // Variants are not sold yet: a line that asks for one cannot be bought.
-      Status status = item.variantId() != null ? Status.UNAVAILABLE : line.status();
-      PricedLine.ProductSummary product = status == Status.UNAVAILABLE ? null : line.product();
-      boolean available = status == Status.AVAILABLE;
-      allAvailable &= available;
-      if (available) {
-        try {
-          total = Math.addExact(total, line.lineTotal().amount());
-        } catch (ArithmeticException overflow) {
-          throw new ApplicationException(
-              ErrorCode.MONEY_OVERFLOW, "The checkout total exceeds the supported range");
-        }
-      }
-      lines.add(
-          new CheckoutQuote.Item(
-              item.productId(),
-              item.unit(),
-              item.quantity(),
-              item.variantId(),
-              status,
-              product == null ? null : product.sku(),
-              product == null ? null : product.nameRu(),
-              product == null ? null : product.nameUz(),
-              product == null ? null : product.packType(),
-              product == null ? null : product.piecesPerBox(),
-              product == null ? null : product.blocksPerBox(),
-              product == null ? null : product.piecesPerBlock(),
-              available ? line.unitPrice().toDecimalString() : null,
-              available ? line.lineTotal().toDecimalString() : null));
-    }
-    return new CheckoutQuote(
-        lines,
-        "UZS",
-        Long.toString(total),
-        fulfillment.isPresent() && allAvailable,
-        null,
-        null,
-        fulfillment.map(FulfillmentView::from).orElse(null));
   }
 
   private Optional<CheckoutContext> liveContext(String guestToken, Instant now) {

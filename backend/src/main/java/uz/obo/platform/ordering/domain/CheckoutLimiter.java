@@ -8,7 +8,9 @@ public interface CheckoutLimiter {
   enum Action {
     CONTEXT(40, 40),
     QUOTE(120, 80),
-    SUBMIT(40, 20);
+    SUBMIT(40, 20),
+    /** Looking up a guest's order by its public token. */
+    PUBLIC(120, 80);
 
     private final int perAddress;
     private final int perBuyer;

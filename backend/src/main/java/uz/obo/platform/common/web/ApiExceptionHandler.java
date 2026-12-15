@@ -62,6 +62,13 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       HttpHeaders headers,
       HttpStatusCode status,
       WebRequest request) {
+    // A failure of our own raised while Spring was reading the request, such as a body over the
+    // size limit, arrives wrapped in Spring's "unreadable request".
+    for (Throwable cause = failure.getCause(); cause != null; cause = cause.getCause()) {
+      if (cause instanceof ApplicationException own) {
+        return onApplicationException(own, request);
+      }
+    }
     if (status.is5xxServerError()) {
       log.error("Unhandled failure", failure);
       return respond(ErrorCode.INTERNAL_ERROR, request);
@@ -70,6 +77,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         switch (status.value()) {
           case 404 -> ErrorCode.NOT_FOUND;
           case 405 -> ErrorCode.METHOD_NOT_ALLOWED;
+          case 413 -> ErrorCode.REQUEST_TOO_LARGE;
           case 415 -> ErrorCode.UNSUPPORTED_MEDIA_TYPE;
           default -> ErrorCode.INVALID_REQUEST;
         },
@@ -95,6 +103,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       case FORBIDDEN -> HttpStatus.FORBIDDEN;
       case NOT_FOUND -> HttpStatus.NOT_FOUND;
       case CONFLICT -> HttpStatus.CONFLICT;
+      case TOO_LARGE -> HttpStatus.CONTENT_TOO_LARGE;
       case UNSUPPORTED_MEDIA_TYPE -> HttpStatus.UNSUPPORTED_MEDIA_TYPE;
       case RATE_LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
       case METHOD_NOT_ALLOWED -> HttpStatus.METHOD_NOT_ALLOWED;

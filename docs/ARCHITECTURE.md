@@ -54,6 +54,9 @@ Modules, in migration order (endpoint counts are from the current system):
 | `settings` | Shop settings, exports, notifications, audit log | 7 |
 | `common` | Shared kernel: error model, money, sale units, phone numbers, tokens, pagination | — |
 
+Built so far: `catalog` (read side), `identity` (customer side), `ordering` (context, quote, order
+submission, guest look-up) and the part of `payment` that decides whether the payment step is on.
+
 ### Signed-in requests
 
 `identity` owns accounts and sessions. A controller method that needs a signed-in user is marked
