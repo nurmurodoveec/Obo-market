@@ -12,7 +12,9 @@ import uz.obo.platform.common.error.ErrorCode;
 import uz.obo.platform.identity.application.AuthService;
 import uz.obo.platform.identity.application.AuthSettings;
 import uz.obo.platform.identity.application.AuthenticatedSession;
+import uz.obo.platform.identity.application.RequireCustomer;
 import uz.obo.platform.identity.application.RequireSession;
+import uz.obo.platform.identity.domain.Role;
 
 /**
  * Guards every API call before its controller method runs, in this order:
@@ -53,10 +55,13 @@ class SessionInterceptor implements HandlerInterceptor {
       requireOwnOriginAndJson(request);
     }
     RequireSession rule = method.getMethodAnnotation(RequireSession.class);
-    if (rule != null) {
+    boolean customersOnly = method.hasMethodAnnotation(RequireCustomer.class);
+    if (rule != null || customersOnly) {
       AuthenticatedSession session =
           auth.authenticate(
-              cookies.sessionToken(request), Set.of(rule.roles()), rule.allowPasswordChange());
+              cookies.sessionToken(request),
+              customersOnly ? Set.of(Role.CUSTOMER) : Set.of(rule.roles()),
+              rule != null && rule.allowPasswordChange());
       if (changes) {
         auth.requireCsrfToken(session, request.getHeader("X-CSRF-Token"));
       }

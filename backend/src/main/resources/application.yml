@@ -37,13 +37,17 @@ obo:
     app-origin: ${OBO_APP_ORIGIN}
     # Only plain-HTTP local development may turn this off.
     secure-cookies: ${OBO_SECURE_COOKIES:true}
+  payment:
+    # SHA-256 of the one payment QR image the owner has approved. The payment step is offered
+    # only while the stored image matches it. Leave unset to keep the payment step off.
+    qr-approved-sha256: ${OBO_PAYMENT_QR_APPROVED_SHA256:}
+  media:
+    # Absolute directory with the stored images (the running system's MEDIA_LOCAL_ROOT). Leave
+    # unset where there is no image storage; requests for an image then answer 503.
+    local-root: ${OBO_MEDIA_LOCAL_ROOT:}
 
 management:
   endpoints:
     web:
       exposure:
         include: health
-  payment:
-    # SHA-256 of the one payment QR image the owner has approved. The payment step is offered
-    # only while the stored image matches it. Leave unset to keep the payment step off.
-    qr-approved-sha256: ${OBO_PAYMENT_QR_APPROVED_SHA256:}

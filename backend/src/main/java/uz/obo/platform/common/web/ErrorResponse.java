@@ -8,6 +8,6 @@ public record ErrorResponse(Error error) {
   public record Error(String code, String message, String requestId) {}
 
   static ErrorResponse of(ErrorCode code, String message, String requestId) {
-    return new ErrorResponse(new Error(code.name(), message, requestId));
+    return new ErrorResponse(new Error(code.code(), message, requestId));
   }
 }

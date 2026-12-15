@@ -1,5 +1,7 @@
 package uz.obo.platform.ordering.infrastructure;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -16,6 +18,7 @@ import uz.obo.platform.ordering.domain.Fulfillment;
 import uz.obo.platform.ordering.domain.OrderReceipt;
 import uz.obo.platform.ordering.domain.OrderRepository;
 import uz.obo.platform.ordering.domain.OrderStatus;
+import uz.obo.platform.ordering.domain.PaymentCheckout;
 import uz.obo.platform.ordering.domain.StoredQuote;
 
 /**
@@ -185,6 +188,50 @@ class JdbcOrderRepository implements OrderRepository {
   }
 
   @Override
+  public Optional<PaymentCheckout> findPaymentCheckout(
+      UUID customerId, UUID id, boolean forUpdate) {
+    return jdbc.sql(
+            """
+            SELECT id, number, quote_hash, asset_id, quote_snapshot::text AS snapshot, created_at,
+              expires_at, finalized_at
+            FROM payment_checkouts WHERE id = :id AND customer_id = :customer
+            """
+                + (forUpdate ? "FOR UPDATE" : ""))
+        .param("id", id)
+        .param("customer", customerId)
+        .query((row, index) ->
+            new PaymentCheckout(
+                row.getObject("id", UUID.class),
+                row.getString("number"),
+                row.getString("quote_hash"),
+                row.getObject("asset_id", UUID.class),
+                row.getString("snapshot"),
+                row.getTimestamp("created_at").toInstant(),
+                row.getTimestamp("expires_at").toInstant(),
+                row.getTimestamp("finalized_at") == null
+                    ? null
+                    : row.getTimestamp("finalized_at").toInstant()))
+        .optional();
+  }
+
+  @Override
+  public void finalizePaymentCheckout(UUID id, Instant now) {
+    jdbc.sql(
+            """
+            UPDATE payment_checkouts SET finalized_order_id = :id, finalized_at = :now
+            WHERE id = :id
+            """)
+        .param("id", id)
+        .param("now", Timestamp.from(now))
+        .update();
+  }
+
+  @Override
+  public Optional<OrderReceipt> findOrder(UUID id) {
+    return jdbc.sql(RECEIPT + "WHERE id = :id").param("id", id).query(this::receipt).optional();
+  }
+
+  @Override
   public void createOrder(
       OrderReceipt receipt,
       Buyer buyer,
@@ -301,21 +348,26 @@ class JdbcOrderRepository implements OrderRepository {
 
   @Override
   public Optional<OrderReceipt> findGuestOrder(String publicTokenHash) {
-    return jdbc.sql(
-            """
-            SELECT id, number, total_uzs, delivery_method::text AS delivery_method,
-              status::text AS status, created_at
-            FROM orders WHERE public_token_hash = :hash AND origin = 'GUEST'
-            """)
+    return jdbc.sql(RECEIPT + "WHERE public_token_hash = :hash AND origin = 'GUEST'")
         .param("hash", publicTokenHash)
-        .query((row, index) ->
-            new OrderReceipt(
-                row.getObject("id", UUID.class),
-                row.getString("number"),
-                row.getLong("total_uzs"),
-                DeliveryMethod.valueOf(row.getString("delivery_method")),
-                OrderStatus.valueOf(row.getString("status")),
-                row.getTimestamp("created_at").toInstant()))
+        .query(this::receipt)
         .optional();
+  }
+
+  private static final String RECEIPT =
+      """
+      SELECT id, number, total_uzs, delivery_method::text AS delivery_method,
+        status::text AS status, created_at
+      FROM orders
+      """;
+
+  private OrderReceipt receipt(ResultSet row, int index) throws SQLException {
+    return new OrderReceipt(
+        row.getObject("id", UUID.class),
+        row.getString("number"),
+        row.getLong("total_uzs"),
+        DeliveryMethod.valueOf(row.getString("delivery_method")),
+        OrderStatus.valueOf(row.getString("status")),
+        row.getTimestamp("created_at").toInstant());
   }
 }

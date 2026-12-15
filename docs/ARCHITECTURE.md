@@ -55,7 +55,8 @@ Modules, in migration order (endpoint counts are from the current system):
 | `common` | Shared kernel: error model, money, sale units, phone numbers, tokens, pagination | — |
 
 Built so far: `catalog` (read side), `identity` (customer side), `ordering` (context, quote, order
-submission, guest look-up) and the part of `payment` that decides whether the payment step is on.
+submission, guest look-up, the customer's payment step), the part of `payment` that knows the
+active payment QR and serves its verified image, and `media` (reading stored image files).
 
 ### Signed-in requests
 
