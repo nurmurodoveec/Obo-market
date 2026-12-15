@@ -25,7 +25,7 @@ route group at a time and can move back.
 | 6 | Customer profile, price overrides | — | — |
 | 7 | Inventory | Currently switched off in production (`inventoryEnabled: false`) | — |
 | 8 | Settings, exports, notifications, audit | — | — |
-| 9 | Admin and staff frontend | After the APIs they use | Started: staff sign-in, password change, the workspace frame, and customer and employee accounts for the administrator. Not yet: roles and employees, and everything whose API is not built |
+| 9 | Admin and staff frontend | After the APIs they use | Started: staff sign-in, password change, the workspace frame; for the administrator: customer and employee accounts, employees, roles and the record of changes. Not yet: everything whose API is not built |
 | 10 | Cut-over: Flyway owns the schema, old code archived | — | — |
 
 ## What is already known about the current system

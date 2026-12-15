@@ -60,6 +60,8 @@ describe('AdminLayout', () => {
     ).toEqual([
       ['Umumiy', '/admin'],
       ['Hisoblar', '/admin/accounts'],
+      ['Xodimlar', '/admin/employees'],
+      ['Rollar', '/admin/roles'],
       ['Do‘konga o‘tish', '/'],
     ])
     expect(screen.getByRole('link', { name: 'Umumiy' })).toHaveAttribute('aria-current', 'page')
@@ -71,7 +73,9 @@ describe('AdminLayout', () => {
 
     expect(await screen.findByText('inside for Dilnoza')).toBeInTheDocument()
     expect(screen.getByText('Xodim')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Hisoblar' })).toBeNull()
+    for (const section of ['Hisoblar', 'Xodimlar', 'Rollar']) {
+      expect(screen.queryByRole('link', { name: section })).toBeNull()
+    }
   })
 
   it('signs out with the session’s CSRF token and leaves the workspace', async () => {
