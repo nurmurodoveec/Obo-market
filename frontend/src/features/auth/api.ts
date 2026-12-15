@@ -1,5 +1,12 @@
 import { ApiError, getJson, postJson } from '@/shared/api/http'
-import { registrationContextSchema, sessionSchema, signedOutSchema, type Session } from './model'
+import {
+  profileSchema,
+  registrationContextSchema,
+  sessionSchema,
+  signedOutSchema,
+  type Session,
+  type User,
+} from './model'
 
 /** The current session, or null when nobody is signed in. */
 export async function fetchSession(signal?: AbortSignal): Promise<Session | null> {
@@ -38,4 +45,24 @@ export async function registerCustomer(registration: Registration): Promise<Sess
 
 export async function signOut(session: Session): Promise<void> {
   await postJson('/api/auth/logout', {}, signedOutSchema, { csrfToken: session.csrfToken })
+}
+
+/** The signed-in customer's account, read afresh rather than from the session started earlier. */
+export async function fetchProfile(signal?: AbortSignal): Promise<User> {
+  return (await getJson('/api/account/profile', profileSchema, signal)).user
+}
+
+export interface PasswordChange {
+  currentPassword: string
+  newPassword: string
+}
+
+/**
+ * Replaces the password. Every session of the account ends and this browser gets a new one,
+ * which is returned.
+ */
+export function changePassword(change: PasswordChange, session: Session): Promise<Session> {
+  return postJson('/api/auth/change-password', change, sessionSchema, {
+    csrfToken: session.csrfToken,
+  })
 }

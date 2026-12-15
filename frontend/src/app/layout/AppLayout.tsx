@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { AccountMenu } from '@/features/auth/components/AccountMenu'
+import { useSession } from '@/features/auth/session'
 import { CartLink } from '@/features/cart/components/CartLink'
 import { useI18n, isLang } from '@/shared/i18n/I18nProvider'
 import { LANGUAGES, LANGUAGE_NAMES } from '@/shared/i18n/messages'
@@ -8,11 +9,18 @@ import { useTheme } from '@/shared/theme/ThemeProvider'
 import { MoonIcon, SunIcon } from '@/shared/ui/icons'
 import styles from './AppLayout.module.css'
 
+const PASSWORD_PAGE = '/account/password'
+
 /** Header, page outlet and footer shared by every customer page. */
 export function AppLayout() {
   const { t, lang, setLang } = useI18n()
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
+  const location = useLocation()
+  const session = useSession()
+  // Until a temporary password is replaced the API refuses everything else, so the shop does too.
+  const mustSetPassword =
+    session.data?.user.mustChangePassword === true && location.pathname !== PASSWORD_PAGE
   const [search, setSearch] = useState('')
   const header = useRef<HTMLElement>(null)
 
@@ -92,7 +100,7 @@ export function AppLayout() {
       </header>
 
       <main id="main-content" className={styles.main}>
-        <Outlet />
+        {mustSetPassword ? <Navigate to={PASSWORD_PAGE} replace /> : <Outlet />}
       </main>
 
       <footer className={styles.footer}>

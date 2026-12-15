@@ -56,6 +56,23 @@ class IdentityContractIT {
   }
 
   @Test
+  void ownProfile() {
+    assertThat(
+            mvc.get()
+                .uri("/api/account/profile")
+                .cookie(new Cookie(COOKIE, IdentityFixture.SESSION_TOKEN)))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            mvc.get()
+                .uri("/api/admin/profile")
+                .cookie(new Cookie(COOKIE, IdentityFixture.SESSION_TOKEN)))
+        .hasStatus(403)
+        .matches(MATCHES_CONTRACT);
+    assertThat(mvc.get().uri("/api/employee/profile")).hasStatus(401).matches(MATCHES_CONTRACT);
+  }
+
+  @Test
   void currentSession() {
     assertThat(
             mvc.get()

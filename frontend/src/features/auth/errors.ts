@@ -15,3 +15,14 @@ export function authErrorMessage(error: unknown): MessageKey {
   const known = error instanceof ApiError ? MESSAGE_BY_CODE[error.code] : undefined
   return known ?? 'auth.error.unknown'
 }
+
+/**
+ * The text for a failed password change. There the API's "invalid credentials" can only mean
+ * the current password, so it gets its own wording.
+ */
+export function passwordChangeErrorMessage(error: unknown): MessageKey {
+  if (error instanceof ApiError && error.code === 'INVALID_CREDENTIALS') {
+    return 'account.error.currentPassword'
+  }
+  return authErrorMessage(error)
+}

@@ -1,4 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom'
+import { AccountPage } from '@/features/account/pages/AccountPage'
+import { PasswordPage } from '@/features/account/pages/PasswordPage'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { RegisterPage } from '@/features/auth/pages/RegisterPage'
 import { CartPage } from '@/features/cart/pages/CartPage'
@@ -24,6 +26,8 @@ export const router = createBrowserRouter([
       { path: '/checkout', element: <CheckoutPage /> },
       { path: '/order/placed', element: <OrderPlacedPage /> },
       { path: '/payment/:id', element: <PaymentPage /> },
+      { path: '/account', element: <AccountPage /> },
+      { path: '/account/password', element: <PasswordPage /> },
       { path: '/account/orders', element: <OrdersPage /> },
       { path: '/account/orders/:id', element: <OrderPage /> },
       { path: '/login', element: <LoginPage /> },

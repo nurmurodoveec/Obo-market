@@ -9,6 +9,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -342,6 +343,90 @@ class AuthApiIT {
           400,
           "INVALID_REQUEST",
           "The request is invalid");
+    }
+  }
+
+  @Nested
+  class TheProfile {
+
+    @Test
+    void showsEachKindOfUserTheirOwnAccountAtTheirOwnAddress() {
+      UUID customer = fixture.customer(PHONE, "Aziz Karimov");
+      fixture.approveWholesale(customer);
+      fixture.session(customer, "c".repeat(43), Duration.ofHours(1), Duration.ZERO);
+      fixture.session(
+          fixture.employee("aziz.ombor", "Aziz (ombor)"),
+          "e".repeat(43),
+          Duration.ofHours(1),
+          Duration.ZERO);
+      fixture.session(fixture.admin("owner"), "a".repeat(43), Duration.ofHours(1), Duration.ZERO);
+      fixture.sync();
+
+      MvcTestResult own = profile("account", "c".repeat(43));
+
+      assertThat(own).hasStatusOk().hasHeader("Cache-Control", "no-store");
+      assertThat(JsonPath.<Map<String, Object>>read(body(own), "$")).containsOnlyKeys("user");
+      assertThat(JsonPath.<Map<String, Object>>read(body(own), "$.user"))
+          .containsOnlyKeys(
+              "id",
+              "role",
+              "login",
+              "phone",
+              "enabled",
+              "mustChangePassword",
+              "employeeId",
+              "customerId",
+              "displayName",
+              "wholesaleApproved")
+          .containsEntry("id", customer.toString())
+          .containsEntry("role", "CUSTOMER")
+          .containsEntry("phone", PHONE)
+          .containsEntry("displayName", "Aziz Karimov")
+          .containsEntry("wholesaleApproved", true);
+      assertThat((String) JsonPath.read(body(profile("employee", "e".repeat(43))), "$.user.login"))
+          .isEqualTo("aziz.ombor");
+      assertThat((String) JsonPath.read(body(profile("admin", "a".repeat(43))), "$.user.role"))
+          .isEqualTo("ADMIN");
+      for (String[] wrong :
+          new String[][] {
+            {"admin", "c".repeat(43)},
+            {"employee", "c".repeat(43)},
+            {"account", "e".repeat(43)},
+            {"admin", "e".repeat(43)},
+            {"account", "a".repeat(43)},
+          }) {
+        assertError(profile(wrong[0], wrong[1]), 403, "FORBIDDEN", "Access is forbidden");
+      }
+    }
+
+    @Test
+    void isClosedToGuestsAndUntilATemporaryPasswordIsChanged() {
+      fixture.liveSession(fixture.customerWithTemporaryPassword(PHONE));
+
+      assertUnauthenticated(mvc.get().uri("/api/account/profile").exchange());
+      assertError(
+          profile("account", IdentityFixture.SESSION_TOKEN),
+          403,
+          "PASSWORD_CHANGE_REQUIRED",
+          "A password change is required");
+    }
+
+    @Test
+    void takesNoParameters() {
+      fixture.liveSession(fixture.customer(PHONE, "Aziz Karimov"));
+
+      assertError(
+          mvc.get()
+              .uri("/api/account/profile?fields=phone")
+              .cookie(new Cookie(COOKIE, IdentityFixture.SESSION_TOKEN))
+              .exchange(),
+          400,
+          "INVALID_REQUEST",
+          "The request is invalid");
+    }
+
+    private MvcTestResult profile(String who, String token) {
+      return mvc.get().uri("/api/" + who + "/profile").cookie(new Cookie(COOKIE, token)).exchange();
     }
   }
 

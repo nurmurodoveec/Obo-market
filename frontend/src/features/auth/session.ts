@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchSession, registerCustomer, signIn, signOut } from './api'
+import {
+  changePassword,
+  fetchSession,
+  registerCustomer,
+  signIn,
+  signOut,
+  type PasswordChange,
+} from './api'
 import type { Session } from './model'
 
 export const sessionKey = ['auth', 'session'] as const
@@ -36,5 +43,15 @@ export function useSignOut() {
     mutationFn: signOut,
     // Whatever the API answered, this browser no longer shows anyone as signed in.
     onSettled: () => queryClient.setQueryData<Session | null>(sessionKey, null),
+  })
+}
+
+/** Changes the password; the session that comes back replaces the one this browser held. */
+export function useChangePassword() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ change, session }: { change: PasswordChange; session: Session }) =>
+      changePassword(change, session),
+    onSuccess: (session) => queryClient.setQueryData<Session | null>(sessionKey, session),
   })
 }

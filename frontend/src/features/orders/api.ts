@@ -11,8 +11,12 @@ import {
 
 const BASE = '/api/account/orders'
 
-export function fetchOrders(page: number, signal?: AbortSignal): Promise<OrderList> {
-  return getJson(`${BASE}?page=${page}&limit=${PAGE_SIZE}`, orderListSchema, signal)
+export function fetchOrders(
+  page: number,
+  signal?: AbortSignal,
+  limit: number = PAGE_SIZE,
+): Promise<OrderList> {
+  return getJson(`${BASE}?page=${page}&limit=${limit}`, orderListSchema, signal)
 }
 
 export async function fetchOrder(id: string, signal?: AbortSignal): Promise<OrderDetail> {
