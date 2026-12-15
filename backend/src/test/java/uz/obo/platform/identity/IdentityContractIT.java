@@ -71,6 +71,51 @@ class IdentityContractIT {
     assertThat(logout(IdentityFixture.CSRF_TOKEN)).hasStatusOk().matches(MATCHES_CONTRACT);
   }
 
+  @Test
+  void registration() {
+    assertThat(mvc.get().uri("/api/auth/registration-context"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(register("901234567")).hasStatus(409).matches(MATCHES_CONTRACT);
+    assertThat(register("not a phone")).hasStatus(400).matches(MATCHES_CONTRACT);
+    assertThat(register("935550011")).hasStatus(201).matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void passwordChange() {
+    assertThat(changePassword("wrong", "samarqand-non-2026"))
+        .hasStatus(401)
+        .matches(MATCHES_CONTRACT);
+    assertThat(changePassword(IdentityFixture.PASSWORD, "abcde"))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+    assertThat(changePassword(IdentityFixture.PASSWORD, "samarqand-non-2026"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder register(String phone) {
+    return mvc.post()
+        .uri("/api/auth/register")
+        .header("Origin", "https://shop.test")
+        .header("X-CSRF-Token", "r".repeat(43))
+        .cookie(new Cookie("__Host-obo_registration", "r".repeat(43)))
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(
+            "{\"displayName\":\"Yangi mijoz\",\"phone\":\"%s\",\"password\":\"samarqand-non-2026\"}"
+                .formatted(phone));
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder changePassword(String current, String next) {
+    return mvc.post()
+        .uri("/api/auth/change-password")
+        .header("Origin", "https://shop.test")
+        .header("X-CSRF-Token", IdentityFixture.CSRF_TOKEN)
+        .cookie(new Cookie(COOKIE, IdentityFixture.SESSION_TOKEN))
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}".formatted(current, next));
+  }
+
   private MockMvcTester.MockMvcRequestBuilder login(String role, String name, String password) {
     return mvc.post()
         .uri("/api/auth/login")

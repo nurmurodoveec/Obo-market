@@ -1,12 +1,12 @@
 package uz.obo.platform.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uz.obo.platform.testing.ApiResults.assertError;
+import static uz.obo.platform.testing.ApiResults.body;
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
-import java.io.UnsupportedEncodingException;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -464,22 +464,7 @@ class AuthApiIT {
     return cookie.substring(COOKIE.length() + 1, cookie.indexOf(';'));
   }
 
-  private static String body(MvcTestResult result) {
-    try {
-      return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
-    } catch (UnsupportedEncodingException impossible) {
-      throw new IllegalStateException(impossible);
-    }
-  }
-
   private static void assertUnauthenticated(MvcTestResult result) {
     assertError(result, 401, "UNAUTHENTICATED", "Authentication is required");
-  }
-
-  private static void assertError(MvcTestResult result, int status, String code, String message) {
-    assertThat(result).hasStatus(status).hasHeader("Cache-Control", "no-store");
-    assertThat(result).bodyJson().extractingPath("$.error.code").isEqualTo(code);
-    assertThat(result).bodyJson().extractingPath("$.error.message").isEqualTo(message);
-    assertThat(result).bodyJson().extractingPath("$.error.requestId").asString().hasSize(36);
   }
 }

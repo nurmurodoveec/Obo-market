@@ -6,13 +6,16 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import uz.obo.platform.identity.domain.Role;
 
 @Entity
 @Table(name = "users")
+@DynamicUpdate
 class UserEntity {
 
   @Id private UUID id;
@@ -38,7 +41,39 @@ class UserEntity {
   @Column(name = "credential_version", nullable = false)
   private int credentialVersion;
 
+  @Column(name = "created_at", nullable = false)
+  private Instant createdAt;
+
+  @Column(name = "updated_at", nullable = false)
+  private Instant updatedAt;
+
   protected UserEntity() {}
+
+  /** A customer who has just registered: enabled, with a password of their own choosing. */
+  static UserEntity newCustomer(String phone, String passwordHash, Instant now) {
+    UserEntity user = new UserEntity();
+    user.id = UUID.randomUUID();
+    user.role = Role.CUSTOMER;
+    user.phone = phone;
+    user.passwordHash = passwordHash;
+    user.enabled = true;
+    user.mustChangePassword = false;
+    user.credentialVersion = 1;
+    user.createdAt = now;
+    user.updatedAt = now;
+    return user;
+  }
+
+  /**
+   * The database requires every credential change to advance the version by exactly one, and ends
+   * the account's sessions when it does.
+   */
+  void replacePassword(String newPasswordHash, Instant now) {
+    passwordHash = newPasswordHash;
+    mustChangePassword = false;
+    credentialVersion += 1;
+    updatedAt = now;
+  }
 
   UUID id() {
     return id;

@@ -1,10 +1,10 @@
 package uz.obo.platform.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uz.obo.platform.testing.ApiResults.assertError;
+import static uz.obo.platform.testing.ApiResults.body;
 
 import com.jayway.jsonpath.JsonPath;
-import java.io.UnsupportedEncodingException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -477,22 +477,7 @@ class CatalogApiIT {
     return JsonPath.read(body(result), "$.error.requestId");
   }
 
-  private static String body(MvcTestResult result) {
-    try {
-      return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
-    } catch (UnsupportedEncodingException impossible) {
-      throw new IllegalStateException(impossible);
-    }
-  }
-
   private static void assertInvalidRequest(MvcTestResult result) {
     assertError(result, 400, "INVALID_REQUEST", "The request is invalid");
-  }
-
-  private static void assertError(MvcTestResult result, int status, String code, String message) {
-    assertThat(result).hasStatus(status).hasHeader("Cache-Control", "no-store");
-    assertThat(result).bodyJson().extractingPath("$.error.code").isEqualTo(code);
-    assertThat(result).bodyJson().extractingPath("$.error.message").isEqualTo(message);
-    assertThat(result).bodyJson().extractingPath("$.error.requestId").asString().hasSize(36);
   }
 }

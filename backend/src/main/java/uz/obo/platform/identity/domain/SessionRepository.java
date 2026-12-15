@@ -22,6 +22,37 @@ public interface SessionRepository {
       Instant now,
       Instant expiresAt);
 
+  /**
+   * Creates a customer account, signs it in and records the registration, all or nothing.
+   *
+   * @throws uz.obo.platform.common.error.ApplicationException {@code ACCOUNT_CONFLICT} when the
+   *     phone number already has an account
+   */
+  Session registerCustomer(
+      String displayName,
+      PhoneNumber phone,
+      String passwordHash,
+      String tokenHash,
+      String csrfToken,
+      Instant now,
+      Instant expiresAt);
+
+  /**
+   * Replaces the password of the session's account: every session of the account ends, including
+   * this one, and a new one starts. Empty when the session is no longer live or the account's
+   * credentials changed after {@code current} was read.
+   *
+   * @param current the session making the change, as it was authenticated
+   */
+  Optional<Session> changePassword(
+      Session current,
+      String newPasswordHash,
+      String newTokenHash,
+      String newCsrfToken,
+      Instant now,
+      Instant expiresAt,
+      Duration idleTimeout);
+
   /** Marks the session as used at {@code now}. {@code false} when it is no longer live. */
   boolean touch(String tokenHash, Instant now, Duration idleTimeout);
 
