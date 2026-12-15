@@ -20,7 +20,7 @@ export const adminKeys = {
 }
 
 /** The API answers a staff request it could not fit in with `RBAC_STALE`: asking again works. */
-const whenBusy = (failures: number, error: unknown) =>
+export const whenBusy = (failures: number, error: unknown) =>
   failures < 3 && error instanceof ApiError && error.code === 'RBAC_STALE'
 
 export function useStaffSignIn() {

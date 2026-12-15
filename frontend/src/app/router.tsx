@@ -5,6 +5,9 @@ import { AccountsPage } from '@/features/admin/pages/AccountsPage'
 import { AdminHomePage } from '@/features/admin/pages/AdminHomePage'
 import { AdminLoginPage } from '@/features/admin/pages/AdminLoginPage'
 import { AdminPasswordPage } from '@/features/admin/pages/AdminPasswordPage'
+import { EmployeesPage } from '@/features/admin/staff/pages/EmployeesPage'
+import { HistoryPage } from '@/features/admin/staff/pages/HistoryPage'
+import { RolesPage } from '@/features/admin/staff/pages/RolesPage'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { RegisterPage } from '@/features/auth/pages/RegisterPage'
 import { CartPage } from '@/features/cart/pages/CartPage'
@@ -36,6 +39,9 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <AdminHomePage /> },
       { path: 'accounts', element: <AccountsPage /> },
+      { path: 'employees', element: <EmployeesPage /> },
+      { path: 'roles', element: <RolesPage /> },
+      { path: 'history/:id', element: <HistoryPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

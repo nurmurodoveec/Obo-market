@@ -102,6 +102,7 @@ Rules:
 - Styling: CSS Modules + design tokens in `shared/theme/tokens.css`. No colour literals in components.
 - All text goes through `shared/i18n`; a test fails if a language misses a key or a placeholder.
 - The staff workspace lives under `/admin` with its own frame (`app/layout/AdminLayout.tsx`), not the shop's header and footer. The layout is the gate: no staff session, or a temporary password, and no page renders. Pages get the session from it through `features/admin/workspace.ts`.
+- Roles, employees and the record of changes are in `features/admin/staff`. Every change there carries a reason and a confirmation (`ReviewFields`) and the version the screen was showing; when the API answers that the version is gone (`isOutOfDate`), the form closes, the list is read again and the reason is said above it.
 - A temporary password is shown once, from component state only: never put one in a query cache, the address bar or storage.
 - Staff endpoints may answer `409 RBAC_STALE` when the API is busy; their queries ask again (`features/admin/queries.ts`).
 - Product photos are optional everywhere: a section must look finished when the catalog has none (no empty frames, no stand-in pictures).

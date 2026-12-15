@@ -1,4 +1,5 @@
-import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import type { Workspace } from '@/features/admin/workspace'
 import { useSession, useSignOut } from '@/features/auth/session'
 import { useI18n } from '@/shared/i18n/I18nProvider'
@@ -15,6 +16,15 @@ export function AdminLayout() {
   const { t } = useI18n()
   const session = useSession()
   const signOut = useSignOut()
+  const { pathname } = useLocation()
+  const sections = useRef<HTMLElement>(null)
+
+  // On a phone the sections scroll sideways: keep the one that is open in sight.
+  useEffect(() => {
+    sections.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
+  }, [pathname])
 
   if (session.data === undefined) return <Skeleton className={styles.loading} />
   if (session.data === null || session.data.user.role === 'CUSTOMER') {
@@ -51,15 +61,17 @@ export function AdminLayout() {
         </button>
       </header>
 
-      <nav className={styles.sections} aria-label={t('admin.nav.label')}>
+      <nav ref={sections} className={styles.sections} aria-label={t('admin.nav.label')}>
         <NavLink to="/admin" end className={section}>
           {t('admin.nav.home')}
         </NavLink>
-        {current.user.role === 'ADMIN' && (
-          <NavLink to="/admin/accounts" className={section}>
-            {t('admin.nav.accounts')}
-          </NavLink>
-        )}
+        {/* The administrator's own sections; the API refuses them to anyone else. */}
+        {current.user.role === 'ADMIN' &&
+          (['accounts', 'employees', 'roles'] as const).map((name) => (
+            <NavLink key={name} to={`/admin/${name}`} className={section}>
+              {t(`admin.nav.${name}`)}
+            </NavLink>
+          ))}
         <Link to="/" className={`${styles.section} ${styles.away}`}>
           {t('admin.nav.shop')}
         </Link>
