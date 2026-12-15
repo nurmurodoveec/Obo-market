@@ -39,11 +39,11 @@ export function CartIcon() {
   )
 }
 
-export function ReceiptIcon() {
+export function UserIcon() {
   return (
     <svg {...base}>
-      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z" />
-      <path d="M9.5 8h5M9.5 12h5" />
+      <circle cx="12" cy="8" r="3.8" />
+      <path d="M4.5 20.5c1-3.8 4-5.7 7.5-5.7s6.500 1.900 7.500 5.700" />
     </svg>
   )
 }

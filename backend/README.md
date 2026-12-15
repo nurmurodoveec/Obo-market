@@ -161,7 +161,10 @@ Known differences from the running system:
 | Session cookie | `Expires` only | `Max-Age` and `Expires` (same moment) |
 | Client address behind the proxy | Trusted proxy ranges from its configuration | Tomcat's defaults (private ranges) via `server.forward-headers-strategy` |
 
-Not built yet in this module: the profile endpoints, account management by the administrator
+Each kind of user reads their own account at their own address (`/api/account/profile`,
+`/api/employee/profile`, `/api/admin/profile`); a session of another role gets `403`.
+
+Not built yet in this module: account management by the administrator
 (create, enable, reset password, wholesale approval), staff roles and permissions.
 
 ## Checkout: what is ported and what is not

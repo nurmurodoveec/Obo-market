@@ -1,0 +1,16 @@
+.loading {
+  display: block;
+  height: 260px;
+  border-radius: var(--radius-card);
+}
+.signIn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: var(--radius-control);
+  background: var(--color-solid);
+  color: var(--color-on-solid);
+  font-weight: 700;
+}

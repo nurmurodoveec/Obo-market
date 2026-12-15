@@ -178,6 +178,45 @@ paths:
               schema: { $ref: '#/components/schemas/Session' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+  /api/account/profile:
+    get:
+      operationId: customerProfile
+      summary: The signed-in customer's own account, read afresh
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/employee/profile:
+    get:
+      operationId: employeeProfile
+      summary: The signed-in employee's own account, read afresh
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/admin/profile:
+    get:
+      operationId: administratorProfile
+      summary: The signed-in administrator's own account, read afresh
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /api/auth/logout:
     post:
       operationId: signOut
@@ -216,7 +255,8 @@ components:
     Error:
       description: >
         400 `INVALID_REQUEST`; 401 `INVALID_CREDENTIALS` or `UNAUTHENTICATED`;
-        403 `ORIGIN_INVALID` or `CSRF_INVALID`; 415 `UNSUPPORTED_MEDIA_TYPE`.
+        403 `ORIGIN_INVALID`, `CSRF_INVALID`, `FORBIDDEN` (a session of another role) or
+        `PASSWORD_CHANGE_REQUIRED`; 415 `UNSUPPORTED_MEDIA_TYPE`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -233,6 +273,12 @@ components:
           allOf: [{ $ref: '#/components/schemas/Token' }]
           description: Send it back in `X-CSRF-Token` with every changing request.
         expiresAt: { type: string, format: date-time, description: 'UTC, when the session ends at the latest.' }
+    Profile:
+      type: object
+      additionalProperties: false
+      required: [user]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
     User:
       type: object
       additionalProperties: false

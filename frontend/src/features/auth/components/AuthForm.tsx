@@ -36,7 +36,7 @@ export function AuthForm(props: AuthFormProps) {
         <button type="submit" className={styles.submit} disabled={props.pending}>
           {props.pending ? t('auth.submitting') : props.submitLabel}
         </button>
-        <p className={styles.footer}>{props.footer}</p>
+        {props.footer && <p className={styles.footer}>{props.footer}</p>}
       </form>
     </section>
   )

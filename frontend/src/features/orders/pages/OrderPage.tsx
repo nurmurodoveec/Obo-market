@@ -10,7 +10,7 @@ import { formatUzs } from '@/shared/lib/money'
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
 import { fetchOrder, fetchOrderQr } from '../api'
 import { orderQrImageUrl, type OrderDetail } from '../model'
-import { AccountGate } from './AccountGate'
+import { CustomerOnly } from '@/features/auth/components/CustomerOnly'
 import styles from './OrdersPage.module.css'
 
 /** One of the customer's orders, as it was agreed when it was placed. */
@@ -22,7 +22,9 @@ export function OrderPage() {
         {t('orders.all')}
       </Link>
       <h1>{t('orders.order')}</h1>
-      <AccountGate>{(session) => <Order customer={session.user.id} />}</AccountGate>
+      <CustomerOnly prompt="orders.signIn">
+        {(session) => <Order customer={session.user.id} />}
+      </CustomerOnly>
     </section>
   )
 }

@@ -25,5 +25,6 @@ export const sessionSchema = z.object({
 })
 export type Session = z.infer<typeof sessionSchema>
 
+export const profileSchema = z.object({ user: userSchema })
 export const registrationContextSchema = z.object({ csrfToken: tokenSchema })
 export const signedOutSchema = z.object({ ok: z.literal(true) })

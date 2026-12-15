@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
 import { useI18n } from '@/shared/i18n/I18nProvider'
-import { ReceiptIcon, SignOutIcon } from '@/shared/ui/icons'
+import { SignOutIcon, UserIcon } from '@/shared/ui/icons'
 import { useSession, useSignOut } from '../session'
 import styles from './AccountMenu.module.css'
 
 /** The account corner of the header: a sign-in link for a guest; for a customer, their
- * name as the way to their orders, and sign-out. */
+ * name as the way to their account, and sign-out. */
 export function AccountMenu() {
   const { t } = useI18n()
   const session = useSession()
@@ -25,12 +25,12 @@ export function AccountMenu() {
     <div className={styles.account}>
       {current.user.role === 'CUSTOMER' ? (
         <Link
-          to="/account/orders"
+          to="/account"
           className={styles.orders}
-          aria-label={t('orders.title')}
-          title={t('orders.title')}
+          aria-label={t('account.title')}
+          title={t('account.title')}
         >
-          <ReceiptIcon />
+          <UserIcon />
           <span className={styles.name}>{current.user.displayName}</span>
         </Link>
       ) : (
