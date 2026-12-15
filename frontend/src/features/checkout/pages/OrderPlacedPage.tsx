@@ -55,6 +55,12 @@ export function OrderPlacedPage() {
         <Link to="/catalog" className={styles.again}>
           {t('order.done.new')}
         </Link>
+        {/* A customer's order is in their account; a guest has only this page. */}
+        {order.publicToken === null && (
+          <Link to={`/account/orders/${order.id}`} className={styles.toOrders}>
+            {t('orders.title')}
+          </Link>
+        )}
       </div>
     </section>
   )

@@ -1,0 +1,289 @@
+.page {
+  padding-block: clamp(20px, 4vw, 44px);
+}
+.page h1 {
+  margin-bottom: 18px;
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: clamp(24px, 4vw, 38px);
+  font-weight: 700;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-link);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.loading {
+  display: block;
+  height: 260px;
+  border-radius: var(--radius-card);
+}
+.note {
+  margin-bottom: 18px;
+  color: var(--color-text-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: var(--radius-control);
+  background: var(--color-solid);
+  color: var(--color-on-solid);
+  font-weight: 700;
+}
+.list {
+  display: grid;
+  gap: 12px;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 16px 18px;
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-card);
+  background: var(--color-glass);
+  color: var(--color-text);
+}
+.row:hover,
+.row:focus-visible {
+  border-color: var(--color-accent);
+}
+.when {
+  color: var(--color-heading);
+  font-size: 15px;
+  font-weight: 700;
+}
+.status {
+  justify-self: end;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--color-chip);
+  color: var(--color-text-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.status[data-status='CANCELLED'] {
+  color: var(--color-danger);
+}
+.number {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+}
+.method {
+  color: var(--color-text-soft);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.total {
+  justify-self: end;
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 26px;
+  color: var(--color-text-muted);
+}
+.pagination button {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-control);
+  background: var(--color-glass);
+  color: var(--color-text);
+  font-weight: 600;
+}
+.pagination button:disabled {
+  opacity: 0.4;
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.card {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  min-width: 0;
+  padding: clamp(18px, 3.4vw, 30px);
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-card);
+  background: var(--color-glass);
+}
+.card h2 {
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.head .status {
+  justify-self: start;
+}
+.byShop {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px 24px;
+}
+.facts dt {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.facts dd {
+  margin: 4px 0 0;
+  color: var(--color-heading);
+  font-size: 15.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.lines {
+  display: grid;
+  gap: 14px;
+}
+.lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  align-items: baseline;
+}
+.lineName {
+  color: var(--color-heading);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.lineMeta {
+  grid-row: 2;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.lines strong {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.totalLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-glass-border);
+}
+.totalLine span {
+  color: var(--color-text-soft);
+  font-size: 15px;
+  font-weight: 600;
+}
+.totalLine strong {
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: clamp(20px, 3.4vw, 26px);
+  font-weight: 700;
+}
+.qr {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  margin: 0;
+}
+/* A QR must stay black on white in both themes, with a quiet border around it, to scan. */
+.qr img {
+  width: min(100%, 300px);
+  height: auto;
+  padding: 14px;
+  border-radius: 20px;
+  background: #fff;
+  image-rendering: pixelated;
+}
+.qr figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 22px;
+}
+.qr a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-link);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.qrCard .note {
+  margin: 0;
+}
+
+@media (min-width: 700px) {
+  .row {
+    grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1.2fr) auto auto;
+  }
+  .number {
+    grid-column: auto;
+  }
+  .status {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .total {
+    grid-column: 5;
+    min-width: 150px;
+    text-align: right;
+  }
+}
+@media (min-width: 980px) {
+  .detail {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .detail > :first-child {
+    grid-column: 1 / -1;
+  }
+  .detail:not(:has(.qrCard)) > :nth-child(2) {
+    grid-column: 1 / -1;
+  }
+}
