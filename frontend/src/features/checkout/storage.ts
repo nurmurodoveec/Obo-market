@@ -14,6 +14,7 @@ const attemptSchema = z.object({
   buyer: z.string().min(1),
   quoteToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   requestKey: z.uuid(),
+  requirePaymentQr: z.literal(true).optional(),
 })
 export type StoredAttempt = z.infer<typeof attemptSchema>
 
@@ -38,9 +39,9 @@ function write(key: string, value: unknown): void {
 /** The submission whose result is not known yet, if `buyer` has one. */
 export function readAttempt(buyer: string): Attempt | null {
   const stored = read(ATTEMPT_KEY, attemptSchema)
-  return stored?.buyer === buyer
-    ? { quoteToken: stored.quoteToken, requestKey: stored.requestKey }
-    : null
+  if (stored?.buyer !== buyer) return null
+  const { quoteToken, requestKey, requirePaymentQr } = stored
+  return { quoteToken, requestKey, ...(requirePaymentQr ? { requirePaymentQr } : {}) }
 }
 
 export function writeAttempt(buyer: string, attempt: Attempt | null): void {

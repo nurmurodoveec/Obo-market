@@ -7,6 +7,7 @@ import { OrderPlacedPage } from '@/features/checkout/pages/OrderPlacedPage'
 import { CatalogPage } from '@/features/catalog/pages/CatalogPage'
 import { ProductPage } from '@/features/catalog/pages/ProductPage'
 import { HomePage } from '@/features/home/HomePage'
+import { PaymentPage } from '@/features/payment/pages/PaymentPage'
 import { AppLayout } from './layout/AppLayout'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -20,6 +21,7 @@ export const router = createBrowserRouter([
       { path: '/cart', element: <CartPage /> },
       { path: '/checkout', element: <CheckoutPage /> },
       { path: '/order/placed', element: <OrderPlacedPage /> },
+      { path: '/payment/:id', element: <PaymentPage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '*', element: <NotFoundPage /> },

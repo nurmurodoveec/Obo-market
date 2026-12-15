@@ -82,7 +82,7 @@ React 19 + TypeScript, built with Vite. Feature-first structure:
 ```
 frontend/src
 ├── app        Application shell: providers, router, layout.
-├── features   One folder per business feature (catalog, home, auth, cart, checkout; later: account, orders...).
+├── features   One folder per business feature (catalog, home, auth, cart, checkout, payment; later: account, orders...).
 │   └── <feature>/  model.ts (API contract types) · api.ts · queries.ts · components/ · pages/
 └── shared     Code with no business meaning: http client, money, i18n, theme, ui primitives.
 ```

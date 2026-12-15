@@ -17,7 +17,10 @@ export type Outcome =
   /** The request may or may not have arrived. Only repeating this very attempt is safe. */
   | { kind: 'unknown'; attempt: Attempt }
   /** Nothing was ordered. */
-  | { kind: 'refused'; reason: 'expired' | 'busy' | 'phone' | 'failed' }
+  | { kind: 'refused'; reason: Refusal }
+
+/** `qr`: the customer expected to pay by QR, and the shop has switched it off since. */
+export type Refusal = 'expired' | 'busy' | 'phone' | 'qr' | 'failed'
 
 /** What a quote offers, reduced to what the buyer agrees to. */
 export function offerOf(quote: Quote): string {
@@ -39,6 +42,8 @@ interface Request {
   /** The quote on the buyer's screen when they pressed the button. */
   shown: Quote
   context: ContextSource
+  /** The customer was told they pay by QR first; see {@link Attempt.requirePaymentQr}. */
+  payFirst?: boolean
   /**
    * Called with the attempt just before it is sent and with null once its result is known, so
    * the attempt survives a reload while its result is not.
@@ -56,6 +61,7 @@ export async function placeOrder({
   fulfillment,
   shown,
   context,
+  payFirst = false,
   remember,
   newRequestKey = () => crypto.randomUUID(),
 }: Request): Promise<Outcome> {
@@ -69,7 +75,11 @@ export async function placeOrder({
   }
   if (!quote.canSubmit || quote.quoteToken === null) return { kind: 'cart', quote }
   if (offerOf(quote) !== offerOf(shown)) return { kind: 'changed', quote }
-  const attempt = { quoteToken: quote.quoteToken, requestKey: newRequestKey() }
+  const attempt: Attempt = {
+    quoteToken: quote.quoteToken,
+    requestKey: newRequestKey(),
+    ...(payFirst ? { requirePaymentQr: true } : {}),
+  }
   remember(attempt)
   return send(attempt, csrfToken, remember)
 }
@@ -124,11 +134,12 @@ const EXPIRED = new Set([
  * answer at all, a server failure, "busy, retry the same request", or an answer that cannot
  * be read.
  */
-function reasonOf(error: unknown): 'expired' | 'busy' | 'phone' | 'failed' | null {
+function reasonOf(error: unknown): Refusal | null {
   if (!(error instanceof ApiError)) return null
   if (error.status >= 500 || error.code === 'ORDER_BUSY') return null
   if (error.code === 'INVALID_RESPONSE' || error.code === 'REQUEST_FAILED') return null
   if (error.code === 'RATE_LIMITED') return 'busy'
   if (error.code === 'INVALID_PHONE') return 'phone'
+  if (error.code === 'PAYMENT_QR_UNAVAILABLE') return 'qr'
   return EXPIRED.has(error.code) ? 'expired' : 'failed'
 }

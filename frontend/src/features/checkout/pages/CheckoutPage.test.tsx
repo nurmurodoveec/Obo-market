@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cart } from '@/features/cart/store'
 import { I18nProvider } from '@/shared/i18n/I18nProvider'
@@ -43,8 +43,30 @@ const order = {
   publicToken: 'p'.repeat(43),
 }
 
-/** Answers like the API; `sent` collects the bodies of the changes the page requested. */
-function api(submitAnswer: () => Response) {
+const customer = {
+  user: {
+    id: '5c000000-0000-4000-8000-000000000001',
+    role: 'CUSTOMER',
+    login: null,
+    phone: '+998901234567',
+    enabled: true,
+    mustChangePassword: false,
+    employeeId: null,
+    customerId: '3d8c88ec-d781-46d5-9f2b-bf171ea1a14e',
+    displayName: 'Aziz Karimov',
+    wholesaleApproved: false,
+  },
+  csrfToken: 'c'.repeat(43),
+  expiresAt: '2026-12-15T20:28:23.706Z',
+}
+const STEP = '5b000000-0000-4000-8000-0000000000bb'
+
+/**
+ * Answers like the API; `sent` collects the bodies of the changes the page requested.
+ *
+ * @param payment for a signed-in customer: their open payment step and whether they pay first
+ */
+function api(submitAnswer: () => Response, payment?: { id: string | null; qrEnabled: boolean }) {
   const sent: Array<{ path: string; body: Record<string, unknown> }> = []
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
   vi.stubGlobal(
@@ -54,7 +76,12 @@ function api(submitAnswer: () => Response) {
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {}
       if (init?.method === 'POST') sent.push({ path, body })
       if (path === '/api/auth/session') {
-        return Promise.resolve(json({ error: { code: 'UNAUTHENTICATED' } }, 401))
+        return Promise.resolve(
+          payment ? json(customer) : json({ error: { code: 'UNAUTHENTICATED' } }, 401),
+        )
+      }
+      if (path === '/api/account/payment-checkouts' && payment) {
+        return Promise.resolve(json(payment))
       }
       if (path === '/api/orders/context') {
         return Promise.resolve(
@@ -101,11 +128,16 @@ function renderCheckout() {
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/order/placed" element={<OrderPlacedPage />} />
             <Route path="/catalog" element={<p>catalog page</p>} />
+            <Route path="/payment/:id" element={<PaymentStub />} />
           </Routes>
         </MemoryRouter>
       </I18nProvider>
     </QueryClientProvider>,
   )
+}
+
+function PaymentStub() {
+  return <p>payment step {useParams().id}</p>
 }
 
 const submitButton = () =>
@@ -202,5 +234,33 @@ describe('CheckoutPage', () => {
     const attempts = sent.filter(({ path }) => path === '/api/orders').map(({ body }) => body)
     expect(attempts).toHaveLength(2)
     expect(attempts[1]).toEqual(attempts[0])
+  })
+
+  it('sends a customer who pays first to the payment step, never to an order without it', async () => {
+    const sent = api(
+      () => new Response(JSON.stringify({ outcome: 'PAYMENT', id: STEP }), { status: 201 }),
+      { id: null, qrEnabled: true },
+    )
+    renderCheckout()
+    const button = await screen.findByRole('button', {
+      name: /тасдиқлаш|tasdiqlash|подтвердить|confirm/i,
+    })
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(screen.getByLabelText(/исми|ismi|имя|name/i)).toHaveValue('Aziz Karimov')
+
+    fireEvent.click(button)
+
+    expect(await screen.findByText(`payment step ${STEP}`)).toBeInTheDocument()
+    expect(sent.find(({ path }) => path === '/api/orders')?.body).toMatchObject({
+      requirePaymentQr: true,
+    })
+    expect(localStorage.getItem('obo:cart:v1')).toContain(PRODUCT)
+  })
+
+  it('takes a customer with an open payment step straight back to it', async () => {
+    api(() => new Response('{}', { status: 500 }), { id: STEP, qrEnabled: true })
+    renderCheckout()
+
+    expect(await screen.findByText(`payment step ${STEP}`)).toBeInTheDocument()
   })
 })

@@ -26,6 +26,12 @@ describe('the attempt whose result is unknown', () => {
     expect(readAttempt('5c000000-0000-4000-8000-000000000001')).toBeNull()
   })
 
+  it('keeps the promise that the order is not created without the payment step', () => {
+    writeAttempt('guest', { ...attempt, requirePaymentQr: true })
+
+    expect(readAttempt('guest')).toEqual({ ...attempt, requirePaymentQr: true })
+  })
+
   it('is forgotten once its result is known', () => {
     writeAttempt('guest', attempt)
     writeAttempt('guest', null)
