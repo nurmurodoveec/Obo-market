@@ -81,6 +81,10 @@
   background: transparent;
   font-weight: 600;
 }
+.cart {
+  display: inline-flex;
+  flex-shrink: 0;
+}
 .language option {
   color: #17120e;
 }
@@ -129,7 +133,10 @@
   }
   .search {
     order: 4;
-    flex: 1 1 140px;
+    flex: 1 1 120px;
+  }
+  .cart {
+    order: 5;
   }
   .bar::after {
     order: 2;
