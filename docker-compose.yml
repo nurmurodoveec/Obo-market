@@ -1,0 +1,44 @@
+# Local development only: database, backend and frontend with a small sample catalog.
+#   docker compose up --build      then open http://localhost:8081
+# The credentials below are for this throwaway local database and are used nowhere else.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: obo
+      POSTGRES_USER: obo
+      POSTGRES_PASSWORD: obo
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./infra/postgres/create-test-database.sql:/docker-entrypoint-initdb.d/create-test-database.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U obo -d obo"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      # `local` runs the migrations and loads the sample catalog (backend/src/main/resources/db/local).
+      SPRING_PROFILES_ACTIVE: local
+      OBO_DB_URL: jdbc:postgresql://db:5432/obo
+      OBO_DB_USER: obo
+      OBO_DB_PASSWORD: obo
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "8081:80"
+
+volumes:
+  db-data:

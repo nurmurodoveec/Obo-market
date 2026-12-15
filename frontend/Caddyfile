@@ -1,0 +1,16 @@
+# Serves the built frontend and forwards the API to the backend container.
+# OBO_API_UPSTREAM defaults to the service name used in docker-compose.yml.
+:80 {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy {$OBO_API_UPSTREAM:backend:8080}
+	}
+
+	handle {
+		root * /srv
+		# Client-side routes (/catalog, /product/...) are all served by index.html.
+		try_files {path} /index.html
+		file_server
+	}
+}
