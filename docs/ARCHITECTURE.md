@@ -20,7 +20,7 @@ Micro-services are deliberately not used: one small team, one database, strong t
 
 ## Backend
 
-Java 21, Spring Boot 3, Maven. Base package `uz.obo.platform`.
+Java 21, Spring Boot 4, Maven. Base package `uz.obo.platform`.
 
 Every business capability is a **module** — a top-level package with the same four layers:
 
@@ -38,7 +38,8 @@ Rules:
 - `domain` depends on nothing but the JDK. Business rules are plain Java and unit-tested without Spring.
 - Controllers return records that match the OpenAPI contract in `api/openapi`.
 - Money is `long` so'm in the domain (`Uzs` value object), `bigint` in the database, a decimal string in JSON.
-- Errors leave the API in one shape: `{ "error": { "code": "...", "message": "..." } }`.
+- Errors leave the API in one shape: `{ "error": { "code": "...", "message": "...", "requestId": "..." } }`.
+  Every code is listed in `common.error.ErrorCode`.
 
 Modules, in migration order (endpoint counts are from the current system):
 
@@ -56,8 +57,10 @@ Modules, in migration order (endpoint counts are from the current system):
 ## Database
 
 PostgreSQL 16. The schema is **kept as it is** during the migration: 41 tables, snake_case names.
-`database/baseline/V1__baseline.sql` is the schema captured from the current migrations; it becomes the
-Flyway baseline. Until cut-over the old system owns schema changes; after cut-over Flyway does.
+`backend/src/main/resources/db/migration/V1__baseline.sql` is that schema, captured from the current
+migrations, as the first Flyway migration. Until cut-over the old system owns schema changes, so Flyway
+runs only for local and test databases; after cut-over Flyway owns the schema. The application always
+validates on startup that its JPA mappings fit the schema it finds.
 
 ## Frontend
 
@@ -85,7 +88,7 @@ Rules:
 |---|---|---|
 | Format | Prettier | Spotless (google-java-format) |
 | Static analysis | ESLint, TypeScript strict | compiler warnings as errors, ArchUnit for module rules |
-| Tests | Vitest + Testing Library | JUnit 5; domain unit tests; API tests against PostgreSQL (Testcontainers) |
-| Contract | Zod schemas mirror OpenAPI | controllers verified against OpenAPI |
+| Tests | Vitest + Testing Library | JUnit; domain unit tests; API tests against a real PostgreSQL 16 |
+| Contract | Zod schemas mirror OpenAPI | real responses validated against the OpenAPI file |
 
 CI runs all of them on every pull request (`.github/workflows/ci.yml`).

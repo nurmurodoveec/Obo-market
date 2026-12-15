@@ -9,10 +9,13 @@ module, while the current system keeps serving customers.
 | Part | Stack | Status |
 |---|---|---|
 | [`frontend/`](frontend) | React 19, TypeScript, Vite, React Router, TanStack Query, Zod, CSS Modules | Catalog slice: home, catalog, product page |
-| [`backend/`](backend) | Java 21, Spring Boot 3, PostgreSQL, Flyway, JUnit 5 | Not started — see [backend/README.md](backend/README.md) |
-| [`database/`](database) | PostgreSQL 16 schema baseline | Baseline captured from the running system |
-| [`api/`](api) | OpenAPI contracts | Catalog contract |
+| [`backend/`](backend) | Java 21, Spring Boot 4, PostgreSQL, Spring Data JPA, Flyway, JUnit | Catalog module: 4 public endpoints |
+| [`api/`](api) | OpenAPI contracts | Catalog contract, checked by the backend's tests |
+| [`infra/`](infra) | Local infrastructure | Database init script for `docker compose` |
 | [`docs/`](docs) | Architecture, migration plan, decisions | — |
+
+Nothing in this repository is deployed yet. https://obo.markets is still served by the
+first-generation system.
 
 ## Start here
 
@@ -20,17 +23,29 @@ module, while the current system keeps serving customers.
 2. [docs/MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md) — what moves from the old system, in which order.
 3. [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) — branches, commits, code style, definition of done.
 
-## Run the frontend
+## Run everything
 
 ```bash
+docker compose up --build     # http://localhost:8081 — frontend, backend, database, sample catalog
+```
+
+## Work on one part
+
+```bash
+docker compose up -d db                       # PostgreSQL 16 on localhost:5432
+
+cd backend                                    # see backend/README.md
+OBO_DB_PASSWORD=obo ./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # http://localhost:8080
+./mvnw verify                                 # format, compile, unit + API + contract tests
+
 cd frontend
 npm ci
-npm run dev        # http://localhost:5173, forwards /api to http://127.0.0.1:8080
-npm test           # unit and component tests
+npm run dev                                   # http://localhost:5173, forwards /api to :8080
+npm test                                      # unit and component tests
 npm run lint && npm run typecheck && npm run build
 ```
 
-Set `OBO_API_URL` to point the dev server at another API.
+Set `OBO_API_URL` to point the frontend dev server at another API.
 
 ## Business rules that shape the code
 

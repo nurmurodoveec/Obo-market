@@ -17,7 +17,7 @@ route group at a time and can move back.
 | # | Module | Why this order | Status |
 |---|---|---|---|
 | 0 | Foundation: repository, docs, CI, schema baseline, frontend shell | Everything else builds on it | Done |
-| 1 | Catalog (public read) | Read-only, no money movement, most traffic | Frontend done; backend not started |
+| 1 | Catalog (public read) | Read-only, no money movement, most traffic | Built and tested; shadow comparison and switch not done |
 | 2 | Identity | Every protected module needs it | — |
 | 3 | Catalog management, import, media | Admin writes for module 1 | — |
 | 4 | Ordering: quote, checkout, orders | Core revenue path; needs 1–2 | — |

@@ -2,7 +2,7 @@
 
 ## Branches
 
-- `main` is always releasable. Nobody pushes to it directly.
+- `main` is always releasable. Changes reach it through pull requests that pass CI.
 - Work happens on short-lived branches: `feature/<module>-<what>`, `fix/<what>`, `chore/<what>`.
 - One pull request does one thing and is small enough to review in one sitting.
 
@@ -13,7 +13,7 @@ Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `ci`. The bo
 
 ## Definition of done
 
-- Code is formatted, lints clean and type-checks (`npm run lint`, `npm run typecheck`; `mvn verify`).
+- Code is formatted, lints clean and type-checks (`npm run lint`, `npm run typecheck`; `./mvnw verify`).
 - New behaviour has tests; a bug fix has a test that failed before the fix.
 - The OpenAPI contract and the frontend Zod schema change together with the endpoint.
 - Every user-facing text exists in all four languages.
