@@ -1,0 +1,122 @@
+.row {
+  display: grid;
+  /* Fixed shares, not `auto`: the badges then start at the same place in every row. */
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 7fr);
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-card);
+  background: var(--color-glass);
+}
+.who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.who b {
+  color: var(--color-heading);
+  font-size: 15.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.row[data-disabled='true'] .who b {
+  color: var(--color-text-muted);
+}
+.who span {
+  color: var(--color-text-muted);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.badges li {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--color-chip);
+  color: var(--color-text-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badges li[data-kind='wholesale'] {
+  background: var(--gradient-brand);
+  color: var(--color-ink);
+}
+.badges li[data-kind='disabled'] {
+  color: var(--color-danger);
+}
+.actions,
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.confirm {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+}
+.confirm p {
+  flex: 1 1 280px;
+  color: var(--color-text);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.action,
+.yes {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-control);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.action {
+  border: 1px solid var(--color-glass-border);
+  background: var(--color-chip);
+  color: var(--color-text);
+}
+.action:hover {
+  border-color: var(--color-accent);
+}
+.yes {
+  border: 0;
+  background: var(--color-solid);
+  color: var(--color-on-solid);
+  font-weight: 700;
+}
+.action:disabled,
+.yes:disabled {
+  opacity: 0.6;
+}
+.error {
+  grid-column: 1 / -1;
+  color: var(--color-danger);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* Narrow screens: one account, one card, everything under the name. */
+@media (max-width: 1099px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .actions {
+    justify-content: flex-start;
+  }
+  .action,
+  .yes {
+    flex: 1 1 auto;
+  }
+}

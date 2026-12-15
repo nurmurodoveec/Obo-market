@@ -4,8 +4,8 @@ import { SignOutIcon, UserIcon } from '@/shared/ui/icons'
 import { useSession, useSignOut } from '../session'
 import styles from './AccountMenu.module.css'
 
-/** The account corner of the header: a sign-in link for a guest; for a customer, their
- * name as the way to their account, and sign-out. */
+/** The account corner of the header: a sign-in link for a guest; for someone signed in, their
+ * name as the way to their account (staff: to their workspace), and sign-out. */
 export function AccountMenu() {
   const { t } = useI18n()
   const session = useSession()
@@ -34,9 +34,15 @@ export function AccountMenu() {
           <span className={styles.name}>{current.user.displayName}</span>
         </Link>
       ) : (
-        <span className={styles.name} title={current.user.displayName}>
-          {current.user.displayName}
-        </span>
+        <Link
+          to="/admin"
+          className={styles.orders}
+          aria-label={t('admin.title')}
+          title={t('admin.title')}
+        >
+          <UserIcon />
+          <span className={styles.name}>{current.user.displayName}</span>
+        </Link>
       )}
       <button
         type="button"

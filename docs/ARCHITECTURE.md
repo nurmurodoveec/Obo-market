@@ -89,7 +89,7 @@ React 19 + TypeScript, built with Vite. Feature-first structure:
 ```
 frontend/src
 ├── app        Application shell: providers, router, layout.
-├── features   One folder per business feature (catalog, home, auth, cart, checkout, payment, orders, account).
+├── features   One folder per business feature (catalog, home, auth, cart, checkout, payment, orders, account, admin).
 │   └── <feature>/  model.ts (API contract types) · api.ts · queries.ts · components/ · pages/
 └── shared     Code with no business meaning: http client, money, i18n, theme, ui primitives.
 ```
@@ -101,6 +101,9 @@ Rules:
 - Server state lives in TanStack Query; URL state (filters, page) lives in the URL; no global store until one is needed.
 - Styling: CSS Modules + design tokens in `shared/theme/tokens.css`. No colour literals in components.
 - All text goes through `shared/i18n`; a test fails if a language misses a key or a placeholder.
+- The staff workspace lives under `/admin` with its own frame (`app/layout/AdminLayout.tsx`), not the shop's header and footer. The layout is the gate: no staff session, or a temporary password, and no page renders. Pages get the session from it through `features/admin/workspace.ts`.
+- A temporary password is shown once, from component state only: never put one in a query cache, the address bar or storage.
+- Staff endpoints may answer `409 RBAC_STALE` when the API is busy; their queries ask again (`features/admin/queries.ts`).
 - Product photos are optional everywhere: a section must look finished when the catalog has none (no empty frames, no stand-in pictures).
 - The home page is assembled in `features/home/HomePage.tsx` from the hero and the sections in `HomeSections.tsx` (season picks, three steps, benefits, packs and the entry QR). The QR is a fixed matrix in `entryQr.ts`, pinned by a hash in its test; it opens the shop and is unrelated to the payment QR.
 

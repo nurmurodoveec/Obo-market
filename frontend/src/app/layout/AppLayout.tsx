@@ -10,6 +10,8 @@ import { MoonIcon, SunIcon } from '@/shared/ui/icons'
 import styles from './AppLayout.module.css'
 
 const PASSWORD_PAGE = '/account/password'
+/** Staff replace a temporary password in their own workspace. */
+const STAFF_PASSWORD_PAGE = '/admin/password'
 
 /** Header, page outlet and footer shared by every customer page. */
 export function AppLayout() {
@@ -19,8 +21,9 @@ export function AppLayout() {
   const location = useLocation()
   const session = useSession()
   // Until a temporary password is replaced the API refuses everything else, so the shop does too.
+  const passwordPage = session.data?.user.role === 'CUSTOMER' ? PASSWORD_PAGE : STAFF_PASSWORD_PAGE
   const mustSetPassword =
-    session.data?.user.mustChangePassword === true && location.pathname !== PASSWORD_PAGE
+    session.data?.user.mustChangePassword === true && location.pathname !== passwordPage
   const [search, setSearch] = useState('')
   const header = useRef<HTMLElement>(null)
 
@@ -100,7 +103,7 @@ export function AppLayout() {
       </header>
 
       <main id="main-content" className={styles.main}>
-        {mustSetPassword ? <Navigate to={PASSWORD_PAGE} replace /> : <Outlet />}
+        {mustSetPassword ? <Navigate to={passwordPage} replace /> : <Outlet />}
       </main>
 
       <footer className={styles.footer}>
