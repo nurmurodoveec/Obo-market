@@ -66,6 +66,19 @@ public record CheckoutQuote(
           fulfillment.note(),
           fulfillment.requestedAt() == null ? null : fulfillment.requestedAt().toString());
     }
+
+    /** The validated fulfillment these details describe. */
+    Fulfillment toFulfillment() {
+      return Fulfillment.fromInput(
+          deliveryMethod,
+          contactName,
+          contactPhone,
+          carNumber,
+          deliveryAddress,
+          deliveryDetails,
+          note,
+          requestedAt == null ? null : java.time.Instant.parse(requestedAt));
+    }
   }
 
   CheckoutQuote submittableWith(String token, String expiry) {

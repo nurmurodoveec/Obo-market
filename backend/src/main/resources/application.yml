@@ -43,3 +43,7 @@ management:
     web:
       exposure:
         include: health
+  payment:
+    # SHA-256 of the one payment QR image the owner has approved. The payment step is offered
+    # only while the stored image matches it. Leave unset to keep the payment step off.
+    qr-approved-sha256: ${OBO_PAYMENT_QR_APPROVED_SHA256:}
