@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: obo-platform
+  datasource:
+    url: ${OBO_DB_URL:jdbc:postgresql://localhost:5432/obo}
+    username: ${OBO_DB_USER:obo}
+    password: ${OBO_DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # The schema is owned by migrations; the application only checks that its mappings fit it.
+      ddl-auto: validate
+  flyway:
+    # Off by default: until cut-over the running system owns the shared database schema
+    # (docs/MIGRATION_PLAN.md). The `local` and `test` profiles turn it on for their own databases.
+    enabled: false
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

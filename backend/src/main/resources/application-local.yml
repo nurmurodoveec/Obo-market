@@ -1,0 +1,6 @@
+# Local development against a database this application owns (see docker-compose.yml):
+# migrations run on startup and a small sample catalog is loaded.
+spring:
+  flyway:
+    enabled: true
+    locations: classpath:db/migration,classpath:db/local
