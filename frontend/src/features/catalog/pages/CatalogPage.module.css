@@ -35,8 +35,9 @@
 }
 .layout {
   display: grid;
+  /* minmax(0, …) lets the category strip scroll instead of widening the page on phones. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 26px;
-  min-width: 0;
 }
 .categories h2 {
   margin-bottom: 14px;
