@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.util.UUID;
 
 /** The part of a customer profile that sign-in needs. */
@@ -22,7 +23,19 @@ class CustomerEntity {
   @Column(name = "wholesale_approved", nullable = false)
   private boolean wholesaleApproved;
 
+  @Column(name = "created_at", nullable = false)
+  private Instant createdAt;
+
   protected CustomerEntity() {}
+
+  /** The profile of a customer who has just registered: retail prices until an admin decides. */
+  CustomerEntity(UUID userId, String displayName, Instant now) {
+    this.id = UUID.randomUUID();
+    this.userId = userId;
+    this.displayName = displayName;
+    this.wholesaleApproved = false;
+    this.createdAt = now;
+  }
 
   UUID id() {
     return id;

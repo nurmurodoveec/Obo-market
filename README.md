@@ -9,7 +9,7 @@ module, while the current system keeps serving customers.
 | Part | Stack | Status |
 |---|---|---|
 | [`frontend/`](frontend) | React 19, TypeScript, Vite, React Router, TanStack Query, Zod, CSS Modules | Catalog slice: home, catalog, product page |
-| [`backend/`](backend) | Java 21, Spring Boot 4, PostgreSQL, Spring Data JPA, Flyway, JUnit | Public catalog (4 endpoints); sign-in sessions (3 endpoints) |
+| [`backend/`](backend) | Java 21, Spring Boot 4, PostgreSQL, Spring Data JPA, Flyway, JUnit | Public catalog (4 endpoints); sign-in, registration, password change (6 endpoints) |
 | [`api/`](api) | OpenAPI contracts | Catalog and identity contracts, checked by the backend's tests |
 | [`infra/`](infra) | Local infrastructure | Database init script for `docker compose` |
 | [`docs/`](docs) | Architecture, migration plan, decisions | — |

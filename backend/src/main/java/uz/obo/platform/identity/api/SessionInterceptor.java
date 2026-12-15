@@ -33,12 +33,12 @@ class SessionInterceptor implements HandlerInterceptor {
       Pattern.compile("application/json(?:\\s*;\\s*charset=utf-8)?", Pattern.CASE_INSENSITIVE);
 
   private final AuthService auth;
-  private final SessionCookie cookie;
+  private final AuthCookies cookies;
   private final String appOrigin;
 
-  SessionInterceptor(AuthService auth, SessionCookie cookie, AuthSettings settings) {
+  SessionInterceptor(AuthService auth, AuthCookies cookies, AuthSettings settings) {
     this.auth = auth;
-    this.cookie = cookie;
+    this.cookies = cookies;
     this.appOrigin = settings.appOrigin();
   }
 
@@ -55,7 +55,8 @@ class SessionInterceptor implements HandlerInterceptor {
     RequireSession rule = method.getMethodAnnotation(RequireSession.class);
     if (rule != null) {
       AuthenticatedSession session =
-          auth.authenticate(cookie.read(request), Set.of(rule.roles()), rule.allowPasswordChange());
+          auth.authenticate(
+              cookies.sessionToken(request), Set.of(rule.roles()), rule.allowPasswordChange());
       if (changes) {
         auth.requireCsrfToken(session, request.getHeader("X-CSRF-Token"));
       }

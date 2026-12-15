@@ -8,7 +8,11 @@ public class RateLimitedException extends ApplicationException {
   private final long retryAfterSeconds;
 
   public RateLimitedException(long retryAfterSeconds) {
-    super(ErrorCode.RATE_LIMITED);
+    this(retryAfterSeconds, ErrorCode.RATE_LIMITED.message());
+  }
+
+  public RateLimitedException(long retryAfterSeconds, String message) {
+    super(ErrorCode.RATE_LIMITED, message);
     this.retryAfterSeconds = retryAfterSeconds;
   }
 

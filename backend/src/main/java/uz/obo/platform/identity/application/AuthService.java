@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
@@ -17,7 +18,10 @@ import uz.obo.platform.identity.domain.Account;
 import uz.obo.platform.identity.domain.AccountRepository;
 import uz.obo.platform.identity.domain.AttemptLimiter;
 import uz.obo.platform.identity.domain.AttemptLimiter.Bucket;
+import uz.obo.platform.identity.domain.CommonPasswords;
 import uz.obo.platform.identity.domain.PasswordHasher;
+import uz.obo.platform.identity.domain.PasswordPolicy;
+import uz.obo.platform.identity.domain.PhoneNumber;
 import uz.obo.platform.identity.domain.Role;
 import uz.obo.platform.identity.domain.Session;
 import uz.obo.platform.identity.domain.SessionRepository;
@@ -25,7 +29,7 @@ import uz.obo.platform.identity.domain.SessionToken;
 import uz.obo.platform.identity.domain.SignInName;
 
 /**
- * Signing in, staying signed in and signing out.
+ * Signing in, staying signed in, signing out, registering and changing a password.
  *
  * <p>Nothing here runs in one long database transaction: checking a password takes hundreds of
  * milliseconds on purpose, and no connection should be held while it runs.
@@ -36,11 +40,14 @@ public class AuthService {
   static final Duration ATTEMPT_WINDOW = Duration.ofMinutes(15);
   static final int ATTEMPTS_PER_ADDRESS = 30;
   static final int ATTEMPTS_PER_ACCOUNT = 5;
+  static final int REGISTRATIONS_PER_ADDRESS = 6;
+  static final int REGISTRATIONS_PER_PHONE = 3;
 
   private final AccountRepository accounts;
   private final SessionRepository sessions;
   private final AttemptLimiter attempts;
   private final PasswordHasher passwords;
+  private final CommonPasswords commonPasswords;
   private final AuthSettings settings;
   private final Clock clock;
   private final SecureRandom random = new SecureRandom();
@@ -51,12 +58,14 @@ public class AuthService {
       SessionRepository sessions,
       AttemptLimiter attempts,
       PasswordHasher passwords,
+      CommonPasswords commonPasswords,
       AuthSettings settings,
       Clock clock) {
     this.accounts = accounts;
     this.sessions = sessions;
     this.attempts = attempts;
     this.passwords = passwords;
+    this.commonPasswords = commonPasswords;
     this.settings = settings;
     this.clock = clock;
     this.passwordChecks = new Semaphore(settings.concurrentPasswordChecks());
@@ -72,24 +81,18 @@ public class AuthService {
   public IssuedSession signIn(Role role, String typedName, String password, String clientAddress) {
     Instant now = now();
     SignInName name = SignInName.of(role, typedName);
-    AttemptLimiter.Decision decision =
-        attempts.record(
-            List.of(
-                new Bucket(SessionToken.sha256("ip:" + clientAddress), ATTEMPTS_PER_ADDRESS),
-                new Bucket(
-                    SessionToken.sha256("identity:" + role + ":" + name.value()),
-                    ATTEMPTS_PER_ACCOUNT)),
-            ATTEMPT_WINDOW,
-            now);
-    if (!decision.allowed()) {
-      throw new RateLimitedException(decision.retryAfterSeconds());
-    }
+    countAttempt(
+        new Bucket(SessionToken.sha256("ip:" + clientAddress), ATTEMPTS_PER_ADDRESS),
+        new Bucket(
+            SessionToken.sha256("identity:" + role + ":" + name.value()), ATTEMPTS_PER_ACCOUNT),
+        now,
+        ErrorCode.RATE_LIMITED.message());
 
     Optional<Account> account =
         name.lookupValue()
             .flatMap(value -> accounts.findBySignInName(role, value))
             .filter(found -> found.role() == role && found.canSignIn());
-    if (!passwordMatches(account, password)) {
+    if (!slowly(() -> matches(account.map(Account::passwordHash), password))) {
       throw new ApplicationException(ErrorCode.INVALID_CREDENTIALS);
     }
 
@@ -149,16 +152,139 @@ public class AuthService {
     sessions.revoke(session.session().tokenHash(), now());
   }
 
-  private boolean passwordMatches(Optional<Account> account, String password) {
+  /**
+   * Creates a customer account and signs it in. The phone number is not verified: it identifies the
+   * account, nothing more.
+   *
+   * @param typedPhone the phone number as the customer wrote it
+   */
+  public IssuedSession registerCustomer(
+      String displayName, String typedPhone, String password, String clientAddress) {
+    Instant now = now();
+    Optional<PhoneNumber> phone = parsePhone(typedPhone);
+    // Counted before anything is validated, so guessing which numbers are taken is limited too.
+    countAttempt(
+        new Bucket(
+            SessionToken.sha256("registration:ip:" + clientAddress), REGISTRATIONS_PER_ADDRESS),
+        new Bucket(
+            SessionToken.sha256(
+                "registration:phone:" + phone.map(PhoneNumber::value).orElse(typedPhone.strip())),
+            REGISTRATIONS_PER_PHONE),
+        now,
+        "Registration is temporarily rate limited");
+    PhoneNumber validPhone =
+        phone.orElseThrow(() -> new ApplicationException(ErrorCode.INVALID_PHONE));
+    requireAcceptableCustomerPassword(password, validPhone);
+
+    String passwordHash = slowly(() -> passwords.hash(password));
+    String token = SessionToken.generate(random);
+    Session session =
+        sessions.registerCustomer(
+            displayName.strip(),
+            validPhone,
+            passwordHash,
+            SessionToken.sha256(token),
+            SessionToken.generate(random),
+            now,
+            now.plus(settings.sessionLifetime()));
+    return new IssuedSession(token, session);
+  }
+
+  /**
+   * Replaces the signed-in user's password. Every session of the account ends and a new one is
+   * returned for this browser, so a password change also signs out anyone else who was in.
+   */
+  public IssuedSession changePassword(
+      AuthenticatedSession session,
+      String currentPassword,
+      String newPassword,
+      String clientAddress) {
+    Account account = session.account();
+    requireAcceptableNewPassword(account, currentPassword, newPassword);
+    countAttempt(
+        new Bucket(
+            SessionToken.sha256("password-change:ip:" + clientAddress), ATTEMPTS_PER_ADDRESS),
+        new Bucket(
+            SessionToken.sha256("password-change:user:" + account.id()), ATTEMPTS_PER_ACCOUNT),
+        now(),
+        ErrorCode.RATE_LIMITED.message());
+    if (!slowly(() -> matches(Optional.ofNullable(account.passwordHash()), currentPassword))) {
+      throw new ApplicationException(ErrorCode.INVALID_CREDENTIALS);
+    }
+
+    String newHash = slowly(() -> passwords.hash(newPassword));
+    Instant now = now();
+    String token = SessionToken.generate(random);
+    return sessions
+        .changePassword(
+            session.session(),
+            newHash,
+            SessionToken.sha256(token),
+            SessionToken.generate(random),
+            now,
+            now.plus(settings.sessionLifetime()),
+            settings.idleTimeout())
+        .map(rotated -> new IssuedSession(token, rotated))
+        .orElseThrow(AuthService::unauthenticated);
+  }
+
+  private void requireAcceptableNewPassword(Account account, String current, String next) {
+    if (account.role() == Role.CUSTOMER) {
+      requireAcceptableCustomerPassword(next, new PhoneNumber(account.phone()));
+      if (current.equals(next)) {
+        throw new ApplicationException(
+            ErrorCode.INVALID_CUSTOMER_PASSWORD, "Choose a different Customer password");
+      }
+    } else if (!PasswordPolicy.hasAcceptableLength(next, PasswordPolicy.STAFF_MIN_LENGTH)
+        || current.equals(next)) {
+      throw new ApplicationException(ErrorCode.INVALID_PASSWORD);
+    }
+  }
+
+  private void requireAcceptableCustomerPassword(String password, PhoneNumber phone) {
+    if (!PasswordPolicy.hasAcceptableLength(password, PasswordPolicy.CUSTOMER_MIN_LENGTH)) {
+      throw new ApplicationException(ErrorCode.INVALID_CUSTOMER_PASSWORD);
+    }
+    if (PasswordPolicy.isPhoneNumber(password, phone) || commonPasswords.contains(password)) {
+      throw new ApplicationException(ErrorCode.BLOCKED_CUSTOMER_PASSWORD);
+    }
+  }
+
+  private static Optional<PhoneNumber> parsePhone(String typed) {
+    try {
+      return Optional.of(PhoneNumber.parse(typed));
+    } catch (ApplicationException notAPhoneNumber) {
+      return Optional.empty();
+    }
+  }
+
+  private void countAttempt(Bucket perAddress, Bucket perSubject, Instant now, String message) {
+    AttemptLimiter.Decision decision =
+        attempts.record(List.of(perAddress, perSubject), ATTEMPT_WINDOW, now);
+    if (!decision.allowed()) {
+      throw new RateLimitedException(decision.retryAfterSeconds(), message);
+    }
+  }
+
+  /** Checks a password, or does the same amount of work when there is no hash to check against. */
+  private boolean matches(Optional<String> passwordHash, String password) {
+    if (passwordHash.isEmpty()) {
+      passwords.verifyNothing(password);
+      return false;
+    }
+    return passwords.verify(passwordHash.get(), password);
+  }
+
+  /**
+   * Runs one password hashing operation. They are slow and memory-hungry on purpose, so more than
+   * the configured number at once are refused instead of queued.
+   */
+  private <T> T slowly(Supplier<T> hashing) {
     if (!passwordChecks.tryAcquire()) {
       throw new RateLimitedException(1);
     }
     try {
-      if (account.isEmpty()) {
-        passwords.verifyNothing(password);
-        return false;
-      }
-      return passwords.verify(account.get().passwordHash(), password);
+      return hashing.get();
     } finally {
       passwordChecks.release();
     }

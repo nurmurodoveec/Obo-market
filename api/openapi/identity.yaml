@@ -1,9 +1,10 @@
 openapi: 3.0.3
 info:
-  title: Obo identity API (sign-in sessions)
+  title: Obo identity API (sign-in, registration, password)
   version: 1.0.0
   description: >
-    Signing in, the current session and signing out. A session lives in an HttpOnly cookie
+    Signing in, the current session, signing out, customer registration and changing a password.
+    A session lives in an HttpOnly cookie
     (`__Host-obo_session`; `obo_session` in plain-HTTP local development), ends 8 hours after
     sign-in and after 30 idle minutes.
 
@@ -54,6 +55,117 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+  /api/auth/registration-context:
+    get:
+      operationId: registrationContext
+      summary: Start a customer registration
+      description: >
+        Sets a ten-minute HttpOnly cookie and returns the same token. The registration request must
+        send it back in `X-CSRF-Token`, which only a page of the shop itself can do. Calling again
+        while the cookie is valid returns the same token.
+      responses:
+        '200':
+          description: OK
+          headers:
+            Set-Cookie: { schema: { type: string } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [csrfToken]
+                properties:
+                  csrfToken: { $ref: '#/components/schemas/Token' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/auth/register:
+    post:
+      operationId: registerCustomer
+      summary: Create a customer account and sign it in
+      description: >
+        The phone number identifies the account and is not verified. Limited to 3 attempts per
+        phone number and 6 per client address in 15 minutes. The password needs 6 to 128
+        characters (at most 256 bytes), may not be one of the 100 000 most common passwords and
+        may not be the phone number itself.
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [displayName, phone, password]
+              properties:
+                displayName: { type: string, minLength: 1, maxLength: 160 }
+                phone: { type: string, minLength: 1, maxLength: 64, description: 'An Uzbekistan number, however it is written.' }
+                password: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '201':
+          description: Registered and signed in. The session cookie is set.
+          headers:
+            Set-Cookie: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400':
+          description: >
+            `INVALID_REQUEST`, `INVALID_PHONE`, `INVALID_CUSTOMER_PASSWORD` or
+            `BLOCKED_CUSTOMER_PASSWORD`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409':
+          description: >
+            `ACCOUNT_CONFLICT` when the phone number already has an account;
+            `ALREADY_AUTHENTICATED` when the browser is signed in.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/auth/change-password:
+    post:
+      operationId: changePassword
+      summary: Replace the signed-in user's password
+      description: >
+        Ends every session of the account and returns a new one for this browser. Staff passwords
+        need 12 to 128 characters; customer passwords follow the registration rules. The new
+        password must differ from the current one. Limited to 5 attempts per account in 15 minutes.
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, minLength: 1, maxLength: 128 }
+                newPassword: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '200':
+          description: Changed. A new session cookie is set.
+          headers:
+            Set-Cookie: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400':
+          description: >
+            `INVALID_REQUEST`, `INVALID_PASSWORD`, `INVALID_CUSTOMER_PASSWORD` or
+            `BLOCKED_CUSTOMER_PASSWORD`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/auth/session:
     get:
       operationId: currentSession
@@ -94,6 +206,13 @@ paths:
         '415': { $ref: '#/components/responses/Error' }
 components:
   responses:
+    RateLimited:
+      description: Too many attempts.
+      headers:
+        Retry-After: { description: Seconds until another attempt is allowed., schema: { type: integer, minimum: 1 } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     Error:
       description: >
         400 `INVALID_REQUEST`; 401 `INVALID_CREDENTIALS` or `UNAUTHENTICATED`;

@@ -6,7 +6,8 @@ One Spring Boot application, split into business modules. The structure and its 
 [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); the order in which modules replace the running
 system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
-**Status:** the public catalog (4 endpoints) and sign-in sessions (3 endpoints) are implemented.
+**Status:** the public catalog (4 endpoints) and the customer side of identity (6 endpoints:
+sign-in, session, sign-out, registration, password change) are implemented.
 Nothing is deployed.
 
 ## Run
@@ -75,7 +76,8 @@ src/main/java/uz/obo/platform
 │   ├── api                 AuthController, SessionInterceptor (origin, session and CSRF checks)
 │   ├── application         AuthService, @RequireSession, AuthSettings
 │   ├── domain              Account, Session, PhoneNumber, SessionToken ... plain Java
-│   └── infrastructure      JPA entities, Argon2 password hashing, attempt limiter
+│   └── infrastructure      JPA entities, Argon2 password hashing, attempt limiter,
+│                           the bundled list of common passwords
 └── common
     ├── error               ErrorCode — every error the API can return, in one place
     ├── money               Uzs
@@ -127,7 +129,12 @@ across both. What makes that work, and must not change before cut-over:
 - a session ends 8 hours after sign-in, after 30 idle minutes, when revoked, and when the account is
   disabled or its credentials change;
 - passwords are Argon2id with 64 MiB, 3 passes, 1 lane; a stored hash with other parameters is refused;
-- sign-in allows 5 attempts per account and 30 per client address in 15 minutes.
+- sign-in allows 5 attempts per account and 30 per client address in 15 minutes; registration
+  3 per phone number and 6 per address; password change 5 per account;
+- customer passwords: 6 to 128 characters, not one of the 100 000 most common passwords
+  (`identity/common-passwords.bin`, byte-identical to the running system's file), not the phone
+  number; staff passwords: 12 to 128 characters;
+- changing a password ends every session of the account and starts a new one.
 
 To protect a controller method, mark it `@RequireSession` and take an `AuthenticatedSession`
 parameter; `SessionInterceptor` then enforces origin, session and CSRF token in that order.
@@ -140,5 +147,5 @@ Known differences from the running system:
 | Request body larger than 16 KB | 413 | Read up to the server's limit, then validated |
 | Client address behind the proxy | Trusted proxy ranges from its configuration | Tomcat's defaults (private ranges) via `server.forward-headers-strategy` |
 
-Not built yet in this module: registration, password change, the account and profile endpoints,
-staff roles and permissions.
+Not built yet in this module: the profile endpoints, account management by the administrator
+(create, enable, reset password, wholesale approval), staff roles and permissions.

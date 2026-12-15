@@ -16,6 +16,11 @@ interface UserJpaRepository extends Repository<UserEntity, UUID> {
 
   Optional<UserEntity> findByRoleAndLogin(Role role, String login);
 
+  boolean existsByPhone(String phone);
+
+  /** Writes at once, so database rules run now and in a known order. */
+  UserEntity saveAndFlush(UserEntity user);
+
   /** Takes the row lock that orders every change to one account's credentials and sessions. */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select u from UserEntity u where u.id = :id")

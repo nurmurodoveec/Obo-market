@@ -2,32 +2,40 @@ package uz.obo.platform.identity.infrastructure;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import uz.obo.platform.common.error.ApplicationException;
+import uz.obo.platform.common.error.ErrorCode;
+import uz.obo.platform.identity.domain.PhoneNumber;
 import uz.obo.platform.identity.domain.Session;
 import uz.obo.platform.identity.domain.SessionRepository;
 
 /**
- * Lock order is always the account row, then the session row. Signing in, signing out and (later)
- * changing a password therefore never deadlock, and each sees the other's finished result.
+ * Lock order is always the account row, then the session row. Signing in, signing out and changing
+ * a password therefore never deadlock, and each sees the other's finished result.
  */
 @Repository
 class JpaSessionRepository implements SessionRepository {
 
   private final AuthSessionJpaRepository sessions;
   private final UserJpaRepository users;
+  private final CustomerJpaRepository customers;
   private final AuditLogJpaRepository auditLog;
   private final AccountMapper mapper;
 
   JpaSessionRepository(
       AuthSessionJpaRepository sessions,
       UserJpaRepository users,
+      CustomerJpaRepository customers,
       AuditLogJpaRepository auditLog,
       AccountMapper mapper) {
     this.sessions = sessions;
     this.users = users;
+    this.customers = customers;
     this.auditLog = auditLog;
     this.mapper = mapper;
   }
@@ -66,6 +74,77 @@ class JpaSessionRepository implements SessionRepository {
             "{\"credentialVersion\":" + expectedCredentialVersion + "}",
             now));
     return Optional.of(toSession(session, user.get()));
+  }
+
+  @Override
+  @Transactional
+  public Session registerCustomer(
+      String displayName,
+      PhoneNumber phone,
+      String passwordHash,
+      String tokenHash,
+      String csrfToken,
+      Instant now,
+      Instant expiresAt) {
+    if (users.existsByPhone(phone.value())) {
+      throw new ApplicationException(ErrorCode.ACCOUNT_CONFLICT);
+    }
+    UserEntity user;
+    try {
+      user = users.saveAndFlush(UserEntity.newCustomer(phone.value(), passwordHash, now));
+      customers.saveAndFlush(new CustomerEntity(user.id(), displayName, now));
+    } catch (DataIntegrityViolationException takenMeanwhile) {
+      // Two registrations for one phone at the same moment: the unique index lets one through.
+      throw new ApplicationException(ErrorCode.ACCOUNT_CONFLICT);
+    }
+    AuthSessionEntity session =
+        sessions.save(new AuthSessionEntity(tokenHash, csrfToken, user.id(), 1, now, expiresAt));
+    auditLog.save(
+        AuditLogEntity.ofUser(
+            user,
+            "AUTH_CUSTOMER_REGISTERED",
+            "{\"role\":\"CUSTOMER\",\"enabled\":true,\"mustChangePassword\":false,"
+                + "\"wholesaleApproved\":false,\"phoneVerified\":false}",
+            now));
+    return toSession(session, user);
+  }
+
+  @Override
+  @Transactional
+  public Optional<Session> changePassword(
+      Session current,
+      String newPasswordHash,
+      String newTokenHash,
+      String newCsrfToken,
+      Instant now,
+      Instant expiresAt,
+      Duration idleTimeout) {
+    Optional<AuthSessionEntity> locked = lockAccountThenSession(current.tokenHash());
+    if (locked.flatMap(this::toSession).filter(s -> s.isLiveAt(now, idleTimeout)).isEmpty()) {
+      return Optional.empty();
+    }
+    UserEntity user = users.findById(locked.get().userId()).orElseThrow();
+    boolean unchanged =
+        user.credentialVersion() == current.account().credentialVersion()
+            && Objects.equals(user.passwordHash(), current.account().passwordHash());
+    if (!unchanged || user.credentialVersion() == Integer.MAX_VALUE) {
+      return Optional.empty();
+    }
+    user.replacePassword(newPasswordHash, now);
+    // Written before the new session exists: the database ends every session of the account
+    // the moment its credential version changes.
+    users.saveAndFlush(user);
+    AuthSessionEntity session =
+        sessions.save(
+            new AuthSessionEntity(
+                newTokenHash, newCsrfToken, user.id(), user.credentialVersion(), now, expiresAt));
+    auditLog.save(
+        AuditLogEntity.ofUser(
+            user,
+            "AUTH_PASSWORD_CHANGED",
+            "{\"credentialVersion\":" + user.credentialVersion() + ",\"mustChangePassword\":false}",
+            now));
+    return Optional.of(toSession(session, user));
   }
 
   @Override
