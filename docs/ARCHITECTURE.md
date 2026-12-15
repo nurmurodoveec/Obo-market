@@ -54,7 +54,7 @@ Modules, in migration order (endpoint counts are from the current system):
 | `settings` | Shop settings, exports, notifications, audit log | 7 |
 | `common` | Shared kernel: error model, money, sale units, phone numbers, tokens, pagination | — |
 
-Built so far: `catalog` (read side), `identity` (sign-in, registration, own profile, account management by the administrator), `ordering` (context, quote, order
+Built so far: `catalog` (read side), `identity` (sign-in, registration, own profile, account management by the administrator, staff roles and permissions), `ordering` (context, quote, order
 submission, guest look-up, the customer's payment step and order history), the part of `payment` that knows the
 active payment QR and serves its verified image, and `media` (reading stored image files).
 
@@ -66,6 +66,13 @@ interceptor guards every `/api` call in a fixed order: a request that changes so
 from the shop's own origin as JSON; a marked method needs a live session; a changing request with a
 session must repeat that session's CSRF token. Controllers never read cookies or check tokens
 themselves. See [adr/0004-sessions-compatible-with-the-running-system.md](adr/0004-sessions-compatible-with-the-running-system.md).
+
+What staff may do is decided in one place. A staff operation of any module calls
+`identity.application.StaffAccessService.requirePermission(tokenHash, permission)` as the first
+step of its own transaction: it takes the shared permission lock, checks the session again under
+lock and then the permission. The administrator passes every check; an employee what their active
+roles allow; nobody anything by default. Changing roles takes the same lock exclusively, so no
+operation is ever half authorised.
 
 ## Database
 

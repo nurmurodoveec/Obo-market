@@ -28,28 +28,52 @@ public class SerializableTransactions {
   }
 
   /**
+   * For work where two attempts at the same new row are a collision too (first one wins, the other
+   * runs again and finds it).
+   *
    * @param work must be safe to run more than once; nothing it did in a refused attempt is kept
    * @throws ApplicationException {@code ORDER_BUSY} when every attempt collided
    */
   public <T> T run(Supplier<T> work) {
+    return run(work, true, () -> new ApplicationException(ErrorCode.ORDER_BUSY));
+  }
+
+  /**
+   * For work where a row that already exists is the caller's answer, not a collision: a {@link
+   * DuplicateKeyException} is passed on at once.
+   *
+   * @param work must be safe to run more than once; nothing it did in a refused attempt is kept
+   * @param whenBusy what to throw when every attempt collided
+   */
+  public <T> T run(Supplier<T> work, Supplier<? extends ApplicationException> whenBusy) {
+    return run(work, false, whenBusy);
+  }
+
+  private <T> T run(
+      Supplier<T> work,
+      boolean duplicateIsCollision,
+      Supplier<? extends ApplicationException> whenBusy) {
     for (int attempt = 1; ; attempt++) {
       try {
         return transaction.execute(status -> work.get());
       } catch (ConcurrencyFailureException | DuplicateKeyException collision) {
-        if (attempt == ATTEMPTS) {
-          throw new ApplicationException(ErrorCode.ORDER_BUSY);
+        if (collision instanceof DuplicateKeyException && !duplicateIsCollision) {
+          throw collision;
         }
-        pause(5L * attempt);
+        if (attempt == ATTEMPTS) {
+          throw whenBusy.get();
+        }
+        pause(5L * attempt, whenBusy);
       }
     }
   }
 
-  private static void pause(long millis) {
+  private static void pause(long millis, Supplier<? extends ApplicationException> whenBusy) {
     try {
       Thread.sleep(millis);
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
-      throw new ApplicationException(ErrorCode.ORDER_BUSY);
+      throw whenBusy.get();
     }
   }
 }

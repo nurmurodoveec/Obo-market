@@ -7,8 +7,8 @@ One Spring Boot application, split into business modules. The structure and its 
 system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
 **Status:** implemented and tested: the public catalog (4 endpoints), identity (sign-in, session,
-sign-out, registration, password change, own profile, and the administrator's five account
-endpoints) and the start of ordering
+sign-out, registration, password change, own profile, the administrator's five account
+endpoints, and the twelve endpoints of staff roles and permissions) and the start of ordering
 (checkout context, cart quote, order submission, guest order look-up, and the six endpoints of a
 customer's payment step). Nothing is deployed.
 
@@ -183,7 +183,43 @@ prices; `/{id}/reset-password` hands out a new temporary password. What holds fo
   true the answer is `409 ACCOUNT_STALE`.
 - A customer created here starts with wholesale prices; one who registers alone starts without.
 
-Not built yet in this module: staff roles and permissions.
+### Staff roles and permissions
+
+An employee may do nothing by default. The administrator defines roles (a name and a set of the
+sixteen permissions in `identity/domain/staff/Permission`), gives them to employees, and may do
+everything without holding one.
+
+| Address | For | Does |
+|---|---|---|
+| `GET /api/admin/access` | administrator, employee | What the caller may do right now |
+| `GET /api/admin/customer-lookup` | administrator, employee with `customers.lookup` | Customers who can sign in, by name |
+| `GET`, `POST /api/admin/roles`, `PATCH /api/admin/roles/{id}` | administrator | Roles |
+| `GET`, `POST /api/admin/employees` | administrator | Employees with the roles they hold; create one |
+| `PATCH …/employees/{id}/profile`, `PUT …/roles`, `PATCH …/enabled`, `POST …/reset-password` | administrator | Change one employee |
+| `GET /api/admin/access-history/{id}` | administrator | The record of changes to one employee or role |
+
+What holds for all of them:
+
+- **One lock orders everything.** Every staff operation starts by taking PostgreSQL advisory lock
+  `4274260001` — shared for an operation, exclusive for a change to roles or employees — and only
+  then locks the session. No operation runs on permissions that are being changed. The number is
+  the same as in the system being replaced, so the two wait for each other while they run side by
+  side. Other modules enter through `StaffAccessService.requirePermission` as the first step of
+  their own transaction.
+- **Changes are reviewed.** Every change carries a `reason` and `confirmed: true`, names the
+  `expectedVersion` it was decided on (`409 RBAC_STALE` otherwise) and is written to `audit_log`
+  with the state before and after. Passwords and their hashes are never written there.
+- **A change to what someone may do signs them out.** Changing a role ends the sessions of everyone
+  who holds it; so do new roles, a new login, enabling, disabling and a password reset. A new
+  display name alone does not.
+- **Serializable, retried.** Each operation is one serializable transaction, tried up to five
+  times. If every attempt collides the answer is `409 RBAC_STALE` and the client reads again.
+  Measured on one session: 0 of 120 reads with 3 requests in parallel, 3 of 120 with 8.
+- These endpoints word their `INVALID_REQUEST` as "The employee access request is invalid" and
+  their `NOT_FOUND` as "The employee or role was not found", as the system being replaced does.
+
+Known difference: `page` and `limit` must be plain digits here; the system being replaced also
+accepts other ways of writing a number (`1e2`, ` 5`).
 
 ## Checkout: what is ported and what is not
 

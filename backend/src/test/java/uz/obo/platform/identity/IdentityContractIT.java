@@ -3,6 +3,7 @@ package uz.obo.platform.identity;
 import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
@@ -19,7 +20,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
+import uz.obo.platform.testing.ApiResults;
 import uz.obo.platform.testing.IdentityFixture;
 
 /** Real sign-in responses checked against the published contract, api/openapi/identity.yaml. */
@@ -178,6 +181,119 @@ class IdentityContractIT {
             asAdministrator(
                     mvc.post().uri(accounts + "/" + UUID.randomUUID() + "/reset-password"), token)
                 .content("{}"))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void staffForTheAdministrator() {
+    IdentityFixture fixture = new IdentityFixture(jdbc, entityManager);
+    String token = "a".repeat(43);
+    fixture.session(fixture.admin("owner"), token, Duration.ofMinutes(5), Duration.ZERO);
+    fixture.sync();
+    String review = "\"reason\":\"Yangi smena\",\"confirmed\":true";
+
+    assertThat(asAdministrator(mvc.get().uri("/api/admin/access"), token))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(mvc.get().uri("/api/admin/customer-lookup"), token)
+                .param("query", "aziz"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            mvc.get()
+                .uri("/api/admin/access")
+                .cookie(new Cookie(COOKIE, IdentityFixture.SESSION_TOKEN)))
+        .hasStatus(403)
+        .matches(MATCHES_CONTRACT);
+
+    MvcTestResult role =
+        asAdministrator(mvc.post().uri("/api/admin/roles"), token)
+            .content("{\"name\":\"Terimchi\",\"permissions\":[\"orders.pick\"]," + review + "}")
+            .exchange();
+    assertThat(role).hasStatus(201).matches(MATCHES_CONTRACT);
+    String roleId = JsonPath.read(ApiResults.body(role), "$.item.id");
+    assertThat(
+            asAdministrator(mvc.patch().uri("/api/admin/roles/" + roleId), token)
+                .content(
+                    "{\"name\":\"Terimchi\",\"permissions\":[\"orders.pick\",\"orders.issue\"],"
+                        + "\"active\":true,\"expectedVersion\":1,"
+                        + review
+                        + "}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(mvc.patch().uri("/api/admin/roles/" + roleId), token)
+                .content(
+                    "{\"name\":\"Terimchi\",\"permissions\":[],\"active\":true,"
+                        + "\"expectedVersion\":1,"
+                        + review
+                        + "}"))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(asAdministrator(mvc.get().uri("/api/admin/roles"), token))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+
+    MvcTestResult employee =
+        asAdministrator(mvc.post().uri("/api/admin/employees"), token)
+            .content("{\"displayName\":\"Dilnoza\",\"login\":\"dilnoza.kassa\"," + review + "}")
+            .exchange();
+    assertThat(employee).hasStatus(201).matches(MATCHES_CONTRACT);
+    String one = "/api/admin/employees/" + JsonPath.read(ApiResults.body(employee), "$.item.id");
+    assertThat(
+            asAdministrator(mvc.put().uri(one + "/roles"), token)
+                .content("{\"roleIds\":[\"" + roleId + "\"],\"expectedVersion\":1," + review + "}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(mvc.patch().uri(one + "/profile"), token)
+                .content(
+                    "{\"displayName\":\"Dilnoza Y.\",\"login\":\"dilnoza.kassa\","
+                        + "\"expectedVersion\":2,"
+                        + review
+                        + "}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(mvc.patch().uri(one + "/enabled"), token)
+                .content("{\"enabled\":false,\"expectedVersion\":3," + review + "}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(mvc.post().uri(one + "/reset-password"), token)
+                .content("{\"expectedVersion\":4," + review + "}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(mvc.put().uri(one + "/roles"), token)
+                .content(
+                    "{\"roleIds\":[\""
+                        + UUID.randomUUID()
+                        + "\"],\"expectedVersion\":5,"
+                        + review
+                        + "}"))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+    assertThat(asAdministrator(mvc.get().uri("/api/admin/employees"), token).param("query", "dil"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(
+                mvc.get()
+                    .uri("/api/admin/access-history/" + one.substring(one.lastIndexOf('/') + 1)),
+                token))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(asAdministrator(mvc.get().uri("/api/admin/access-history/" + roleId), token))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(
+                    mvc.post().uri("/api/admin/employees/" + UUID.randomUUID() + "/reset-password"),
+                    token)
+                .content("{\"expectedVersion\":1," + review + "}"))
         .hasStatus(404)
         .matches(MATCHES_CONTRACT);
   }
