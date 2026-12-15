@@ -1,0 +1,31 @@
+.preferences {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}
+.theme {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+}
+.theme:hover {
+  background: var(--color-chip);
+}
+.language {
+  max-width: 132px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  font-weight: 600;
+}
+/* The list of a select is drawn by the system on a light surface in both themes. */
+.language option {
+  color: var(--color-ink);
+}

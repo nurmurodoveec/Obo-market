@@ -1,0 +1,28 @@
+.loading {
+  display: block;
+  width: min(100% - 32px, 440px);
+  height: 420px;
+  margin: clamp(28px, 7vh, 84px) auto 0;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-control);
+  background: var(--color-glass);
+  color: var(--color-text);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.choice:disabled {
+  opacity: 0.6;
+}

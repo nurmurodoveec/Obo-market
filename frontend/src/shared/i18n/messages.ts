@@ -1,3 +1,5 @@
+import { adminEn, adminRu, adminUz, adminUzc } from './messages.admin'
+
 export const LANGUAGES = ['uz', 'uzc', 'ru', 'en'] as const
 export type Lang = (typeof LANGUAGES)[number]
 export const HTML_LANG: Record<Lang, string> = { uz: 'uz', uzc: 'uz-Cyrl', ru: 'ru', en: 'en' }
@@ -10,6 +12,7 @@ export const LANGUAGE_NAMES: Record<Lang, string> = {
 
 /** Uzbek (Latin) is the source language; every other language must provide the same keys. */
 const uz = {
+  ...adminUz,
   'nav.home': 'Bosh sahifa',
   'nav.catalog': 'Katalog',
   'nav.main': 'Asosiy menyu',
@@ -250,6 +253,7 @@ export type MessageKey = keyof typeof uz
 type Messages = Record<MessageKey, string>
 
 const uzc: Messages = {
+  ...adminUzc,
   'nav.home': 'Бош саҳифа',
   'nav.catalog': 'Каталог',
   'nav.main': 'Асосий меню',
@@ -486,6 +490,7 @@ const uzc: Messages = {
 }
 
 const ru: Messages = {
+  ...adminRu,
   'nav.home': 'Главная',
   'nav.catalog': 'Каталог',
   'nav.main': 'Основное меню',
@@ -721,6 +726,7 @@ const ru: Messages = {
 }
 
 const en: Messages = {
+  ...adminEn,
   'nav.home': 'Home',
   'nav.catalog': 'Catalog',
   'nav.main': 'Main menu',

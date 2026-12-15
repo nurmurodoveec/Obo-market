@@ -32,7 +32,7 @@ export async function getJson<T>(
   return readJson(response, schema)
 }
 
-interface PostOptions {
+interface ChangeOptions {
   /** The session's (or registration's) CSRF token; the API requires it on changes. */
   csrfToken?: string
   signal?: AbortSignal
@@ -42,14 +42,25 @@ interface PostOptions {
  * POST a JSON body and validate the JSON answer against a schema.
  * The API accepts changes only as JSON from the shop's own origin, with the cookie it set.
  */
-export async function postJson<T>(
+export function postJson<T>(
   path: string,
   payload: unknown,
   schema: Parser<T>,
-  { csrfToken, signal }: PostOptions = {},
+  options: ChangeOptions = {},
+): Promise<T> {
+  return sendJson('POST', path, payload, schema, options)
+}
+
+/** Like {@link postJson}, for the changes the API takes as PATCH or PUT. */
+export async function sendJson<T>(
+  method: 'POST' | 'PATCH' | 'PUT',
+  path: string,
+  payload: unknown,
+  schema: Parser<T>,
+  { csrfToken, signal }: ChangeOptions = {},
 ): Promise<T> {
   const response = await fetch(path, {
-    method: 'POST',
+    method,
     headers: {
       accept: 'application/json',
       'content-type': 'application/json',

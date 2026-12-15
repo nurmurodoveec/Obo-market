@@ -1,0 +1,64 @@
+.page {
+  display: grid;
+  /* Never wider than the screen, whatever a child would like. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 860px;
+}
+.page h1 {
+  margin-bottom: 4px;
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3.4vw, 32px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.card {
+  display: grid;
+  gap: 8px;
+  padding: clamp(18px, 3vw, 26px);
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-card);
+  background: var(--color-glass);
+  color: var(--color-text-soft);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+a.card:hover,
+a.card:focus-visible {
+  border-color: var(--color-accent);
+}
+.card h2 {
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.loading {
+  display: block;
+  height: 48px;
+}
+.permissions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.permissions li {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--color-chip);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.note {
+  color: var(--color-text-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}

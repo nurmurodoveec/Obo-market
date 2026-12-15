@@ -1,6 +1,10 @@
 import { createBrowserRouter } from 'react-router-dom'
 import { AccountPage } from '@/features/account/pages/AccountPage'
 import { PasswordPage } from '@/features/account/pages/PasswordPage'
+import { AccountsPage } from '@/features/admin/pages/AccountsPage'
+import { AdminHomePage } from '@/features/admin/pages/AdminHomePage'
+import { AdminLoginPage } from '@/features/admin/pages/AdminLoginPage'
+import { AdminPasswordPage } from '@/features/admin/pages/AdminPasswordPage'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { RegisterPage } from '@/features/auth/pages/RegisterPage'
 import { CartPage } from '@/features/cart/pages/CartPage'
@@ -12,10 +16,29 @@ import { HomePage } from '@/features/home/HomePage'
 import { OrderPage } from '@/features/orders/pages/OrderPage'
 import { OrdersPage } from '@/features/orders/pages/OrdersPage'
 import { PaymentPage } from '@/features/payment/pages/PaymentPage'
+import { AdminLayout } from './layout/AdminLayout'
 import { AppLayout } from './layout/AppLayout'
+import { StaffEntryLayout } from './layout/StaffEntryLayout'
 import { NotFoundPage } from './NotFoundPage'
 
 export const router = createBrowserRouter([
+  // The staff workspace has its own frame; the shop's header and footer do not belong there.
+  {
+    element: <StaffEntryLayout />,
+    children: [
+      { path: '/admin/login', element: <AdminLoginPage /> },
+      { path: '/admin/password', element: <AdminPasswordPage /> },
+    ],
+  },
+  {
+    path: '/admin',
+    element: <AdminLayout />,
+    children: [
+      { index: true, element: <AdminHomePage /> },
+      { path: 'accounts', element: <AccountsPage /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
   {
     element: <AppLayout />,
     children: [

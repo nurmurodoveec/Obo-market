@@ -1,0 +1,33 @@
+.shell {
+  min-height: 100dvh;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 960px;
+  min-height: 68px;
+  margin-inline: auto;
+  padding: 12px var(--page-gutter) 0;
+}
+.brand {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: 44px;
+}
+.brand img {
+  width: auto;
+  height: 34px;
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
