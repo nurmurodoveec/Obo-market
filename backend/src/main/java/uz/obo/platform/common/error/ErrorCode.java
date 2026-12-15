@@ -39,6 +39,8 @@ public enum ErrorCode {
   PAYMENT_CHECKOUT_EXPIRED(
       Kind.CONFLICT, "The checkout expired; contact the shop with your reference if you paid"),
   ACCOUNT_CONFLICT(Kind.CONFLICT, "An account with that identity already exists"),
+  ACCOUNT_STALE(Kind.CONFLICT, "The account changed; refresh before saving"),
+  ACCOUNT_NOT_FOUND(Kind.NOT_FOUND, "The account was not found"),
   REQUEST_TOO_LARGE(Kind.TOO_LARGE, "The request exceeds the allowed size"),
   UNSUPPORTED_MEDIA_TYPE(Kind.UNSUPPORTED_MEDIA_TYPE, "A JSON request is required"),
   RATE_LIMITED(Kind.RATE_LIMITED, "Authentication is temporarily rate limited"),

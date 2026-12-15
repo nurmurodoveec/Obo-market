@@ -12,7 +12,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import uz.obo.platform.identity.domain.Role;
 
-/** One line of the append-only audit log, as written by sign-in and sign-out. */
+/** One line of the append-only audit log, as written by sign-in, sign-out and account changes. */
 @Entity
 @Table(name = "audit_log")
 class AuditLogEntity {
@@ -48,13 +48,19 @@ class AuditLogEntity {
 
   /** An action a user performed on their own account. */
   static AuditLogEntity ofUser(UserEntity user, String action, String afterJson, Instant now) {
+    return onUser(user.id(), user.role(), user.id(), action, afterJson, now);
+  }
+
+  /** An action one user performed on another's account. */
+  static AuditLogEntity onUser(
+      UUID actorId, Role actorRole, UUID accountId, String action, String afterJson, Instant now) {
     AuditLogEntity entry = new AuditLogEntity();
     entry.id = UUID.randomUUID();
-    entry.actorId = user.id();
-    entry.actorRole = user.role();
+    entry.actorId = actorId;
+    entry.actorRole = actorRole;
     entry.action = action;
     entry.entityType = "USER";
-    entry.entityId = user.id().toString();
+    entry.entityId = accountId.toString();
     entry.after = afterJson;
     entry.createdAt = now;
     return entry;

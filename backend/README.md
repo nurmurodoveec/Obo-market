@@ -6,8 +6,9 @@ One Spring Boot application, split into business modules. The structure and its 
 [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); the order in which modules replace the running
 system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
-**Status:** implemented and tested: the public catalog (4 endpoints), the customer side of identity
-(6 endpoints: sign-in, session, sign-out, registration, password change) and the start of ordering
+**Status:** implemented and tested: the public catalog (4 endpoints), identity (sign-in, session,
+sign-out, registration, password change, own profile, and the administrator's five account
+endpoints) and the start of ordering
 (checkout context, cart quote, order submission, guest order look-up, and the six endpoints of a
 customer's payment step). Nothing is deployed.
 
@@ -164,8 +165,25 @@ Known differences from the running system:
 Each kind of user reads their own account at their own address (`/api/account/profile`,
 `/api/employee/profile`, `/api/admin/profile`); a session of another role gets `403`.
 
-Not built yet in this module: account management by the administrator
-(create, enable, reset password, wholesale approval), staff roles and permissions.
+### Accounts, as the administrator manages them
+
+`/api/admin/accounts` lists customers and employees (filters, search, paging) and creates an
+account; `/{id}` lets an account in or keeps it out; `/{id}/wholesale` grants or withdraws wholesale
+prices; `/{id}/reset-password` hands out a new temporary password. What holds for all of them:
+
+- The administrator's own account is never listed and cannot be changed here (`404`).
+- Each change is one transaction that first locks the administrator's session, then the account it
+  changes, and writes a line to `audit_log` in the administrator's name.
+- A temporary password is 32 random bytes, returned once and stored only as a hash; its owner must
+  replace it at the next sign-in. It is hashed before the transaction starts, under the same
+  concurrency budget as sign-in, so a burst of creations answers `429` instead of exhausting memory.
+- Disabling, enabling and resetting advance the credential version, which ends every session of the
+  account. Granting wholesale prices does not: the customer stays signed in.
+- A wholesale decision carries what the administrator saw (`expectedApproved`); if that is no longer
+  true the answer is `409 ACCOUNT_STALE`.
+- A customer created here starts with wholesale prices; one who registers alone starts without.
+
+Not built yet in this module: staff roles and permissions.
 
 ## Checkout: what is ported and what is not
 
