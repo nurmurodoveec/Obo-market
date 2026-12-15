@@ -403,6 +403,266 @@ paths:
         '404': { $ref: '#/components/responses/AccountNotFound' }
         '415': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /api/admin/access:
+    get:
+      operationId: staffAccess
+      summary: What the signed-in member of staff may do
+      description: >
+        The administrator has every permission without holding a role. An employee has what their
+        active roles allow together; without roles, nothing. Staff endpoints word their
+        `INVALID_REQUEST` as "The employee access request is invalid".
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+  /api/admin/customer-lookup:
+    get:
+      operationId: lookUpCustomer
+      summary: Customers who can sign in, for staff who serve them
+      description: By name. An employee needs the `customers.lookup` permission.
+      parameters:
+        - { name: page, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,5}$', default: '1' }, description: At most 100000. }
+        - { name: limit, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,2}$', default: '24' }, description: At most 100. }
+        - { name: query, in: query, schema: { type: string, maxLength: 100 }, description: 'Part of a name, part of a phone number however it is written, or a whole customer profile id.' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerCardPage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+  /api/admin/roles:
+    get:
+      operationId: listStaffRoles
+      summary: Every role, by name
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffRoleList' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+    post:
+      operationId: createStaffRole
+      summary: Create a role
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffRoleCreate' }
+      responses:
+        '201':
+          description: Created, active, at version 1.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffRoleResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '415': { $ref: '#/components/responses/Error' }
+  /api/admin/roles/{id}:
+    patch:
+      operationId: updateStaffRole
+      summary: Replace a role's name, state and permissions
+      description: Ends the sessions of every employee who holds the role.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffRoleUpdate' }
+      responses:
+        '200':
+          description: The role as it is now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffRoleResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/StaffNotFound' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '415': { $ref: '#/components/responses/Error' }
+  /api/admin/employees:
+    get:
+      operationId: listEmployees
+      summary: Employees, newest first, with the roles they hold
+      parameters:
+        - { name: page, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,5}$', default: '1' }, description: At most 100000. }
+        - { name: limit, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,2}$', default: '24' }, description: At most 100. }
+        - { name: query, in: query, schema: { type: string, maxLength: 100 }, description: 'Part of a name or a login.' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeePage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+    post:
+      operationId: createEmployee
+      summary: Create an employee
+      description: >
+        Without roles, so without any permission, and with a temporary password returned this once.
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeWithPassword' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '415': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/admin/employees/{id}/profile:
+    patch:
+      operationId: updateEmployeeProfile
+      summary: Rename an employee or change their login
+      description: A new login ends the employee's sessions; a new name alone does not.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeProfileUpdate' }
+      responses:
+        '200':
+          description: The employee as they are now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/StaffNotFound' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '415': { $ref: '#/components/responses/Error' }
+  /api/admin/employees/{id}/roles:
+    put:
+      operationId: assignEmployeeRoles
+      summary: Replace the roles an employee holds
+      description: >
+        Ends the employee's sessions. Every id must be an active role, otherwise
+        `400 ROLE_UNAVAILABLE`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeRolesUpdate' }
+      responses:
+        '200':
+          description: The employee as they are now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/StaffNotFound' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '415': { $ref: '#/components/responses/Error' }
+  /api/admin/employees/{id}/enabled:
+    patch:
+      operationId: setEmployeeEnabled
+      summary: Let an employee sign in, or stop them
+      description: Either way the employee's sessions end.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeEnabledUpdate' }
+      responses:
+        '200':
+          description: The employee as they are now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/StaffNotFound' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '415': { $ref: '#/components/responses/Error' }
+  /api/admin/employees/{id}/reset-password:
+    post:
+      operationId: resetEmployeePassword
+      summary: Replace an employee's password with a temporary one
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeReset' }
+      responses:
+        '200':
+          description: Reset. The temporary password is returned this once.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeWithPassword' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/StaffNotFound' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '415': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/admin/access-history/{id}:
+    get:
+      operationId: accessHistory
+      summary: The record of changes to one employee or one role, newest first
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: page, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,5}$', default: '1' }, description: At most 100000. }
+        - { name: limit, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,2}$', default: '24' }, description: At most 100. }
+        - { name: query, in: query, schema: { type: string, maxLength: 100 }, description: 'Accepted and ignored.' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessChangePage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
   /api/auth/logout:
     post:
       operationId: signOut
@@ -446,6 +706,19 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    StaffNotFound:
+      description: '`NOT_FOUND`: "The employee or role was not found".'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    StaffConflict:
+      description: >
+        `RBAC_STALE`: the record changed since the version named, or the system was too busy to
+        apply the change; read it again. `ACCOUNT_CONFLICT`: the name or login is already assigned.
+        `RBAC_VERSION_LIMIT`: the record cannot be changed any more without an operator.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     AccountNotFound:
       description: >
         `ACCOUNT_NOT_FOUND`: no customer or employee has this id (for wholesale prices: no
@@ -472,6 +745,198 @@ components:
       required: [user]
       properties:
         user: { $ref: '#/components/schemas/User' }
+    Permission:
+      type: string
+      enum: [catalog.read, catalog.write, orders.read.own, orders.read.all, orders.create, orders.update, orders.pick, orders.issue, inventory.read, inventory.receive, inventory.writeoff, inventory.adjust, inventory.transfer, locations.manage, customers.lookup, prices.read]
+    Version: { type: integer, minimum: 1, maximum: 2147483647, description: Grows with every change. A change must name the version it was decided on. }
+    Reason: { type: string, minLength: 1, description: 'Why the administrator makes the change; 1 to 2000 characters after trimming, no control characters. Kept in the record of changes.' }
+    Confirmed: { type: boolean, enum: [true], description: The administrator confirmed the change. }
+    Pagination:
+      type: object
+      additionalProperties: false
+      required: [page, limit, total, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    StaffAccess:
+      type: object
+      additionalProperties: false
+      required: [headAdministrator, employeeId, permissions]
+      properties:
+        headAdministrator: { type: boolean }
+        employeeId: { type: string, format: uuid, nullable: true, description: The staff profile; null for the administrator. }
+        permissions: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/Permission' } }
+    StaffRole:
+      type: object
+      additionalProperties: false
+      required: [id, name, active, version, permissions]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        active: { type: boolean, description: An inactive role grants nothing and cannot be newly assigned. }
+        version: { $ref: '#/components/schemas/Version' }
+        permissions: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/Permission' } }
+    StaffRoleList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/StaffRole' } }
+    StaffRoleResult:
+      type: object
+      additionalProperties: false
+      required: [item]
+      properties:
+        item: { $ref: '#/components/schemas/StaffRole' }
+    StaffRoleCreate:
+      type: object
+      additionalProperties: false
+      required: [name, permissions, reason, confirmed]
+      properties:
+        name: { type: string, minLength: 1, description: 1 to 120 characters after trimming; no control characters. Unique whatever the letter case. }
+        permissions: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/Permission' } }
+        reason: { $ref: '#/components/schemas/Reason' }
+        confirmed: { $ref: '#/components/schemas/Confirmed' }
+    StaffRoleUpdate:
+      type: object
+      additionalProperties: false
+      required: [name, permissions, active, expectedVersion, reason, confirmed]
+      properties:
+        name: { type: string, minLength: 1 }
+        permissions: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/Permission' } }
+        active: { type: boolean }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        reason: { $ref: '#/components/schemas/Reason' }
+        confirmed: { $ref: '#/components/schemas/Confirmed' }
+    Employee:
+      type: object
+      additionalProperties: false
+      required: [id, userId, displayName, login, enabled, mustChangePassword, version, roles]
+      properties:
+        id: { type: string, format: uuid, description: The staff profile. }
+        userId: { type: string, format: uuid, description: The account the employee signs in with. }
+        displayName: { type: string, minLength: 1, maxLength: 160 }
+        login: { type: string, minLength: 3, maxLength: 80 }
+        enabled: { type: boolean }
+        mustChangePassword: { type: boolean }
+        version: { $ref: '#/components/schemas/Version' }
+        roles:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, active]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              active: { type: boolean }
+    EmployeeResult:
+      type: object
+      additionalProperties: false
+      required: [item]
+      properties:
+        item: { $ref: '#/components/schemas/Employee' }
+    EmployeeWithPassword:
+      type: object
+      additionalProperties: false
+      required: [item, temporaryPassword]
+      properties:
+        item: { $ref: '#/components/schemas/Employee' }
+        temporaryPassword:
+          allOf: [{ $ref: '#/components/schemas/Token' }]
+          description: Shown this once. Only its hash is stored, and it is never written to the record of changes.
+    EmployeePage:
+      type: object
+      additionalProperties: false
+      required: [items, pagination]
+      properties:
+        items: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Employee' } }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    EmployeeCreate:
+      type: object
+      additionalProperties: false
+      required: [displayName, login, reason, confirmed]
+      properties:
+        displayName: { type: string, minLength: 1, description: 1 to 160 characters after trimming; no control characters. }
+        login: { type: string, description: 'After trimming and lower-casing: `^[a-z0-9][a-z0-9._-]{2,79}$`.' }
+        reason: { $ref: '#/components/schemas/Reason' }
+        confirmed: { $ref: '#/components/schemas/Confirmed' }
+    EmployeeProfileUpdate:
+      type: object
+      additionalProperties: false
+      required: [displayName, login, expectedVersion, reason, confirmed]
+      properties:
+        displayName: { type: string, minLength: 1 }
+        login: { type: string }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        reason: { $ref: '#/components/schemas/Reason' }
+        confirmed: { $ref: '#/components/schemas/Confirmed' }
+    EmployeeRolesUpdate:
+      type: object
+      additionalProperties: false
+      required: [roleIds, expectedVersion, reason, confirmed]
+      properties:
+        roleIds: { type: array, maxItems: 50, uniqueItems: true, items: { type: string, format: uuid } }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        reason: { $ref: '#/components/schemas/Reason' }
+        confirmed: { $ref: '#/components/schemas/Confirmed' }
+    EmployeeEnabledUpdate:
+      type: object
+      additionalProperties: false
+      required: [enabled, expectedVersion, reason, confirmed]
+      properties:
+        enabled: { type: boolean }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        reason: { $ref: '#/components/schemas/Reason' }
+        confirmed: { $ref: '#/components/schemas/Confirmed' }
+    EmployeeReset:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, reason, confirmed]
+      properties:
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        reason: { $ref: '#/components/schemas/Reason' }
+        confirmed: { $ref: '#/components/schemas/Confirmed' }
+    AccessChange:
+      type: object
+      additionalProperties: false
+      required: [id, actorId, action, entityType, entityId, reason, before, after, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        actorId: { type: string, format: uuid, nullable: true }
+        action: { type: string, description: 'For example `EMPLOYEE_ROLES_UPDATED` or `EMPLOYEE_ROLE_CREATED`.' }
+        entityType: { type: string, enum: [Employee, EmployeeRole] }
+        entityId: { type: string }
+        reason: { type: string, nullable: true }
+        before: { type: object, nullable: true, additionalProperties: true, description: The recorded state before the change; null for something new. }
+        after: { type: object, nullable: true, additionalProperties: true, description: The recorded state after the change. }
+        createdAt: { type: string, format: date-time }
+    AccessChangePage:
+      type: object
+      additionalProperties: false
+      required: [items, pagination]
+      properties:
+        items: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/AccessChange' } }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    CustomerCard:
+      type: object
+      additionalProperties: false
+      required: [id, displayName, phone, type]
+      properties:
+        id: { type: string, format: uuid, description: The customer profile. }
+        displayName: { type: string }
+        phone: { type: string, pattern: '^\+998[0-9]{9}$' }
+        type: { type: string, enum: [RETAIL, PERMANENT], description: '`PERMANENT` buys at wholesale prices.' }
+    CustomerCardPage:
+      type: object
+      additionalProperties: false
+      required: [items, pagination]
+      properties:
+        items: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/CustomerCard' } }
+        pagination: { $ref: '#/components/schemas/Pagination' }
     AccountResult:
       type: object
       additionalProperties: false

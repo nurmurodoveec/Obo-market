@@ -7,6 +7,7 @@ package uz.obo.platform.common.error;
 public enum ErrorCode {
   INVALID_REQUEST(Kind.INVALID, "The request is invalid"),
   UNSUPPORTED_UNIT(Kind.INVALID, "This sales unit is not allowed"),
+  ROLE_UNAVAILABLE(Kind.INVALID, "Select only active existing roles"),
   INVALID_QUANTITY(Kind.INVALID, "Invalid domain input"),
   INVALID_MONEY(Kind.INVALID, "Invalid domain input"),
   INVALID_PACKAGING(Kind.INVALID, "Invalid domain input"),
@@ -40,6 +41,8 @@ public enum ErrorCode {
       Kind.CONFLICT, "The checkout expired; contact the shop with your reference if you paid"),
   ACCOUNT_CONFLICT(Kind.CONFLICT, "An account with that identity already exists"),
   ACCOUNT_STALE(Kind.CONFLICT, "The account changed; refresh before saving"),
+  RBAC_STALE(Kind.CONFLICT, "Refresh before applying this access change"),
+  RBAC_VERSION_LIMIT(Kind.CONFLICT, "An authorized operator review is required"),
   ACCOUNT_NOT_FOUND(Kind.NOT_FOUND, "The account was not found"),
   REQUEST_TOO_LARGE(Kind.TOO_LARGE, "The request exceeds the allowed size"),
   UNSUPPORTED_MEDIA_TYPE(Kind.UNSUPPORTED_MEDIA_TYPE, "A JSON request is required"),
