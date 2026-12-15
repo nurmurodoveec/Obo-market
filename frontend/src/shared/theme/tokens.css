@@ -21,6 +21,10 @@
   --color-danger: #ff9a8a;
   --color-bar: rgba(18, 18, 26, 0.82);
   --color-ink: #17120e;
+  /* Behind product photos and printed codes: white in both themes. */
+  --color-photo: #ffffff;
+  /* Body text on the brand gradient. */
+  --color-on-brand: #2b1608;
   --shadow-tile: 0 40px 70px -24px rgba(0, 0, 0, 0.85);
   --shadow-card: none;
   --light-strength: 1;

@@ -6,6 +6,7 @@ import { localizedName } from '@/features/catalog/pack'
 import { useCategories, useProducts } from '@/features/catalog/queries'
 import { useI18n } from '@/shared/i18n/I18nProvider'
 import { ErrorState, Skeleton } from '@/shared/ui/states'
+import { Benefits, HowItWorks, SeasonPicks, StoreEntry } from './HomeSections'
 import { SEASON_LIGHT, seasonOf, untilNewYear } from './season'
 import { SEASON_COPY, type SeasonTextKey } from './seasonCopy'
 import styles from './HomePage.module.css'
@@ -104,6 +105,16 @@ export function HomePage() {
     () => families.flatMap((product) => (product.imageUrl ? [product.imageUrl] : [])).slice(0, 30),
     [families],
   )
+  // A category is shown with the photo of one of its own products.
+  const categoryPhoto = useMemo(() => {
+    const photos = new Map<string, string>()
+    for (const product of products.data?.items ?? []) {
+      if (product.imageUrl && !photos.has(product.categoryId)) {
+        photos.set(product.categoryId, product.imageUrl)
+      }
+    }
+    return photos
+  }, [products.data])
   const [lightA, lightB] = SEASON_LIGHT[season]
 
   return (
@@ -116,7 +127,7 @@ export function HomePage() {
             top: '34%',
             width: 620,
             height: 620,
-            background: '#ff7900',
+            background: 'var(--color-accent)',
             opacity: 'calc(0.62 * var(--light-strength))',
           }}
         />
@@ -195,7 +206,17 @@ export function HomePage() {
                 to={`/catalog?cat=${category.id}`}
                 className={`glass ${styles.category}`}
               >
-                {localizedName(category, lang)}
+                {categoryPhoto.has(category.id) && (
+                  <span className={styles.categoryArt}>
+                    <img
+                      src={categoryPhoto.get(category.id)}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </span>
+                )}
+                <span>{localizedName(category, lang)}</span>
               </Link>
             ))}
             {categories.isPending &&
@@ -203,25 +224,44 @@ export function HomePage() {
           </div>
         </section>
 
-        <section aria-labelledby="home-featured">
-          <div className={styles.sectionHead}>
-            <h2 id="home-featured">{t('home.featured')}</h2>
-            <Link to="/catalog">{t('home.all')}</Link>
-          </div>
-          {products.isError ? (
-            <ErrorState onRetry={() => void products.refetch()} />
-          ) : (
-            <div className={styles.grid}>
-              {products.isPending
-                ? [0, 1, 2, 3, 4].map((n) => <Skeleton key={n} className={styles.cardSkeleton} />)
-                : families
-                    .slice(0, 10)
-                    .map((product) => <ProductCard key={product.id} product={product} />)}
-            </div>
-          )}
-        </section>
+        <SeasonPicks
+          title={text('pick')}
+          text={text('text')}
+          light={[lightA, lightB]}
+          picks={products.isPending ? undefined : families.slice(0, 4)}
+          photos={wallImages}
+        />
 
-        <p className={styles.slogan}>{t('brand.slogan')}</p>
+        {/* The first four products are put forward above; a small catalog has nothing left to list. */}
+        {(products.isPending || products.isError || families.length > 4) && (
+          <section aria-labelledby="home-featured">
+            <div className={styles.sectionHead}>
+              <h2 id="home-featured">{t('home.featured')}</h2>
+              <Link to="/catalog">{t('home.all')}</Link>
+            </div>
+            {products.isError ? (
+              <ErrorState onRetry={() => void products.refetch()} />
+            ) : (
+              <div className={styles.grid}>
+                {products.isPending
+                  ? [0, 1, 2, 3, 4].map((n) => <Skeleton key={n} className={styles.cardSkeleton} />)
+                  : families
+                      .slice(4, 16)
+                      .map((product) => <ProductCard key={product.id} product={product} />)}
+              </div>
+            )}
+          </section>
+        )}
+
+        <HowItWorks />
+        <Benefits />
+        <StoreEntry />
+
+        <p className={styles.slogan}>
+          {t('brand.slogan.lead')}
+          <br />
+          <span>{t('brand.slogan.emphasis')}</span>
+        </p>
       </div>
     </>
   )

@@ -82,7 +82,7 @@ React 19 + TypeScript, built with Vite. Feature-first structure:
 ```
 frontend/src
 ├── app        Application shell: providers, router, layout.
-├── features   One folder per business feature (catalog, home, auth, cart, checkout, payment, orders, account)..
+├── features   One folder per business feature (catalog, home, auth, cart, checkout, payment, orders, account).
 │   └── <feature>/  model.ts (API contract types) · api.ts · queries.ts · components/ · pages/
 └── shared     Code with no business meaning: http client, money, i18n, theme, ui primitives.
 ```
@@ -94,6 +94,8 @@ Rules:
 - Server state lives in TanStack Query; URL state (filters, page) lives in the URL; no global store until one is needed.
 - Styling: CSS Modules + design tokens in `shared/theme/tokens.css`. No colour literals in components.
 - All text goes through `shared/i18n`; a test fails if a language misses a key or a placeholder.
+- Product photos are optional everywhere: a section must look finished when the catalog has none (no empty frames, no stand-in pictures).
+- The home page is assembled in `features/home/HomePage.tsx` from the hero and the sections in `HomeSections.tsx` (season picks, three steps, benefits, packs and the entry QR). The QR is a fixed matrix in `entryQr.ts`, pinned by a hash in its test; it opens the shop and is unrelated to the payment QR.
 
 ## Quality gates
 
