@@ -51,6 +51,13 @@ export function CartPage() {
             <strong>
               {formatUzs(quote.data.totalUzs)} {t('currency')}
             </strong>
+            {quote.data.items.every((item) => item.status === 'AVAILABLE') ? (
+              <Link to="/checkout" className={styles.checkout}>
+                {t('cart.checkout')}
+              </Link>
+            ) : (
+              <p className={styles.fixFirst}>{t('cart.fixFirst')}</p>
+            )}
           </aside>
         </div>
       )}
