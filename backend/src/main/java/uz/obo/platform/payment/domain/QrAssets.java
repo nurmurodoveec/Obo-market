@@ -5,8 +5,16 @@ import java.util.Optional;
 public interface QrAssets {
 
   /**
-   * The stored payment QR image, if it is switched on and its content hash is {@code approvedHash}.
-   * Inside the caller's transaction; the setting stays as read until that transaction ends.
+   * The shop's payment QR setting.
+   *
+   * @param asset the stored image, if one was ever uploaded
+   * @param enabled whether the administrator has switched the payment QR on
    */
-  Optional<QrAsset> lockEnabledAsset(String approvedHash);
+  record Setting(Optional<QrAsset> asset, boolean enabled) {}
+
+  /**
+   * Reads the setting inside the caller's transaction; it stays as read until that transaction
+   * ends.
+   */
+  Setting lock();
 }

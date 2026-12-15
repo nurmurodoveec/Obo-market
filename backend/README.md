@@ -231,5 +231,16 @@ Every request body is limited to 16 KB unless the handler says otherwise with `@
 refused with `413 REQUEST_TOO_LARGE` before it is interpreted, also when it does not declare its
 length.
 
-Not built yet: order history, the payment QR shown on an existing order, and everything staff do
-with orders and payments.
+### A customer's orders
+
+`/api/account/orders` (customers only) lists the customer's orders newest first, 24 a page
+(`page`, `limit` up to 100), including orders staff placed for them. `/{id}` shows one order as it
+was agreed: the product names, packaging and prices recorded on its lines, never today's catalog.
+An order staff corrected shows the lines of its current revision. `/{orderId}/payment-qr` says
+whether the order can be paid by the payment QR right now (`available`, or the `reason` it cannot)
+for an order the customer placed themselves that is not cancelled, with the image under
+`.../payment-qr/image/{assetId}` and `.../download/{assetId}`.
+
+The `page` and `limit` parameters are read by `common.web.PageParams` for every list endpoint.
+
+Not built yet: everything staff do with orders and payments.

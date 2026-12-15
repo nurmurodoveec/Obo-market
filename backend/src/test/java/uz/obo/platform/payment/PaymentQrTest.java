@@ -13,8 +13,10 @@ import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
 import uz.obo.platform.payment.application.PaymentQr;
 import uz.obo.platform.payment.application.PaymentQr.ActiveQr;
+import uz.obo.platform.payment.application.PaymentQr.State;
 import uz.obo.platform.payment.application.PaymentSettings;
 import uz.obo.platform.payment.domain.QrAsset;
+import uz.obo.platform.payment.domain.QrAssets;
 
 /** When the payment QR counts as on, and the check its image must pass before it is shown. */
 class PaymentQrTest {
@@ -33,28 +35,47 @@ class PaymentQrTest {
 
   @Test
   void isOnOnlyWithAnApprovedImageThatTheShopHasEnabled() {
-    assertThat(qr(APPROVED, Optional.of(STORED), PNG).active())
+    assertThat(qr(APPROVED, Optional.of(STORED), true, PNG).active())
         .hasValueSatisfying(active -> assertThat(active.id()).isEqualTo(STORED.id()));
-    assertThat(qr(APPROVED, Optional.empty(), PNG).active()).isEmpty();
-    assertThat(qr("", Optional.of(STORED), PNG).active()).isEmpty();
+    assertThat(qr(APPROVED, Optional.of(STORED), false, PNG).active()).isEmpty();
+    assertThat(qr(APPROVED, Optional.empty(), true, PNG).active()).isEmpty();
+    assertThat(qr("", Optional.of(STORED), true, PNG).active()).isEmpty();
+    assertThat(qr("f".repeat(64), Optional.of(STORED), true, PNG).active()).isEmpty();
+  }
+
+  @Test
+  void saysWhyItCannotBeShown() {
+    assertThat(qr(APPROVED, Optional.empty(), true, PNG).status().state())
+        .isEqualTo(State.NOT_CONFIGURED);
+    assertThat(qr("f".repeat(64), Optional.of(STORED), true, PNG).status().state())
+        .isEqualTo(State.UNVERIFIED);
+    assertThat(qr("", Optional.of(STORED), true, PNG).status().state()).isEqualTo(State.UNVERIFIED);
+    assertThat(qr(APPROVED, Optional.of(STORED), false, PNG).status().state())
+        .isEqualTo(State.DISABLED);
+    assertThat(qr(APPROVED, Optional.of(STORED), true, PNG).status())
+        .satisfies(status -> {
+          assertThat(status.state()).isEqualTo(State.ACTIVE);
+          assertThat(status.qr()).isPresent();
+        });
+    assertThat(qr(APPROVED, Optional.of(STORED), false, PNG).status().qr()).isEmpty();
   }
 
   @Test
   void theImageIsHandedOutOnlyWhenItIsByteForByteTheRecordedOne() {
-    ActiveQr active = qr(APPROVED, Optional.of(STORED), PNG).active().orElseThrow();
+    ActiveQr active = qr(APPROVED, Optional.of(STORED), true, PNG).active().orElseThrow();
 
-    assertThat(qr(APPROVED, Optional.of(STORED), PNG).image(active)).isEqualTo(PNG);
+    assertThat(qr(APPROVED, Optional.of(STORED), true, PNG).image(active)).isEqualTo(PNG);
 
     byte[] altered = PNG.clone();
     altered[9] ^= 1;
     byte[] notPng = PNG.clone();
     notPng[0] = 0;
     for (byte[] file : new byte[][] {altered, new byte[PNG.length - 1], null}) {
-      assertIntegrityFailure(() -> qr(APPROVED, Optional.of(STORED), file).image(active));
+      assertIntegrityFailure(() -> qr(APPROVED, Optional.of(STORED), true, file).image(active));
     }
     QrAsset recordedAsNotPng =
         new QrAsset(STORED.id(), "k.png", sha256(notPng), notPng.length, 1, 1, STORED.createdAt());
-    PaymentQr odd = qr(sha256(notPng), Optional.of(recordedAsNotPng), notPng);
+    PaymentQr odd = qr(sha256(notPng), Optional.of(recordedAsNotPng), true, notPng);
     assertIntegrityFailure(() -> odd.image(odd.active().orElseThrow()));
   }
 
@@ -66,11 +87,12 @@ class PaymentQrTest {
   }
 
   /**
-   * A payment QR whose database holds {@code enabled} and whose image storage holds {@code file}.
+   * A payment QR whose database holds {@code stored} and whose image storage holds {@code file}.
    */
-  private static PaymentQr qr(String approvedHash, Optional<QrAsset> enabled, byte[] file) {
+  private static PaymentQr qr(
+      String approvedHash, Optional<QrAsset> stored, boolean enabled, byte[] file) {
     return new PaymentQr(
-        hash -> enabled.filter(asset -> asset.sha256().equals(hash)),
+        () -> new QrAssets.Setting(stored, enabled),
         new PaymentSettings(approvedHash),
         key -> Optional.ofNullable(file));
   }
