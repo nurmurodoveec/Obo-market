@@ -180,7 +180,7 @@
   margin-bottom: 16px;
   overflow: hidden;
   border-radius: 26px;
-  background: #ffffff;
+  background: var(--color-photo);
   box-shadow: var(--shadow-tile);
 }
 .wallColumn img {
@@ -222,7 +222,8 @@
   padding-top: 48px;
   padding-bottom: 48px;
 }
-.sections > section {
+/* The default for a section; `:where` keeps it from outranking a section's own layout class. */
+:where(.sections > section) {
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -258,10 +259,31 @@
 .category {
   display: inline-flex;
   align-items: center;
-  min-height: 52px;
+  gap: 12px;
+  min-width: 0;
+  min-height: 60px;
   padding: 0 22px;
-  border-radius: 26px;
+  border-radius: 30px;
+  font-size: 14.5px;
   font-weight: 600;
+  line-height: 1.2;
+}
+.category:has(.categoryArt) {
+  padding-left: 7px;
+}
+.categoryArt {
+  display: block;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--color-photo);
+}
+.categoryArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .category:hover {
   color: var(--color-link);
@@ -273,6 +295,12 @@
 }
 .cardSkeleton {
   min-height: 340px;
+}
+.slogan > span {
+  background: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .slogan {
   color: var(--color-heading);
