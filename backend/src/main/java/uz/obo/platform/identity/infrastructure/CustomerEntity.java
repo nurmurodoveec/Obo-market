@@ -6,10 +6,12 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
 /** The part of a customer profile that sign-in needs. */
 @Entity
 @Table(name = "customers")
+@DynamicUpdate
 class CustomerEntity {
 
   @Id private UUID id;
@@ -35,6 +37,17 @@ class CustomerEntity {
     this.displayName = displayName;
     this.wholesaleApproved = false;
     this.createdAt = now;
+  }
+
+  /** A customer an administrator created by hand is trusted with wholesale prices at once. */
+  static CustomerEntity createdByAdministrator(UUID userId, String displayName, Instant now) {
+    CustomerEntity customer = new CustomerEntity(userId, displayName, now);
+    customer.wholesaleApproved = true;
+    return customer;
+  }
+
+  void approveWholesale(boolean approved) {
+    wholesaleApproved = approved;
   }
 
   UUID id() {

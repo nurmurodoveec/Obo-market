@@ -217,6 +217,192 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /api/admin/accounts:
+    get:
+      operationId: listAccounts
+      summary: Customer and employee accounts, a page at a time
+      description: >
+        For the administrator. The administrator's own account is never listed. Newest first unless
+        `sort=NAME`. A parameter the endpoint does not know, or one given twice, is refused.
+      parameters:
+        - { name: page, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,6}$', default: '1' } }
+        - name: limit
+          in: query
+          description: Rows a page, at most 100. Pages starting beyond row 1,000,000 are refused.
+          schema: { type: string, pattern: '^[1-9][0-9]{0,2}$', default: '24' }
+        - { name: role, in: query, schema: { type: string, enum: [CUSTOMER, EMPLOYEE] } }
+        - name: customerType
+          in: query
+          description: >
+            Only with `role=CUSTOMER`. `RETAIL`: not approved for wholesale prices. `PERMANENT`:
+            approved. `DEBT`: approved and currently owing money.
+          schema: { type: string, enum: [RETAIL, PERMANENT, DEBT] }
+        - name: sort
+          in: query
+          description: '`NAME` needs a `role`.'
+          schema: { type: string, enum: [NEWEST, NAME] }
+        - name: query
+          in: query
+          description: >
+            Part of a name, a login or a phone number (however the number is written), or the whole
+            id of an account or of a customer profile. Taken literally: `%` and `_` match
+            themselves. No control characters.
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountPage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createAccount
+      summary: Create an account for an employee or a customer
+      description: >
+        The account starts enabled with a temporary password, returned this once, that its owner
+        must replace at first sign-in. A customer created here buys at wholesale prices from the
+        start. The login is stored in lower case; the phone number in the form `+998` and nine
+        digits.
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [role, displayName, login]
+                  properties:
+                    role: { type: string, enum: [EMPLOYEE] }
+                    displayName: { type: string, minLength: 1, description: 1 to 160 characters after trimming. }
+                    login:
+                      type: string
+                      description: 'After trimming and lower-casing: `^[a-z0-9][a-z0-9._-]{2,79}$`.'
+                - type: object
+                  additionalProperties: false
+                  required: [role, displayName, phone]
+                  properties:
+                    role: { type: string, enum: [CUSTOMER] }
+                    displayName: { type: string, minLength: 1, description: 1 to 160 characters after trimming. }
+                    phone:
+                      type: string
+                      description: An Uzbekistan number as people write it; nine national digits.
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TemporaryAccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409':
+          description: '`ACCOUNT_CONFLICT`: the login or phone number already has an account.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/admin/accounts/{id}:
+    patch:
+      operationId: setAccountEnabled
+      summary: Let an account sign in, or stop it
+      description: >
+        Either way every session of the account ends. Asking for the state the account is already
+        in changes nothing. The administrator's own account cannot be changed here.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: The account as it is now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/AccountNotFound' }
+        '415': { $ref: '#/components/responses/Error' }
+  /api/admin/accounts/{id}/wholesale:
+    patch:
+      operationId: setWholesaleApproved
+      summary: Grant or withdraw a customer's wholesale prices
+      description: >
+        The customer stays signed in and sees the new prices at once. `expectedApproved` is what
+        the administrator was looking at: when it is no longer true the change is refused, so two
+        administrators cannot undo each other unseen.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [approved, expectedApproved]
+              properties:
+                approved: { type: boolean }
+                expectedApproved: { type: boolean }
+      responses:
+        '200':
+          description: The account as it is now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/AccountNotFound' }
+        '409':
+          description: '`ACCOUNT_STALE`: the approval changed meanwhile; read the account again.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+  /api/admin/accounts/{id}/reset-password:
+    post:
+      operationId: resetAccountPassword
+      summary: Replace an account's password with a temporary one
+      description: >
+        Every session of the account ends. The temporary password is returned this once; its owner
+        must replace it at the next sign-in. A disabled account stays disabled.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: Reset.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TemporaryAccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/AccountNotFound' }
+        '415': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/auth/logout:
     post:
       operationId: signOut
@@ -260,6 +446,13 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    AccountNotFound:
+      description: >
+        `ACCOUNT_NOT_FOUND`: no customer or employee has this id (for wholesale prices: no
+        customer).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
   schemas:
     Role: { type: string, enum: [CUSTOMER, EMPLOYEE, ADMIN] }
     Token: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
@@ -279,6 +472,39 @@ components:
       required: [user]
       properties:
         user: { $ref: '#/components/schemas/User' }
+    AccountResult:
+      type: object
+      additionalProperties: false
+      required: [account]
+      properties:
+        account: { $ref: '#/components/schemas/User' }
+    TemporaryAccess:
+      type: object
+      additionalProperties: false
+      required: [account, temporaryPassword]
+      properties:
+        account: { $ref: '#/components/schemas/User' }
+        temporaryPassword:
+          allOf: [{ $ref: '#/components/schemas/Token' }]
+          description: Shown this once. Only its hash is stored.
+    AccountPage:
+      type: object
+      additionalProperties: false
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/User' }
+        pagination:
+          type: object
+          additionalProperties: false
+          required: [page, limit, total, totalPages]
+          properties:
+            page: { type: integer, minimum: 1 }
+            limit: { type: integer, minimum: 1, maximum: 100 }
+            total: { type: integer, minimum: 0 }
+            totalPages: { type: integer, minimum: 0 }
     User:
       type: object
       additionalProperties: false

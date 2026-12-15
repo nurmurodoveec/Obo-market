@@ -51,13 +51,33 @@ class UserEntity {
 
   /** A customer who has just registered: enabled, with a password of their own choosing. */
   static UserEntity newCustomer(String phone, String passwordHash, Instant now) {
+    return newAccount(Role.CUSTOMER, null, phone, passwordHash, false, now);
+  }
+
+  /**
+   * An account an administrator creates for an employee ({@code login}) or a customer ({@code
+   * phone}): enabled, with a temporary password its owner must replace.
+   */
+  static UserEntity createdByAdministrator(
+      Role role, String login, String phone, String temporaryPasswordHash, Instant now) {
+    return newAccount(role, login, phone, temporaryPasswordHash, true, now);
+  }
+
+  private static UserEntity newAccount(
+      Role role,
+      String login,
+      String phone,
+      String passwordHash,
+      boolean mustChangePassword,
+      Instant now) {
     UserEntity user = new UserEntity();
     user.id = UUID.randomUUID();
-    user.role = Role.CUSTOMER;
+    user.role = role;
+    user.login = login;
     user.phone = phone;
     user.passwordHash = passwordHash;
     user.enabled = true;
-    user.mustChangePassword = false;
+    user.mustChangePassword = mustChangePassword;
     user.credentialVersion = 1;
     user.createdAt = now;
     user.updatedAt = now;
@@ -72,6 +92,27 @@ class UserEntity {
     passwordHash = newPasswordHash;
     mustChangePassword = false;
     credentialVersion += 1;
+    updatedAt = now;
+  }
+
+  /** A password someone else chose: its owner must replace it at the next sign-in. */
+  void replaceWithTemporaryPassword(String temporaryPasswordHash, Instant now) {
+    replacePassword(temporaryPasswordHash, now);
+    mustChangePassword = true;
+  }
+
+  /** Whether the account may sign in is part of its credentials: its sessions end either way. */
+  void setEnabled(boolean value, Instant now) {
+    enabled = value;
+    credentialVersion += 1;
+    updatedAt = now;
+  }
+
+  /**
+   * Records that something about the account changed without touching its credentials. Anyone who
+   * read the account before now and is still deciding on it must look again.
+   */
+  void touch(Instant now) {
     updatedAt = now;
   }
 

@@ -28,23 +28,26 @@ record SessionResponse(User user, String csrfToken, String expiresAt) {
       UUID employeeId,
       UUID customerId,
       String displayName,
-      boolean wholesaleApproved) {}
+      boolean wholesaleApproved) {
+
+    /** What may be shown of an account. Its password hash and credential version stay inside. */
+    static User of(Account account) {
+      return new User(
+          account.id(),
+          account.role(),
+          account.login(),
+          account.phone(),
+          account.enabled(),
+          account.mustChangePassword(),
+          account.employeeId(),
+          account.customerId(),
+          account.displayName(),
+          account.wholesaleApproved());
+    }
+  }
 
   static SessionResponse from(Session session) {
-    Account account = session.account();
     return new SessionResponse(
-        new User(
-            account.id(),
-            account.role(),
-            account.login(),
-            account.phone(),
-            account.enabled(),
-            account.mustChangePassword(),
-            account.employeeId(),
-            account.customerId(),
-            account.displayName(),
-            account.wholesaleApproved()),
-        session.csrfToken(),
-        TIMESTAMP.format(session.expiresAt()));
+        User.of(session.account()), session.csrfToken(), TIMESTAMP.format(session.expiresAt()));
   }
 }

@@ -18,6 +18,8 @@ interface UserJpaRepository extends Repository<UserEntity, UUID> {
 
   boolean existsByPhone(String phone);
 
+  boolean existsByLogin(String login);
+
   /** Writes at once, so database rules run now and in a known order. */
   UserEntity saveAndFlush(UserEntity user);
 

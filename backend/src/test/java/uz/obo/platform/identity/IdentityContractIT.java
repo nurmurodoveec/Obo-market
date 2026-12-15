@@ -7,6 +7,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -110,6 +112,83 @@ class IdentityContractIT {
     assertThat(changePassword(IdentityFixture.PASSWORD, "samarqand-non-2026"))
         .hasStatusOk()
         .matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void accountsForTheAdministrator() {
+    IdentityFixture fixture = new IdentityFixture(jdbc, entityManager);
+    UUID customer = fixture.customer("+998935550011", "Dilshod Rahimov");
+    String token = "a".repeat(43);
+    fixture.session(fixture.admin("owner"), token, Duration.ofMinutes(5), Duration.ZERO);
+    fixture.sync();
+    String accounts = "/api/admin/accounts";
+
+    assertThat(asAdministrator(mvc.get().uri(accounts), token))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(mvc.get().uri(accounts), token)
+                .param("role", "CUSTOMER")
+                .param("customerType", "RETAIL")
+                .param("sort", "NAME")
+                .param("query", "rahim")
+                .param("limit", "5"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(asAdministrator(mvc.get().uri(accounts), token).param("sort", "NAME"))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+    assertThat(mvc.get().uri(accounts).cookie(new Cookie(COOKIE, IdentityFixture.SESSION_TOKEN)))
+        .hasStatus(403)
+        .matches(MATCHES_CONTRACT);
+
+    String employee =
+        "{\"role\":\"EMPLOYEE\",\"displayName\":\"Dilnoza\",\"login\":\"dilnoza.kassa\"}";
+    assertThat(asAdministrator(mvc.post().uri(accounts), token).content(employee))
+        .hasStatus(201)
+        .matches(MATCHES_CONTRACT);
+    assertThat(asAdministrator(mvc.post().uri(accounts), token).content(employee))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(mvc.post().uri(accounts), token)
+                .content(
+                    "{\"role\":\"CUSTOMER\",\"displayName\":\"Madina\",\"phone\":\"97 111 22 33\"}"))
+        .hasStatus(201)
+        .matches(MATCHES_CONTRACT);
+
+    String one = accounts + "/" + customer;
+    assertThat(
+            asAdministrator(mvc.patch().uri(one + "/wholesale"), token)
+                .content("{\"approved\":true,\"expectedApproved\":false}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(mvc.patch().uri(one + "/wholesale"), token)
+                .content("{\"approved\":true,\"expectedApproved\":false}"))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(asAdministrator(mvc.patch().uri(one), token).content("{\"enabled\":false}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(asAdministrator(mvc.post().uri(one + "/reset-password"), token).content("{}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(
+                    mvc.post().uri(accounts + "/" + UUID.randomUUID() + "/reset-password"), token)
+                .content("{}"))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  private static MockMvcTester.MockMvcRequestBuilder asAdministrator(
+      MockMvcTester.MockMvcRequestBuilder request, String token) {
+    return request
+        .header("Origin", "https://shop.test")
+        .header("X-CSRF-Token", IdentityFixture.CSRF_TOKEN)
+        .cookie(new Cookie(COOKIE, token))
+        .contentType(MediaType.APPLICATION_JSON);
   }
 
   private MockMvcTester.MockMvcRequestBuilder register(String phone) {

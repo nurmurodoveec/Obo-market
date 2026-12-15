@@ -8,7 +8,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 import uz.obo.platform.common.contact.PhoneNumber;
@@ -51,7 +50,7 @@ public class AuthService {
   private final AuthSettings settings;
   private final Clock clock;
   private final SecureRandom random = new SecureRandom();
-  private final Semaphore passwordChecks;
+  private final PasswordWork passwordWork;
 
   public AuthService(
       AccountRepository accounts,
@@ -60,6 +59,7 @@ public class AuthService {
       PasswordHasher passwords,
       CommonPasswords commonPasswords,
       AuthSettings settings,
+      PasswordWork passwordWork,
       Clock clock) {
     this.accounts = accounts;
     this.sessions = sessions;
@@ -68,7 +68,7 @@ public class AuthService {
     this.commonPasswords = commonPasswords;
     this.settings = settings;
     this.clock = clock;
-    this.passwordChecks = new Semaphore(settings.concurrentPasswordChecks());
+    this.passwordWork = passwordWork;
   }
 
   /**
@@ -287,19 +287,8 @@ public class AuthService {
     return passwords.verify(passwordHash.get(), password);
   }
 
-  /**
-   * Runs one password hashing operation. They are slow and memory-hungry on purpose, so more than
-   * the configured number at once are refused instead of queued.
-   */
   private <T> T slowly(Supplier<T> hashing) {
-    if (!passwordChecks.tryAcquire()) {
-      throw new RateLimitedException(1);
-    }
-    try {
-      return hashing.get();
-    } finally {
-      passwordChecks.release();
-    }
+    return passwordWork.run(hashing);
   }
 
   /** The database keeps milliseconds; anything finer would not survive a round trip. */
