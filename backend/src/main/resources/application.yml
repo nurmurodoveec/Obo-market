@@ -19,6 +19,8 @@ spring:
     deserialization:
       # A request with a field the API does not know is a mistake, not something to ignore.
       fail-on-unknown-properties: true
+      # 1.5 is not a quantity.
+      accept-float-as-int: false
     mapper:
       # "123" is not 123 and 1 is not true: JSON types must be the documented ones.
       allow-coercion-of-scalars: false

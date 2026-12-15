@@ -11,9 +11,11 @@ import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
+import uz.obo.platform.common.contact.PhoneNumber;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
 import uz.obo.platform.common.error.RateLimitedException;
+import uz.obo.platform.common.security.Tokens;
 import uz.obo.platform.identity.domain.Account;
 import uz.obo.platform.identity.domain.AccountRepository;
 import uz.obo.platform.identity.domain.AttemptLimiter;
@@ -21,11 +23,9 @@ import uz.obo.platform.identity.domain.AttemptLimiter.Bucket;
 import uz.obo.platform.identity.domain.CommonPasswords;
 import uz.obo.platform.identity.domain.PasswordHasher;
 import uz.obo.platform.identity.domain.PasswordPolicy;
-import uz.obo.platform.identity.domain.PhoneNumber;
 import uz.obo.platform.identity.domain.Role;
 import uz.obo.platform.identity.domain.Session;
 import uz.obo.platform.identity.domain.SessionRepository;
-import uz.obo.platform.identity.domain.SessionToken;
 import uz.obo.platform.identity.domain.SignInName;
 
 /**
@@ -82,9 +82,8 @@ public class AuthService {
     Instant now = now();
     SignInName name = SignInName.of(role, typedName);
     countAttempt(
-        new Bucket(SessionToken.sha256("ip:" + clientAddress), ATTEMPTS_PER_ADDRESS),
-        new Bucket(
-            SessionToken.sha256("identity:" + role + ":" + name.value()), ATTEMPTS_PER_ACCOUNT),
+        new Bucket(Tokens.sha256("ip:" + clientAddress), ATTEMPTS_PER_ADDRESS),
+        new Bucket(Tokens.sha256("identity:" + role + ":" + name.value()), ATTEMPTS_PER_ACCOUNT),
         now,
         ErrorCode.RATE_LIMITED.message());
 
@@ -96,13 +95,13 @@ public class AuthService {
       throw new ApplicationException(ErrorCode.INVALID_CREDENTIALS);
     }
 
-    String token = SessionToken.generate(random);
+    String token = Tokens.generate(random);
     return sessions
         .create(
             account.get().id(),
             account.get().credentialVersion(),
-            SessionToken.sha256(token),
-            SessionToken.generate(random),
+            Tokens.sha256(token),
+            Tokens.generate(random),
             now,
             now.plus(settings.sessionLifetime()))
         .map(session -> new IssuedSession(token, session))
@@ -118,11 +117,11 @@ public class AuthService {
    */
   public AuthenticatedSession authenticate(
       String token, Set<Role> allowedRoles, boolean allowPasswordChange) {
-    if (!SessionToken.isWellFormed(token)) {
+    if (!Tokens.isWellFormed(token)) {
       throw unauthenticated();
     }
     Instant now = now();
-    String tokenHash = SessionToken.sha256(token);
+    String tokenHash = Tokens.sha256(token);
     Session session =
         sessions
             .find(tokenHash)
@@ -140,10 +139,26 @@ public class AuthService {
     return new AuthenticatedSession(session);
   }
 
+  /**
+   * For a change a signed-in user makes inside one database transaction: checks again that the
+   * session is live and keeps the account and the session locked until the transaction ends, so
+   * neither can be disabled, signed out or re-credentialed halfway through.
+   */
+  public AuthenticatedSession lockLiveSession(String tokenHash) {
+    Session session =
+        sessions
+            .lockLive(tokenHash, now(), settings.idleTimeout())
+            .orElseThrow(AuthService::unauthenticated);
+    if (session.account().mustChangePassword()) {
+      throw new ApplicationException(ErrorCode.PASSWORD_CHANGE_REQUIRED);
+    }
+    return new AuthenticatedSession(session);
+  }
+
   /** Checks the CSRF token a changing request carries against the session's own. */
   public void requireCsrfToken(AuthenticatedSession session, String supplied) {
-    if (!SessionToken.isWellFormed(supplied)
-        || !SessionToken.matches(session.session().csrfToken(), supplied)) {
+    if (!Tokens.isWellFormed(supplied)
+        || !Tokens.matches(session.session().csrfToken(), supplied)) {
       throw new ApplicationException(ErrorCode.CSRF_INVALID);
     }
   }
@@ -164,10 +179,9 @@ public class AuthService {
     Optional<PhoneNumber> phone = parsePhone(typedPhone);
     // Counted before anything is validated, so guessing which numbers are taken is limited too.
     countAttempt(
+        new Bucket(Tokens.sha256("registration:ip:" + clientAddress), REGISTRATIONS_PER_ADDRESS),
         new Bucket(
-            SessionToken.sha256("registration:ip:" + clientAddress), REGISTRATIONS_PER_ADDRESS),
-        new Bucket(
-            SessionToken.sha256(
+            Tokens.sha256(
                 "registration:phone:" + phone.map(PhoneNumber::value).orElse(typedPhone.strip())),
             REGISTRATIONS_PER_PHONE),
         now,
@@ -177,14 +191,14 @@ public class AuthService {
     requireAcceptableCustomerPassword(password, validPhone);
 
     String passwordHash = slowly(() -> passwords.hash(password));
-    String token = SessionToken.generate(random);
+    String token = Tokens.generate(random);
     Session session =
         sessions.registerCustomer(
             displayName.strip(),
             validPhone,
             passwordHash,
-            SessionToken.sha256(token),
-            SessionToken.generate(random),
+            Tokens.sha256(token),
+            Tokens.generate(random),
             now,
             now.plus(settings.sessionLifetime()));
     return new IssuedSession(token, session);
@@ -202,10 +216,8 @@ public class AuthService {
     Account account = session.account();
     requireAcceptableNewPassword(account, currentPassword, newPassword);
     countAttempt(
-        new Bucket(
-            SessionToken.sha256("password-change:ip:" + clientAddress), ATTEMPTS_PER_ADDRESS),
-        new Bucket(
-            SessionToken.sha256("password-change:user:" + account.id()), ATTEMPTS_PER_ACCOUNT),
+        new Bucket(Tokens.sha256("password-change:ip:" + clientAddress), ATTEMPTS_PER_ADDRESS),
+        new Bucket(Tokens.sha256("password-change:user:" + account.id()), ATTEMPTS_PER_ACCOUNT),
         now(),
         ErrorCode.RATE_LIMITED.message());
     if (!slowly(() -> matches(Optional.ofNullable(account.passwordHash()), currentPassword))) {
@@ -214,13 +226,13 @@ public class AuthService {
 
     String newHash = slowly(() -> passwords.hash(newPassword));
     Instant now = now();
-    String token = SessionToken.generate(random);
+    String token = Tokens.generate(random);
     return sessions
         .changePassword(
             session.session(),
             newHash,
-            SessionToken.sha256(token),
-            SessionToken.generate(random),
+            Tokens.sha256(token),
+            Tokens.generate(random),
             now,
             now.plus(settings.sessionLifetime()),
             settings.idleTimeout())

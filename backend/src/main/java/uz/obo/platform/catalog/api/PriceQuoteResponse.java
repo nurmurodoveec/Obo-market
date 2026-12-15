@@ -1,7 +1,7 @@
 package uz.obo.platform.catalog.api;
 
 import uz.obo.platform.catalog.domain.PriceQuote;
-import uz.obo.platform.catalog.domain.SaleUnit;
+import uz.obo.platform.common.pack.SaleUnit;
 
 record PriceQuoteResponse(
     SaleUnit unit, String currency, String quantity, String unitPriceUzs, String lineTotalUzs) {

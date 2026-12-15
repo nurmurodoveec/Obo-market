@@ -18,6 +18,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.annotation.Transactional;
+import uz.obo.platform.testing.IdentityFixture;
 
 /** Real sign-in responses checked against the published contract, api/openapi/identity.yaml. */
 @SpringBootTest

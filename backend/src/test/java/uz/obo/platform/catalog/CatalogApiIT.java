@@ -21,6 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
+import uz.obo.platform.testing.CatalogFixture;
 
 /** The public catalog API, end to end against PostgreSQL. Contract: api/openapi/catalog.yaml. */
 @SpringBootTest

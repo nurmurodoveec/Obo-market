@@ -1,4 +1,4 @@
-package uz.obo.platform.catalog;
+package uz.obo.platform.testing;
 
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -8,19 +8,19 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * test says otherwise; wholesale prices are recognisable (they end in 777) so a test can prove they
  * never reach a guest.
  */
-final class CatalogFixture {
+public final class CatalogFixture {
 
   private final JdbcClient jdbc;
 
-  CatalogFixture(JdbcClient jdbc) {
+  public CatalogFixture(JdbcClient jdbc) {
     this.jdbc = jdbc;
   }
 
-  UUID category(String nameRu, int sortOrder) {
+  public UUID category(String nameRu, int sortOrder) {
     return category(nameRu, nameRu, null, null, sortOrder, true);
   }
 
-  UUID category(
+  public UUID category(
       String nameRu, String nameUz, String nameUzc, String nameEn, int sortOrder, boolean active) {
     UUID id = UUID.randomUUID();
     jdbc.sql(
@@ -34,7 +34,7 @@ final class CatalogFixture {
   }
 
   /** A type-A product: 12 blocks of 60 pieces, box 190 000, block 16 000. */
-  ProductRow typeA(String sku, UUID categoryId) {
+  public ProductRow typeA(String sku, UUID categoryId) {
     ProductRow row = new ProductRow(sku, categoryId, "A", 720, 12, 60);
     row.retailBox = 190_000;
     row.retailSmall = 16_000L;
@@ -42,19 +42,32 @@ final class CatalogFixture {
   }
 
   /** A type-B product: 60 pieces in a box, box 16 000, no piece price of its own. */
-  ProductRow typeB(String sku, UUID categoryId) {
+  public ProductRow typeB(String sku, UUID categoryId) {
     ProductRow row = new ProductRow(sku, categoryId, "B", 60, null, null);
     row.retailBox = 16_000;
     return row;
   }
 
+  /** A price agreed with one customer for one package of one product. */
+  public void personalPrice(
+      UUID customerId, UUID productId, String packType, String unit, long amount) {
+    jdbc.sql(
+            """
+            INSERT INTO customer_price_overrides (customer_id, product_id, pack_type, unit,
+                special_price_uzs)
+            VALUES (?, ?, CAST(? AS "PackType"), CAST(? AS "SaleUnit"), ?)
+            """)
+        .params(customerId, productId, packType, unit, amount)
+        .update();
+  }
+
   /** Makes the database run its deferred integrity checks now instead of at commit. */
-  void verifyIntegrity() {
+  public void verifyIntegrity() {
     jdbc.sql("SET CONSTRAINTS ALL IMMEDIATE").update();
     jdbc.sql("SET CONSTRAINTS ALL DEFERRED").update();
   }
 
-  final class ProductRow {
+  public final class ProductRow {
     private final UUID id = UUID.randomUUID();
     private final String sku;
     private final UUID categoryId;
@@ -74,6 +87,8 @@ final class CatalogFixture {
     private boolean active = true;
     private long retailBox;
     private Long retailSmall;
+    private Long wholesaleBox;
+    private Long wholesaleSmall;
 
     private ProductRow(
         String sku,
@@ -92,57 +107,64 @@ final class CatalogFixture {
       this.nameUz = "Mahsulot " + sku;
     }
 
-    ProductRow names(String nameRu, String nameUz) {
+    public ProductRow names(String nameRu, String nameUz) {
       this.nameRu = nameRu;
       this.nameUz = nameUz;
       return this;
     }
 
-    ProductRow nameUzc(String nameUzc) {
+    public ProductRow nameUzc(String nameUzc) {
       this.nameUzc = nameUzc;
       return this;
     }
 
-    ProductRow nameEn(String nameEn) {
+    public ProductRow nameEn(String nameEn) {
       this.nameEn = nameEn;
       return this;
     }
 
-    ProductRow barcode(String barcode) {
+    public ProductRow barcode(String barcode) {
       this.barcode = barcode;
       return this;
     }
 
-    ProductRow descriptions(String descriptionRu, String descriptionUz) {
+    public ProductRow descriptions(String descriptionRu, String descriptionUz) {
       this.descriptionRu = descriptionRu;
       this.descriptionUz = descriptionUz;
       return this;
     }
 
-    ProductRow imageUrl(String imageUrl) {
+    public ProductRow imageUrl(String imageUrl) {
       this.imageUrl = imageUrl;
       return this;
     }
 
     /** For example {@code "{BOX}"} or {@code "{PIECE,BOX}"}; not called means not restricted. */
-    ProductRow allowedUnits(String postgresArray) {
+    public ProductRow allowedUnits(String postgresArray) {
       this.allowedUnits = postgresArray;
       return this;
     }
 
-    ProductRow inactive() {
+    public ProductRow inactive() {
       this.active = false;
       return this;
     }
 
     /** The retail price of the smaller package: the block for type A, the piece for type B. */
-    ProductRow retail(long box, Long blockOrPiece) {
+    public ProductRow retail(long box, Long blockOrPiece) {
       this.retailBox = box;
       this.retailSmall = blockOrPiece;
       return this;
     }
 
-    UUID create() {
+    /** Wholesale prices; not called means recognisable defaults ending in 777. */
+    public ProductRow wholesale(long box, Long blockOrPiece) {
+      this.wholesaleBox = box;
+      this.wholesaleSmall = blockOrPiece;
+      return this;
+    }
+
+    public UUID create() {
       jdbc.sql(
               """
               INSERT INTO products (id, sku, barcode, category_id, name_ru, name_uz, name_uzc,
@@ -172,10 +194,13 @@ final class CatalogFixture {
           .update();
       String smallUnit = packType.equals("A") ? "BLOCK" : "PIECE";
       price("RETAIL", "BOX", retailBox);
-      price("WHOLESALE", "BOX", retailBox * 1000 + 777);
+      price("WHOLESALE", "BOX", wholesaleBox != null ? wholesaleBox : retailBox * 1000 + 777);
       if (retailSmall != null) {
         price("RETAIL", smallUnit, retailSmall);
-        price("WHOLESALE", smallUnit, retailSmall * 1000 + 777);
+        price(
+            "WHOLESALE",
+            smallUnit,
+            wholesaleSmall != null ? wholesaleSmall : retailSmall * 1000 + 777);
       }
       return id;
     }

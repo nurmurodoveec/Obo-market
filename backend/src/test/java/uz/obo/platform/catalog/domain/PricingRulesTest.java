@@ -7,6 +7,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import uz.obo.platform.common.error.ErrorCode;
 import uz.obo.platform.common.money.Uzs;
+import uz.obo.platform.common.pack.SaleUnit;
 
 /** The examples come from the tests of the system being replaced: both must price alike. */
 class PricingRulesTest {

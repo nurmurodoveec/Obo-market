@@ -13,8 +13,8 @@ import org.springframework.util.MultiValueMap;
 import uz.obo.platform.catalog.api.CatalogParams.ProductSearch;
 import uz.obo.platform.catalog.api.CatalogParams.QuoteRequest;
 import uz.obo.platform.catalog.domain.ProductFilter;
-import uz.obo.platform.catalog.domain.SaleUnit;
 import uz.obo.platform.common.error.ErrorCode;
+import uz.obo.platform.common.pack.SaleUnit;
 import uz.obo.platform.common.page.PageQuery;
 import uz.obo.platform.common.web.QueryParams;
 

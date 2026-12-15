@@ -2,6 +2,7 @@ package uz.obo.platform.identity.domain;
 
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
+import uz.obo.platform.common.contact.PhoneNumber;
 
 /**
  * What a new password must look like. Length is the only rule about its content: no required

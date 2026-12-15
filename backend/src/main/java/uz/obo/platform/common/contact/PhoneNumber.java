@@ -1,4 +1,4 @@
-package uz.obo.platform.identity.domain;
+package uz.obo.platform.common.contact;
 
 import java.util.regex.Pattern;
 import uz.obo.platform.common.error.ApplicationException;
@@ -6,7 +6,8 @@ import uz.obo.platform.common.error.ErrorCode;
 
 /**
  * An Uzbekistan phone number in its one stored form, {@code +998} and nine digits. It is a
- * customer's sign-in name, so every way of writing the same number must give the same value.
+ * customer's sign-in name and an order's contact, so every way of writing the same number must give
+ * the same value.
  */
 public record PhoneNumber(String value) {
 

@@ -4,9 +4,9 @@ import java.util.List;
 import java.util.UUID;
 import uz.obo.platform.catalog.application.PricedProduct;
 import uz.obo.platform.catalog.domain.Offer;
-import uz.obo.platform.catalog.domain.PackType;
 import uz.obo.platform.catalog.domain.Product;
-import uz.obo.platform.catalog.domain.SaleUnit;
+import uz.obo.platform.common.pack.PackType;
+import uz.obo.platform.common.pack.SaleUnit;
 
 /**
  * A product as the shop shows it. {@code nameRu} and {@code nameUz} are never blank: when one is

@@ -24,7 +24,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
-import uz.obo.platform.identity.domain.SessionToken;
+import uz.obo.platform.common.security.Tokens;
+import uz.obo.platform.testing.IdentityFixture;
 
 /** Signing in, the session and signing out, end to end against PostgreSQL. */
 @SpringBootTest
@@ -101,7 +102,7 @@ class AuthApiIT {
                   .param(user)
                   .query(String.class)
                   .list())
-          .containsExactly(SessionToken.sha256(token));
+          .containsExactly(Tokens.sha256(token));
       assertThat(
               jdbc.sql(
                       """

@@ -43,4 +43,17 @@ public record AuthSettings(
       throw new IllegalArgumentException("obo.auth session settings are out of range");
     }
   }
+
+  /**
+   * The name of the session cookie. With secure cookies it carries the {@code __Host-} prefix,
+   * which binds the cookie to this exact host over HTTPS.
+   */
+  public String sessionCookieName() {
+    return cookieName("obo_session");
+  }
+
+  /** The name a module's own cookie gets under the same rule, for example {@code obo_checkout}. */
+  public String cookieName(String baseName) {
+    return secureCookies ? "__Host-" + baseName : baseName;
+  }
 }

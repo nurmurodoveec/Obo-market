@@ -3,6 +3,7 @@ package uz.obo.platform.identity.domain;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import uz.obo.platform.common.contact.PhoneNumber;
 import uz.obo.platform.common.error.ApplicationException;
 
 /**

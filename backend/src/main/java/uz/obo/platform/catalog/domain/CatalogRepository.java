@@ -1,7 +1,9 @@
 package uz.obo.platform.catalog.domain;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import uz.obo.platform.common.page.PageQuery;
 import uz.obo.platform.common.page.PageResult;
@@ -19,4 +21,14 @@ public interface CatalogRepository {
   PageResult<Product> findProductsOnSale(ProductFilter filter, PageQuery page);
 
   Optional<Product> findProductOnSale(UUID id);
+
+  /**
+   * The products of a cart that are on sale, with the buyer's prices, locked against change until
+   * the surrounding transaction ends: nobody can reprice or withdraw them between pricing a cart
+   * and recording the order.
+   *
+   * @param wholesaleCustomerId an approved customer, who pays wholesale prices with any personal
+   *     prices on top; empty for retail
+   */
+  Map<UUID, Product> lockProductsOnSale(Set<UUID> ids, Optional<UUID> wholesaleCustomerId);
 }

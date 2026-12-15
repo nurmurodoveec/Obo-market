@@ -20,7 +20,7 @@ route group at a time and can move back.
 | 1 | Catalog (public read) | Read-only, no money movement, most traffic | Built and tested; shadow comparison and switch not done |
 | 2 | Identity | Every protected module needs it | Sign-in, session, sign-out, registration, password change built and tested; profiles, account management and staff roles not yet |
 | 3 | Catalog management, import, media | Admin writes for module 1 | — |
-| 4 | Ordering: quote, checkout, orders | Core revenue path; needs 1–2 | — |
+| 4 | Ordering: quote, checkout, orders | Core revenue path; needs 1–2 | Checkout context and cart quote built and tested; submit, payment step and order history not yet |
 | 5 | Payment and finance | Depends on orders | — |
 | 6 | Customer profile, price overrides | — | — |
 | 7 | Inventory | Currently switched off in production (`inventoryEnabled: false`) | — |
