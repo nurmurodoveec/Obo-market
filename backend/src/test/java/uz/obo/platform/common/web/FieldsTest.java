@@ -7,6 +7,7 @@ import static uz.obo.platform.testing.Failures.assertFailsWith;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import uz.obo.platform.common.error.ErrorCode;
 
@@ -49,6 +50,55 @@ class FieldsTest {
     assertFailsWith(ErrorCode.INVALID_REQUEST, () -> fields.flag("active"));
     assertFailsWith(ErrorCode.INVALID_REQUEST, () -> fields.text("note"));
     assertFailsWith(ErrorCode.INVALID_REQUEST, () -> fields.flag("note"));
+  }
+
+  @Test
+  void anObjectMayLeaveOutItsOptionalFields() {
+    Map<String, Object> body = new HashMap<>();
+    body.put("name", "Aziz");
+    body.put("note", null);
+
+    Fields fields = Fields.of(body, Set.of("name"), Set.of("note", "phone"));
+
+    assertThat(fields.has("name")).isTrue();
+    assertThat(fields.has("note")).isTrue();
+    assertThat(fields.has("phone")).isFalse();
+    assertThat(fields.isNull("note")).isTrue();
+    assertThat(fields.isNull("name")).isFalse();
+    assertThat(fields.isNull("phone")).isFalse();
+    assertThat(Fields.of(Map.of(), Set.of(), Set.of("note")).has("note")).isFalse();
+  }
+
+  @Test
+  void refusesAnObjectWithoutARequiredFieldOrWithOneThatIsNeitherRequiredNorOptional() {
+    assertFailsWith(
+        ErrorCode.INVALID_REQUEST,
+        () -> Fields.of(Map.of("note", "x"), Set.of("name"), Set.of("note")));
+    assertFailsWith(
+        ErrorCode.INVALID_REQUEST,
+        () -> Fields.of(Map.of("name", "Aziz", "extra", 1), Set.of("name"), Set.of("note")));
+    assertFailsWith(ErrorCode.INVALID_REQUEST, () -> Fields.of(null, Set.of(), Set.of("note")));
+  }
+
+  @Test
+  void readsANestedObjectByTheSameRules() {
+    Fields fields =
+        Fields.exactly(
+            Map.of("prices", Map.of("BOX", "100"), "list", List.of(), "text", "x"),
+            "prices",
+            "list",
+            "text");
+
+    Fields prices = fields.object("prices", Set.of("BOX"), Set.of("PIECE"));
+
+    assertThat(prices.text("BOX")).isEqualTo("100");
+    assertThat(prices.has("PIECE")).isFalse();
+    assertFailsWith(
+        ErrorCode.INVALID_REQUEST, () -> fields.object("prices", Set.of("BOX", "BLOCK"), Set.of()));
+    assertFailsWith(
+        ErrorCode.INVALID_REQUEST, () -> fields.object("prices", Set.of(), Set.of("PIECE")));
+    assertFailsWith(ErrorCode.INVALID_REQUEST, () -> fields.object("list", Set.of(), Set.of()));
+    assertFailsWith(ErrorCode.INVALID_REQUEST, () -> fields.object("text", Set.of(), Set.of()));
   }
 
   @Test

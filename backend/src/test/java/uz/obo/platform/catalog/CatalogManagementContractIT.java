@@ -1,0 +1,269 @@
+package uz.obo.platform.catalog;
+
+import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.jayway.jsonpath.JsonPath;
+import jakarta.persistence.EntityManager;
+import jakarta.servlet.http.Cookie;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.ResultMatcher;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.annotation.Transactional;
+import uz.obo.platform.testing.ApiResults;
+import uz.obo.platform.testing.CatalogFixture;
+import uz.obo.platform.testing.IdentityFixture;
+
+/**
+ * Every kind of answer catalog management gives, and every request these tests send, is checked
+ * against the published contract, api/openapi/catalog.yaml: documented status, documented fields,
+ * nothing extra.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Transactional
+class CatalogManagementContractIT {
+
+  private static final ResultMatcher MATCHES_CONTRACT = openApi().isValid(contract());
+  private static final String ORIGIN = "https://shop.test";
+  private static final String SESSION_COOKIE = "__Host-obo_session";
+  private static final String PRODUCTS = "/api/admin/products";
+  private static final String CATEGORIES = "/api/admin/categories";
+  private static final String EMPLOYEE_TOKEN = "e".repeat(43);
+
+  @Autowired MockMvcTester mvc;
+  @Autowired JdbcClient jdbc;
+  @Autowired EntityManager entityManager;
+
+  IdentityFixture identity;
+  CatalogFixture catalog;
+  UUID category;
+  UUID typeA;
+  UUID typeB;
+
+  @BeforeEach
+  void setUp() {
+    identity = new IdentityFixture(jdbc, entityManager);
+    identity.liveSession(identity.admin("owner"));
+    catalog = new CatalogFixture(jdbc);
+    category = catalog.category("Шоколад", "Shokolad", "Шоколад", "Chocolate", 10, true);
+    catalog.category("Старая", "", null, null, 20, false);
+    typeA =
+        catalog
+            .typeA("CH-001", category)
+            .nameUzc("Шоколад")
+            .nameEn("Chocolate")
+            .barcode("4780000000011")
+            .descriptions("Описание", "Tavsif")
+            .imageUrl("/api/media/0f8fad5b-d9cb-469f-a165-70867728950e.webp")
+            .create();
+    typeB = catalog.typeB("WF-001", category).allowedUnits("{PIECE,BOX}").inactive().create();
+    catalog.verifyIntegrity();
+  }
+
+  @Test
+  void products() {
+    assertThat(get(PRODUCTS)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(
+            get(
+                PRODUCTS,
+                "page",
+                "1",
+                "limit",
+                "1",
+                "query",
+                "товар",
+                "category",
+                category.toString(),
+                "active",
+                "false"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(get(PRODUCTS, "active", "all", "page", "9")).hasStatusOk().matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void product() {
+    assertThat(get(PRODUCTS + "/" + typeA)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(get(PRODUCTS + "/" + typeB)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(get(PRODUCTS + "/" + UUID.randomUUID())).hasStatus(404).matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void creatingAProduct() {
+    assertThat(send(mvc.post().uri(PRODUCTS), typeABody("CH-002", "")))
+        .hasStatus(201)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            send(
+                mvc.post().uri(PRODUCTS),
+                """
+                {"sku":"WF-002","barcode":"4780000000028","categoryId":"%s","nameRu":"",
+                 "nameUz":"Vafli","nameUzc":null,"nameEn":"Wafers","descriptionRu":"Описание",
+                 "descriptionUz":null,"packType":"B","piecesPerBox":60,"blocksPerBox":null,
+                 "piecesPerBlock":null,"active":false,"allowedUnits":["PIECE"],
+                 "prices":{"retail":{"BOX":"16000","PIECE":"300"},"wholesale":{"BOX":"15000"}}}
+                """
+                    .formatted(category)))
+        .hasStatus(201)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            send(
+                mvc.post().uri(PRODUCTS),
+                typeABody("CH-003", "").replace(category.toString(), UUID.randomUUID().toString())))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void aSkuThatIsTaken() {
+    assertThat(send(mvc.post().uri(PRODUCTS), typeABody("WF-001", "")))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void changingAProduct() {
+    String body = typeABody("CH-001", "\"version\":1,");
+
+    assertThat(send(mvc.patch().uri(PRODUCTS + "/" + typeA), body))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.patch().uri(PRODUCTS + "/" + typeA), body))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.patch().uri(PRODUCTS + "/" + UUID.randomUUID()), body))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void deletingAProduct() {
+    assertThat(send(mvc.delete().uri(PRODUCTS + "/" + typeA), "{\"version\":1}"))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.delete().uri(PRODUCTS + "/" + typeB), "{\"version\":1}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.delete().uri(PRODUCTS + "/" + typeB), "{\"version\":1}"))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void categories() {
+    assertThat(get(CATEGORIES)).hasStatusOk().matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void creatingChangingAndDeletingACategory() {
+    MvcTestResult created =
+        send(
+            mvc.post().uri(CATEGORIES),
+            "{\"nameRu\":\"Печенье\",\"nameUz\":\"Pechenye\",\"nameUzc\":null,"
+                + "\"nameEn\":\"Biscuits\",\"sortOrder\":30,\"active\":true}");
+    assertThat(created).hasStatus(201).matches(MATCHES_CONTRACT);
+    String id = JsonPath.read(ApiResults.body(created), "$.item.id");
+
+    String change = "{\"version\":1,\"nameUz\":\"Pechenye\",\"sortOrder\":0,\"active\":false}";
+    assertThat(send(mvc.patch().uri(CATEGORIES + "/" + id), change))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.patch().uri(CATEGORIES + "/" + id), change))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.patch().uri(CATEGORIES + "/" + UUID.randomUUID()), change))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+
+    assertThat(send(mvc.delete().uri(CATEGORIES + "/" + category), "{\"version\":1}"))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.delete().uri(CATEGORIES + "/" + id), "{\"version\":2}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.delete().uri(CATEGORIES + "/" + id), "{\"version\":2}"))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void whoeverIsNotTheAdministrator() {
+    assertThat(mvc.get().uri(PRODUCTS)).hasStatus(401).matches(MATCHES_CONTRACT);
+    assertThat(mvc.get().uri(CATEGORIES)).hasStatus(401).matches(MATCHES_CONTRACT);
+    identity.session(
+        identity.employee("dilnoza.kassa", "Dilnoza"),
+        EMPLOYEE_TOKEN,
+        Duration.ofMinutes(1),
+        Duration.ZERO);
+    assertThat(mvc.get().uri(PRODUCTS).cookie(new Cookie(SESSION_COOKIE, EMPLOYEE_TOKEN)))
+        .hasStatus(403)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            mvc.delete()
+                .uri(CATEGORIES + "/" + category)
+                .header("Origin", ORIGIN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .cookie(new Cookie(SESSION_COOKIE, IdentityFixture.SESSION_TOKEN))
+                .content("{\"version\":1}"))
+        .hasStatus(403)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  private String typeABody(String sku, String version) {
+    return """
+    {%s"sku":"%s","barcode":null,"categoryId":"%s","nameRu":"Шоколад","nameUz":"Shokolad",
+     "descriptionRu":null,"descriptionUz":"Tavsif","packType":"A","piecesPerBox":720,
+     "blocksPerBox":12,"piecesPerBlock":60,"active":true,
+     "prices":{"retail":{"BOX":"190000","BLOCK":"16000"},
+               "wholesale":{"BOX":"180000","BLOCK":"15500"}}}
+    """
+        .formatted(version, sku, category);
+  }
+
+  private MvcTestResult get(String address, String... parameters) {
+    MockMvcTester.MockMvcRequestBuilder request =
+        mvc.get().uri(address).cookie(new Cookie(SESSION_COOKIE, IdentityFixture.SESSION_TOKEN));
+    for (int i = 0; i < parameters.length; i += 2) {
+      request.param(parameters[i], parameters[i + 1]);
+    }
+    MvcTestResult result = request.exchange();
+    identity.sync();
+    return result;
+  }
+
+  private MvcTestResult send(MockMvcTester.MockMvcRequestBuilder request, String body) {
+    MvcTestResult result =
+        request
+            .header("Origin", ORIGIN)
+            .contentType(MediaType.APPLICATION_JSON)
+            .cookie(new Cookie(SESSION_COOKIE, IdentityFixture.SESSION_TOKEN))
+            .header("X-CSRF-Token", IdentityFixture.CSRF_TOKEN)
+            .content(body)
+            .exchange();
+    identity.sync();
+    return result;
+  }
+
+  /** The contract lives at the repository root so the frontend and other clients share it. */
+  private static String contract() {
+    Path file = Path.of("..", "api", "openapi", "catalog.yaml");
+    if (!Files.isReadable(file)) {
+      throw new IllegalStateException("Run the build from the backend directory");
+    }
+    return file.toUri().toString();
+  }
+}

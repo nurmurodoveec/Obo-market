@@ -1,0 +1,162 @@
+package uz.obo.platform.catalog.application;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Function;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import uz.obo.platform.catalog.domain.management.CatalogAdministration;
+import uz.obo.platform.catalog.domain.management.CategoryDraft;
+import uz.obo.platform.catalog.domain.management.ManagedCategory;
+import uz.obo.platform.catalog.domain.management.ManagedProduct;
+import uz.obo.platform.catalog.domain.management.ManagedProductFilter;
+import uz.obo.platform.catalog.domain.management.ProductDraft;
+import uz.obo.platform.common.error.ApplicationException;
+import uz.obo.platform.common.error.ErrorCode;
+import uz.obo.platform.common.page.PageQuery;
+import uz.obo.platform.common.page.PageResult;
+import uz.obo.platform.common.transaction.ConstraintViolations;
+import uz.obo.platform.common.transaction.SnapshotTransactions;
+import uz.obo.platform.identity.application.AuthenticatedSession;
+import uz.obo.platform.identity.application.StaffAccessService;
+
+/**
+ * The administrator keeping the catalog: products with their packaging and both price lists, and
+ * the categories they are shown in.
+ *
+ * <p>Every operation is one transaction that first checks, under lock, that the session is still
+ * the administrator's, and that sees one unchanging picture of the catalog until it ends. A change
+ * names the version of the record it was decided on; whoever saves second is told to reload.
+ */
+@Service
+public class CatalogManagementService {
+
+  private final CatalogAdministration catalog;
+  private final StaffAccessService staff;
+  private final SnapshotTransactions transactions;
+  private final Clock clock;
+
+  CatalogManagementService(
+      CatalogAdministration catalog,
+      StaffAccessService staff,
+      SnapshotTransactions transactions,
+      Clock clock) {
+    this.catalog = catalog;
+    this.staff = staff;
+    this.transactions = transactions;
+    this.clock = clock;
+  }
+
+  /** Products by Russian name, on sale or archived. */
+  public PageResult<ManagedProduct> products(
+      AuthenticatedSession session, ManagedProductFilter filter, PageQuery page) {
+    return asAdministrator(session, administrator -> catalog.products(filter, page));
+  }
+
+  /**
+   * @throws ApplicationException {@code NOT_FOUND}
+   */
+  public ManagedProduct product(AuthenticatedSession session, UUID id) {
+    return asAdministrator(
+        session,
+        administrator -> catalog.product(id).orElseThrow(CatalogManagementService::missing));
+  }
+
+  /**
+   * @throws ApplicationException {@code CATEGORY_NOT_FOUND}; {@code UZ_NAME_REQUIRED}; {@code
+   *     CATALOG_CONFLICT} when the SKU is taken
+   */
+  public ManagedProduct createProduct(AuthenticatedSession session, ProductDraft draft) {
+    return asAdministrator(
+        session, administrator -> catalog.createProduct(draft, administrator, clock.instant()));
+  }
+
+  /**
+   * @throws ApplicationException {@code NOT_FOUND}; {@code VERSION_CONFLICT}; {@code
+   *     CATEGORY_NOT_FOUND}; {@code UZ_NAME_REQUIRED}; {@code OVERRIDE_INCOMPATIBLE}
+   */
+  public ManagedProduct updateProduct(
+      AuthenticatedSession session, UUID id, ProductDraft draft, int expectedVersion) {
+    return asAdministrator(
+        session,
+        administrator ->
+            catalog.updateProduct(id, draft, expectedVersion, administrator, clock.instant()));
+  }
+
+  /**
+   * @throws ApplicationException {@code NOT_FOUND}; {@code VERSION_CONFLICT}; {@code
+   *     PRODUCT_ARCHIVE_REQUIRED}; {@code PRODUCT_IN_USE}
+   */
+  public void deleteProduct(AuthenticatedSession session, UUID id, int expectedVersion) {
+    asAdministrator(
+        session,
+        administrator -> {
+          catalog.deleteProduct(id, expectedVersion, administrator, clock.instant());
+          return id;
+        });
+  }
+
+  /** Every category in the shop's order, shown or hidden. */
+  public List<ManagedCategory> categories(AuthenticatedSession session) {
+    return asAdministrator(session, administrator -> catalog.categories());
+  }
+
+  public ManagedCategory createCategory(AuthenticatedSession session, CategoryDraft draft) {
+    return asAdministrator(
+        session, administrator -> catalog.createCategory(draft, administrator, clock.instant()));
+  }
+
+  /**
+   * @throws ApplicationException {@code NOT_FOUND}; {@code VERSION_CONFLICT}; {@code
+   *     UZ_NAME_REQUIRED}
+   */
+  public ManagedCategory updateCategory(
+      AuthenticatedSession session, UUID id, CategoryDraft draft, int expectedVersion) {
+    return asAdministrator(
+        session,
+        administrator ->
+            catalog.updateCategory(id, draft, expectedVersion, administrator, clock.instant()));
+  }
+
+  /**
+   * @throws ApplicationException {@code NOT_FOUND}; {@code VERSION_CONFLICT}; {@code
+   *     CATEGORY_IN_USE}
+   */
+  public void deleteCategory(AuthenticatedSession session, UUID id, int expectedVersion) {
+    asAdministrator(
+        session,
+        administrator -> {
+          catalog.deleteCategory(id, expectedVersion, administrator, clock.instant());
+          return id;
+        });
+  }
+
+  /**
+   * Runs {@code work} in its own transaction once the session has been checked under lock, and
+   * turns what the database refuses into the answer the administrator can act on.
+   */
+  private <T> T asAdministrator(AuthenticatedSession session, Function<UUID, T> work) {
+    try {
+      return transactions.run(
+          () -> {
+            AuthenticatedSession live = staff.requireAdministrator(session.tokenHash());
+            return work.apply(live.userId());
+          },
+          () -> new ApplicationException(ErrorCode.CATALOG_BUSY));
+    } catch (DuplicateKeyException taken) {
+      throw new ApplicationException(ErrorCode.CATALOG_CONFLICT);
+    } catch (DataIntegrityViolationException refused) {
+      // A category deleted, or an order placed, between this transaction's look and its write.
+      if (ConstraintViolations.isBrokenReference(refused)) {
+        throw new ApplicationException(ErrorCode.CATALOG_REFERENCE_CONFLICT);
+      }
+      throw refused;
+    }
+  }
+
+  private static ApplicationException missing() {
+    return new ApplicationException(ErrorCode.NOT_FOUND, "The catalog record was not found");
+  }
+}

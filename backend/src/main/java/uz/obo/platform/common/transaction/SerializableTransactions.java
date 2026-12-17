@@ -1,7 +1,6 @@
 package uz.obo.platform.common.transaction;
 
 import java.util.function.Supplier;
-import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -17,8 +16,6 @@ import uz.obo.platform.common.error.ErrorCode;
  */
 @Component
 public class SerializableTransactions {
-
-  private static final int ATTEMPTS = 5;
 
   private final TransactionTemplate transaction;
 
@@ -53,27 +50,6 @@ public class SerializableTransactions {
       Supplier<T> work,
       boolean duplicateIsCollision,
       Supplier<? extends ApplicationException> whenBusy) {
-    for (int attempt = 1; ; attempt++) {
-      try {
-        return transaction.execute(status -> work.get());
-      } catch (ConcurrencyFailureException | DuplicateKeyException collision) {
-        if (collision instanceof DuplicateKeyException && !duplicateIsCollision) {
-          throw collision;
-        }
-        if (attempt == ATTEMPTS) {
-          throw whenBusy.get();
-        }
-        pause(5L * attempt, whenBusy);
-      }
-    }
-  }
-
-  private static void pause(long millis, Supplier<? extends ApplicationException> whenBusy) {
-    try {
-      Thread.sleep(millis);
-    } catch (InterruptedException interrupted) {
-      Thread.currentThread().interrupt();
-      throw whenBusy.get();
-    }
+    return Retrying.run(transaction, work, duplicateIsCollision, whenBusy);
   }
 }

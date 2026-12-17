@@ -6,7 +6,8 @@ One Spring Boot application, split into business modules. The structure and its 
 [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); the order in which modules replace the running
 system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
-**Status:** implemented and tested: the public catalog (4 endpoints), identity (sign-in, session,
+**Status:** implemented and tested: the public catalog (4 endpoints), catalog management for the
+administrator (9 endpoints: products and categories), identity (sign-in, session,
 sign-out, registration, password change, own profile, the administrator's five account
 endpoints, and the twelve endpoints of staff roles and permissions) and the start of ordering
 (checkout context, cart quote, order submission, guest order look-up, and the six endpoints of a
@@ -59,6 +60,8 @@ Health for containers and load balancers: `GET /actuator/health`.
 | `ArchitectureTest` | The layer and module rules of ARCHITECTURE.md |
 | `Argon2PasswordHasherTest` | Password hashes made by the running system verify here |
 | `CatalogApiIT`, `AuthApiIT`, `AccountApiIT`, `CheckoutApiIT` | The APIs end to end against PostgreSQL |
+| `CatalogManagementApiIT` | The administrator's products and categories end to end: every rule of the bodies, versions, the audit log |
+| `RetryingTest` | Transactions the database refused for colliding are run again, five times at most |
 | `*ContractIT` | Real responses match the files in [../api/openapi](../api/openapi) |
 
 Integration tests (`*IT`) use the database `obo_test` on `localhost:5432` (user and password `obo`),
@@ -72,10 +75,13 @@ Format the code before committing: `./mvnw spotless:apply`.
 ```
 src/main/java/uz/obo/platform
 ├── catalog                 one business module
-│   ├── api                 CatalogController, request parsing, response records
-│   ├── application         CatalogService — the use cases
-│   ├── domain              Product, Packaging, PricingRules, Offer, PriceQuote ... plain Java
-│   └── infrastructure      JPA entities and queries behind CatalogRepository
+│   ├── api                 CatalogController, AdminProductController, AdminCategoryController,
+│   │                       request parsing, response records
+│   ├── application         CatalogService, CatalogManagementService — the use cases
+│   ├── domain              Product, Packaging, PricingRules, Offer, PriceQuote ... plain Java;
+│   │                       management/ holds what the administrator saves (drafts, the name rule)
+│   └── infrastructure      JPA queries behind CatalogRepository; plain SQL behind
+│                           CatalogAdministration
 ├── ordering                checkout: guest context, cart quote, placing an order
 │   ├── api                 CheckoutController, OrderController
 │   ├── application         CheckoutService, OrderService, CheckoutQuote, SubmitResult
@@ -96,7 +102,7 @@ src/main/java/uz/obo/platform
     ├── contact             PhoneNumber
     ├── security            Tokens — random tokens and their hashes
     ├── page                PageQuery, PageResult
-    ├── transaction         SerializableTransactions — retry on collision
+    ├── transaction         SerializableTransactions, SnapshotTransactions — retry on collision
     └── web                 request id, response headers, error responses, query string checks
 src/main/resources
 ├── application.yml
@@ -133,6 +139,53 @@ Known differences:
 
 Not done yet: comparison of both implementations on a copy of production data (step 3 of the
 migration method). That must pass before any traffic is switched.
+
+## Catalog management: what is ported and what is not
+
+Nine endpoints for the signed-in administrator, at the running system's addresses and with its
+bodies, answers, error codes and wording (contract: [catalog.yaml](../api/openapi/catalog.yaml)):
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/admin/products` | Every product, on sale or archived; `query`, `category`, `active` |
+| `GET /api/admin/products/{id}` | One product with both price lists and its `version` |
+| `POST /api/admin/products` | Add a product (body up to 64 KiB) |
+| `PATCH /api/admin/products/{id}` | Replace its details and both price lists |
+| `DELETE /api/admin/products/{id}` | Remove an archived product that was never ordered |
+| `GET /api/admin/categories` | Every category, shown or hidden, with its number of products |
+| `POST /api/admin/categories`, `PATCH`/`DELETE /api/admin/categories/{id}` | Add, change, remove an empty one |
+
+How it works:
+
+- **One transaction per request, one picture of the data.** `CatalogManagementService` runs every
+  operation through `SnapshotTransactions` (repeatable read). The first step inside is
+  `StaffAccessService.requireAdministrator`: the session is checked again under lock, so a session
+  ended a moment ago changes nothing. When the database refuses a transaction for colliding with
+  another, it is run again, five times at most; then the answer is `409 CATALOG_BUSY`.
+- **Versions.** A change names the `version` it was decided on. Whoever saves second gets
+  `409 VERSION_CONFLICT` and nothing is saved.
+- **What a product must be** is checked before the database is asked: `Packaging` (type A: blocks ×
+  pieces per block = pieces per box; type B: no blocks) and `ProductDraft` (both price lists price
+  exactly the packages of the pack type, and a single piece is worth at least one so'm after
+  rounding). The database checks the same again at commit, in its own trigger.
+- **Names.** Something new needs its Uzbek (Latin) name. A record stored without one can still be
+  saved while its names stay as they are; any change of names needs it (`CatalogNames`).
+- **Personal prices are not touched.** A pack type cannot change, and a package cannot grow, while a
+  customer's personal price would no longer fit: `409 OVERRIDE_INCOMPATIBLE`.
+- **Audit.** Every change writes the record before and after to `audit_log`, entity type `CATALOG`,
+  in the shape the running system writes.
+
+Measured on the packaged application with one administrator session: six parallel creations of one
+SKU gave one `201` and five `409 CATALOG_CONFLICT`; six parallel updates on one version gave one
+`200` and five `409 VERSION_CONFLICT`; deleting a category while products were being put into it
+never left a product without its category (`409 CATEGORY_IN_USE` or
+`409 CATALOG_REFERENCE_CONFLICT`). Parallel reads on one session collide on the session row and
+are retried: none of 120 requests from 8 parallel readers was answered `CATALOG_BUSY`, 10 of 240
+from 16 were. A client should repeat a read that is answered `CATALOG_BUSY`.
+
+Not ported yet: uploading a product image, the spreadsheet import, personal prices, and the
+customer-priced catalog reads under `/api/catalog`. The running system can also let employees with
+catalog permissions in (its `v5` switch, off in production); here it is the administrator only.
 
 ## Sign-in: shared with the running system
 

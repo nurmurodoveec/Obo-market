@@ -57,6 +57,18 @@ public class StaffAccessService {
   }
 
   /**
+   * For an operation only the administrator may perform, in any module, as the first step inside
+   * its own transaction: checks the session under lock and that it is the administrator's.
+   *
+   * @throws ApplicationException {@code UNAUTHENTICATED}, {@code PASSWORD_CHANGE_REQUIRED} or
+   *     {@code FORBIDDEN}
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public AuthenticatedSession requireAdministrator(String tokenHash) {
+    return gate.administrator(tokenHash, false);
+  }
+
+  /**
    * Customers who can sign in, for staff who serve them. Needs {@link Permission#CUSTOMERS_LOOKUP}.
    *
    * @param search part of a name or a phone number, or a whole customer profile id

@@ -19,7 +19,7 @@ route group at a time and can move back.
 | 0 | Foundation: repository, docs, CI, schema baseline, frontend shell | Everything else builds on it | Done |
 | 1 | Catalog (public read) | Read-only, no money movement, most traffic | Built and tested; shadow comparison and switch not done |
 | 2 | Identity | Every protected module needs it | Sign-in, session, sign-out, registration, password change, own profile and account management by the administrator (list, create, enable/disable, wholesale approval, password reset) and staff roles and permissions (roles, employees, access check, customer look-up, record of changes) built and tested |
-| 3 | Catalog management, import, media | Admin writes for module 1 | — |
+| 3 | Catalog management, import, media | Admin writes for module 1 | Products and categories for the administrator (list, read, create, change, delete; nine endpoints) built and tested. Not yet, in this order: uploading a product image (`POST /api/admin/products/{id}/image`: checking, re-encoding and storing the picture), then the spreadsheet import (template, preview, apply). The customer-priced catalog reads (`/api/catalog/products…`) and personal prices come with module 6 |
 | 4 | Ordering: quote, checkout, orders | Core revenue path; needs 1–2 | Checkout context, cart quote, order submission (idempotent, re-priced at submit) and guest order look-up built and tested, and so is the customer's order history (list, one order, its payment QR); everything staff do with orders not yet |
 | 5 | Payment and finance | Depends on orders | Customer side of the payment step built and tested: opening it on submit, showing it, serving the verified QR image, finishing it into an order. Not yet: QR upload and activation by the administrator, recording payments, settlements, the customer ledger |
 | 6 | Customer profile, price overrides | — | — |
@@ -42,4 +42,5 @@ route group at a time and can move back.
 | Behaviour differs between old and new implementation | Contract tests + shadow comparison before every switch |
 | Money rounding differs | One `Uzs` type, half-up rule ported with its test vectors |
 | Schema drift while both systems run | Old system owns migrations until cut-over; baseline is re-captured before each module |
+| The running system lets employees with catalog permissions manage the catalog when its `v5` switch is on; production runs with it off | Ported as production runs it: the administrator only. Permission-based access for employees is decided together with the staff workflows of modules 4–7, not silently enabled |
 | Sessions break at the identity switch | Same session table and cookie; switch in a quiet hour with rollback route |
