@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -27,6 +28,7 @@ import uz.obo.platform.catalog.domain.management.CategoryDraft;
 import uz.obo.platform.catalog.domain.management.ManagedCategory;
 import uz.obo.platform.catalog.domain.management.ManagedProduct;
 import uz.obo.platform.catalog.domain.management.ManagedProductFilter;
+import uz.obo.platform.catalog.domain.management.PersonalPrice;
 import uz.obo.platform.catalog.domain.management.ProductDraft;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
@@ -117,6 +119,19 @@ class JdbcCatalogAdministration implements CatalogAdministration {
             .query(JdbcCatalogAdministration::row)
             .list();
     return withPrices(rows).stream().findFirst();
+  }
+
+  @Override
+  public List<ManagedProduct> productsWithSkus(Collection<String> skus) {
+    if (skus.isEmpty()) {
+      return List.of();
+    }
+    List<Row> rows =
+        jdbc.sql(PRODUCTS + " WHERE sku IN (:skus) ORDER BY sku")
+            .param("skus", skus)
+            .query(JdbcCatalogAdministration::row)
+            .list();
+    return withPrices(rows);
   }
 
   @Override
@@ -408,37 +423,18 @@ class JdbcCatalogAdministration implements CatalogAdministration {
     }
   }
 
-  /**
-   * Customers' personal prices belong to a pack type and must still leave a piece worth at least
-   * one so'm in the new package size. They are the customers' agreements: the administrator removes
-   * or changes them knowingly, a product edit never does it on the side.
-   */
+  /** See {@link PersonalPrice#requireStillFit}. */
   private void requirePersonalPricesStillFit(UUID id, PackType storedType, ProductDraft draft) {
-    record Personal(SaleUnit unit, long price) {}
-    List<Personal> personal =
+    List<PersonalPrice> personal =
         jdbc.sql(
                 "SELECT unit, special_price_uzs FROM customer_price_overrides"
                     + " WHERE product_id = :id")
             .param("id", id)
             .query((row, index) ->
-                new Personal(
+                new PersonalPrice(
                     SaleUnit.valueOf(row.getString("unit")), row.getLong("special_price_uzs")))
             .list();
-    PackType type = draft.packaging().type();
-    if (storedType != type && !personal.isEmpty()) {
-      throw new ApplicationException(ErrorCode.OVERRIDE_INCOMPATIBLE);
-    }
-    SaleUnit holdsThePieces = type == PackType.A ? SaleUnit.BLOCK : SaleUnit.BOX;
-    int pieces =
-        type == PackType.A ? draft.packaging().piecesPerBlock() : draft.packaging().piecesPerBox();
-    boolean tooCheap =
-        personal.stream()
-            .anyMatch(price -> price.unit() == holdsThePieces && price.price() < (pieces + 1L) / 2);
-    if (tooCheap) {
-      throw new ApplicationException(
-          ErrorCode.OVERRIDE_INCOMPATIBLE,
-          "Existing customer prices are incompatible with this package size");
-    }
+    PersonalPrice.requireStillFit(personal, storedType, draft.packaging());
   }
 
   private void insertPrices(UUID productId, ProductDraft draft, Instant now) {

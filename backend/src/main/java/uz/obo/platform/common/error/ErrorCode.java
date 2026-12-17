@@ -10,6 +10,9 @@ public enum ErrorCode {
   ROLE_UNAVAILABLE(Kind.INVALID, "Select only active existing roles"),
   INVALID_UPLOAD(Kind.INVALID, "The upload is invalid"),
   INVALID_IMAGE(Kind.INVALID, "The image content is invalid or exceeds its limits"),
+  INVALID_IMPORT_FILE(Kind.INVALID, "The import file is invalid"),
+  INVALID_IMPORT(
+      Kind.INVALID, "The reviewed import can no longer be applied; upload the file again"),
   UZ_NAME_REQUIRED(Kind.INVALID, "An Uzbek Latin name is required"),
   CATEGORY_NOT_FOUND(Kind.INVALID, "The selected category does not exist"),
   INVALID_QUANTITY(Kind.INVALID, "Invalid domain input"),
@@ -55,6 +58,8 @@ public enum ErrorCode {
   PRODUCT_IN_USE(
       Kind.CONFLICT, "This product has order history or personal prices; keep it archived"),
   CATEGORY_IN_USE(Kind.CONFLICT, "This category contains products; hide it instead"),
+  IMPORT_EXPIRED(Kind.CONFLICT, "The preview expired; upload and review the file again"),
+  IMPORT_CONFLICT(Kind.CONFLICT, "Products changed after the preview; review a new preview"),
   RBAC_STALE(Kind.CONFLICT, "Refresh before applying this access change"),
   RBAC_VERSION_LIMIT(Kind.CONFLICT, "An authorized operator review is required"),
   ACCOUNT_NOT_FOUND(Kind.NOT_FOUND, "The account was not found"),
@@ -62,6 +67,7 @@ public enum ErrorCode {
   UNSUPPORTED_MEDIA_TYPE(Kind.UNSUPPORTED_MEDIA_TYPE, "A JSON request is required"),
   RATE_LIMITED(Kind.RATE_LIMITED, "Authentication is temporarily rate limited"),
   MEDIA_BUSY(Kind.RATE_LIMITED, "Image processing is temporarily busy"),
+  IMPORT_BUSY(Kind.RATE_LIMITED, "Import processing is temporarily busy"),
   METHOD_NOT_ALLOWED(Kind.METHOD_NOT_ALLOWED, "The method is not allowed"),
   CATALOG_DATA_INVALID(Kind.INTERNAL, "Catalog data could not be displayed"),
   DATABASE_UNAVAILABLE(Kind.UNAVAILABLE, "The service is temporarily unavailable"),

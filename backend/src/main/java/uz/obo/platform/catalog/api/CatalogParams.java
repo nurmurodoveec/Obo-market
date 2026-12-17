@@ -8,6 +8,7 @@ import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
 import uz.obo.platform.common.pack.SaleUnit;
 import uz.obo.platform.common.page.PageQuery;
+import uz.obo.platform.common.text.Whitespace;
 import uz.obo.platform.common.web.PageParams;
 import uz.obo.platform.common.web.QueryParams;
 import uz.obo.platform.common.web.Uuids;
@@ -22,11 +23,6 @@ final class CatalogParams {
 
   private static final Pattern QUANTITY = Pattern.compile("[1-9][0-9]{0,9}");
   private static final Pattern CONTROL_CHARACTER = Pattern.compile("[\\u0000-\\u001f\\u007f]");
-  // The whitespace the existing API trims: Java's strip() plus no-break spaces and the BOM.
-  private static final Pattern OUTER_WHITESPACE =
-      Pattern.compile(
-          "^[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+"
-              + "|[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+$");
 
   private CatalogParams() {}
 
@@ -68,7 +64,7 @@ final class CatalogParams {
   }
 
   private static String searchText(String value) {
-    String text = OUTER_WHITESPACE.matcher(value).replaceAll("");
+    String text = Whitespace.trim(value);
     if (text.codePointCount(0, text.length()) > MAX_SEARCH_LENGTH
         || CONTROL_CHARACTER.matcher(text).find()) {
       throw invalid();

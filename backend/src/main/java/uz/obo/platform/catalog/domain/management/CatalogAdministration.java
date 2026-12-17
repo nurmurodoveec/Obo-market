@@ -1,6 +1,7 @@
 package uz.obo.platform.catalog.domain.management;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +21,9 @@ public interface CatalogAdministration {
   PageResult<ManagedProduct> products(ManagedProductFilter filter, PageQuery page);
 
   Optional<ManagedProduct> product(UUID id);
+
+  /** The products that have one of these SKUs, by SKU; the others are simply not there. */
+  List<ManagedProduct> productsWithSkus(Collection<String> skus);
 
   /**
    * @throws uz.obo.platform.common.error.ApplicationException {@code CATEGORY_NOT_FOUND}; {@code

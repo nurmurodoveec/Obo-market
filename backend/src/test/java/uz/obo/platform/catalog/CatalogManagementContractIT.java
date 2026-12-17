@@ -7,9 +7,11 @@ import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,7 @@ import uz.obo.platform.testing.ApiResults;
 import uz.obo.platform.testing.CatalogFixture;
 import uz.obo.platform.testing.IdentityFixture;
 import uz.obo.platform.testing.Pictures;
+import uz.obo.platform.testing.Workbooks;
 
 /**
  * Every kind of answer catalog management gives, and every request these tests send, is checked
@@ -46,6 +49,11 @@ class CatalogManagementContractIT {
   private static final String SESSION_COOKIE = "__Host-obo_session";
   private static final String PRODUCTS = "/api/admin/products";
   private static final String CATEGORIES = "/api/admin/categories";
+  private static final String IMPORT = PRODUCTS + "/import";
+  private static final String IMPORT_COLUMNS =
+      "sku,name_uz,name_ru,name_uzc,name_en,category_id,pack_type,pieces_per_box,blocks_per_box,"
+          + "pieces_per_block,retail_box_price_uzs,retail_block_price_uzs,"
+          + "wholesale_box_price_uzs,wholesale_block_price_uzs,barcode";
   private static final String EMPLOYEE_TOKEN = "e".repeat(43);
   private static final Path MEDIA = temporaryDirectory();
 
@@ -239,6 +247,101 @@ class CatalogManagementContractIT {
   }
 
   @Test
+  void theImportTemplate() {
+    assertThat(get(IMPORT + "/template")).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(get(IMPORT + "/template", "format", "xlsx"))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void reviewingAnImport() {
+    // every column there is: a new product, and a change that says everything a row can say
+    String everything =
+        IMPORT_COLUMNS
+            + ",allowed_units,retail_piece_price_uzs,wholesale_piece_price_uzs\n"
+            + "CH-002,Shokolad,Шоколад,Шоколад,Chocolate,%s,A,720,12,60,190000,16000,180000,15500,4780000000028,BOX|BLOCK,,\n"
+                .formatted(category)
+            + "WF-001,,,,,%s,B,60,,,16000,,15000,,4780000000035,PIECE;BOX,300,280\n"
+                .formatted(category)
+            + "WF-002,Vafli,,,,%s,B,60,,,16000,,15000,,,,,\n".formatted(category);
+    assertThat(preview("products.csv", everything.getBytes(StandardCharsets.UTF_8)))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            preview(
+                "products.xlsx",
+                Workbooks.xlsx(
+                    List.of(
+                        List.of(
+                            "sku",
+                            "name_uz",
+                            "category_id",
+                            "pack_type",
+                            "pieces_per_box",
+                            "retail_box_price_uzs",
+                            "wholesale_box_price_uzs"),
+                        List.of("WF-003", "Vafli", category.toString(), "B", 60, 16000, 15000)))))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+
+    // rows refused in every way a row can be
+    String wrong =
+        IMPORT_COLUMNS
+            + "\n"
+            + ",=Nom,,,,sweets,C,sixty,,,0,,15000,,\n"
+            + "CH-009,,Без узбекского,,,%s,B,60,,,16000,,15000,,\n".formatted(category)
+            + "CH-009,Takror,,,,%s,B,60,,,16000,,15000,,\n".formatted(category)
+            + "CH-011,Shokolad,,,,%s,B,60,,,16000,,15000,,\n".formatted(UUID.randomUUID())
+            + "CH-010,Qisqa,,\n";
+    MvcTestResult refused = preview("products.csv", wrong.getBytes(StandardCharsets.UTF_8));
+    assertThat(refused).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(JsonPath.<List<String>>read(ApiResults.body(refused), "$.rows[*].errors[*].code"))
+        .contains(
+            "COLUMN_COUNT",
+            "FORMULA",
+            "PACKAGING",
+            "INVALID_VALUE",
+            "DUPLICATE_SKU",
+            "CATEGORY_NOT_FOUND",
+            "UZ_NAME_REQUIRED");
+
+    assertThat(preview("products.pdf", new byte[] {1})).hasStatus(400).matches(MATCHES_CONTRACT);
+    assertThat(preview("products.csv", (IMPORT_COLUMNS + "\n").getBytes(StandardCharsets.UTF_8)))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            send(
+                mvc.post().uri(IMPORT + "/preview"),
+                "{\"filename\":\"a.csv\",\"contentBase64\":\"AQI\"}"))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void applyingAnImport() {
+    String file =
+        IMPORT_COLUMNS
+            + "\n"
+            + "CH-002,Shokolad,,,,%s,A,720,12,60,190000,16000,180000,15500,\n".formatted(category)
+            + "WF-001,,,,,%s,B,48,,,17000,,16500,,\n".formatted(category);
+    String token =
+        JsonPath.read(
+            ApiResults.body(preview("products.csv", file.getBytes(StandardCharsets.UTF_8))),
+            "$.previewToken");
+    String stale =
+        JsonPath.read(
+            ApiResults.body(preview("products.csv", file.getBytes(StandardCharsets.UTF_8))),
+            "$.previewToken");
+
+    assertThat(apply(token)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(apply(token)).hasStatusOk().matches(MATCHES_CONTRACT);
+    // the second review of the same file was of products that have changed since
+    assertThat(apply(stale)).hasStatus(409).matches(MATCHES_CONTRACT);
+    assertThat(apply("x".repeat(43))).hasStatus(404).matches(MATCHES_CONTRACT);
+  }
+
+  @Test
   void whoeverIsNotTheAdministrator() {
     assertThat(mvc.get().uri(PRODUCTS)).hasStatus(401).matches(MATCHES_CONTRACT);
     assertThat(mvc.get().uri(CATEGORIES)).hasStatus(401).matches(MATCHES_CONTRACT);
@@ -259,6 +362,33 @@ class CatalogManagementContractIT {
                 .content("{\"version\":1}"))
         .hasStatus(403)
         .matches(MATCHES_CONTRACT);
+    assertThat(mvc.get().uri(IMPORT + "/template")).hasStatus(401).matches(MATCHES_CONTRACT);
+    for (String step : List.of("/preview", "/apply")) {
+      assertThat(
+              mvc.post()
+                  .uri(IMPORT + step)
+                  .header("Origin", ORIGIN)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .cookie(new Cookie(SESSION_COOKIE, EMPLOYEE_TOKEN))
+                  .header("X-CSRF-Token", IdentityFixture.CSRF_TOKEN)
+                  .content(
+                      step.equals("/apply")
+                          ? "{\"previewToken\":\"%s\"}".formatted("x".repeat(43))
+                          : "{\"filename\":\"a.csv\",\"contentBase64\":\"AQID\"}"))
+          .hasStatus(403)
+          .matches(MATCHES_CONTRACT);
+    }
+  }
+
+  private MvcTestResult preview(String filename, byte[] file) {
+    return send(
+        mvc.post().uri(IMPORT + "/preview"),
+        "{\"filename\":\"%s\",\"contentBase64\":\"%s\"}"
+            .formatted(filename, Workbooks.base64(file)));
+  }
+
+  private MvcTestResult apply(String token) {
+    return send(mvc.post().uri(IMPORT + "/apply"), "{\"previewToken\":\"%s\"}".formatted(token));
   }
 
   private String typeABody(String sku, String version) {
