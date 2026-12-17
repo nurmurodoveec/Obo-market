@@ -20,6 +20,8 @@ import uz.obo.platform.common.money.Uzs;
 import uz.obo.platform.common.pack.PackType;
 import uz.obo.platform.common.pack.SaleUnit;
 import uz.obo.platform.common.page.PageQuery;
+import uz.obo.platform.common.security.Tokens;
+import uz.obo.platform.common.text.Whitespace;
 import uz.obo.platform.common.web.Fields;
 import uz.obo.platform.common.web.PageParams;
 import uz.obo.platform.common.web.QueryParams;
@@ -38,18 +40,13 @@ final class CatalogAdminRequests {
   private static final int MAX_SEARCH_LENGTH = 200;
   private static final int MAX_FILENAME_LENGTH = 160;
   // Five mebibytes in base64.
-  private static final int MAX_IMAGE_BASE64_LENGTH = 6_990_508;
+  private static final int MAX_UPLOAD_BASE64_LENGTH = 6_990_508;
 
   private static final Pattern MONEY = Pattern.compile("[1-9][0-9]{0,18}");
   private static final Pattern CONTROL_CHARACTER = Pattern.compile("[\\u0000-\\u001f\\u007f]");
   // A description may have line breaks and tabs; nothing else that cannot be seen.
   private static final Pattern DESCRIPTION_CONTROL_CHARACTER =
       Pattern.compile("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]");
-  // The whitespace the existing API trims: Java's strip() plus no-break spaces and the BOM.
-  private static final Pattern OUTER_WHITESPACE =
-      Pattern.compile(
-          "^[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+"
-              + "|[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+$");
 
   private static final Set<String> PRODUCT_REQUIRED =
       Set.of(
@@ -143,10 +140,39 @@ final class CatalogAdminRequests {
     if (filename.isEmpty()
         || filename.length() > MAX_FILENAME_LENGTH
         || content.isEmpty()
-        || content.length() > MAX_IMAGE_BASE64_LENGTH) {
+        || content.length() > MAX_UPLOAD_BASE64_LENGTH) {
       throw invalid();
     }
     return new ImageUpload(filename, content, version(fields));
+  }
+
+  /**
+   * An uploaded import file.
+   *
+   * @param contentBase64 the file in base64; what it must decode to is checked where it is read
+   */
+  record ImportUpload(String filename, String contentBase64) {}
+
+  static ImportUpload importUpload(Map<String, Object> body) {
+    Fields fields = Fields.exactly(body, "filename", "contentBase64");
+    String filename = fields.text("filename");
+    String content = fields.text("contentBase64");
+    if (filename.isEmpty()
+        || filename.length() > MAX_FILENAME_LENGTH
+        || content.isEmpty()
+        || content.length() > MAX_UPLOAD_BASE64_LENGTH) {
+      throw invalid();
+    }
+    return new ImportUpload(filename, content);
+  }
+
+  /** The token a review answered with, sent back to apply what was reviewed. */
+  static String previewToken(Map<String, Object> body) {
+    String token = Fields.exactly(body, "previewToken").text("previewToken");
+    if (!Tokens.isWellFormed(token)) {
+      throw invalid();
+    }
+    return token;
   }
 
   /** The body of a deletion: the version of the record the administrator was looking at. */
@@ -339,7 +365,7 @@ final class CatalogAdminRequests {
   }
 
   private static String trim(String text) {
-    return OUTER_WHITESPACE.matcher(text).replaceAll("");
+    return Whitespace.trim(text);
   }
 
   private static Set<String> with(Set<String> names, String another) {

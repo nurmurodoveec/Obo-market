@@ -1,13 +1,13 @@
 package uz.obo.platform.media.application;
 
 import java.util.Arrays;
-import java.util.Base64;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
+import uz.obo.platform.common.upload.UploadedFile;
 
 /**
  * The photos of products: taking an upload in, keeping it, handing it out.
@@ -30,10 +30,6 @@ public class ProductPhotos {
       Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.webp");
   private static final Pattern PICTURE_NAME =
       Pattern.compile(".*\\.(?:jpe?g|png|webp)", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-  private static final Pattern UNSAFE_IN_A_NAME = Pattern.compile("[\\\\/:\\u0000-\\u001f\\u007f]");
-  private static final Pattern BASE64 = Pattern.compile("[A-Za-z0-9+/]*={0,2}");
-  private static final int MAX_NAME_LENGTH = 160;
-  private static final int MAX_BASE64_LENGTH = (MAX_UPLOAD_BYTES + 2) / 3 * 4;
 
   private final WritableImageStore store;
   private final PhotoEncoder encoder;
@@ -75,7 +71,7 @@ public class ProductPhotos {
         throw new ApplicationException(
             ErrorCode.INVALID_IMAGE, "Only JPEG, PNG and WebP images are supported");
       }
-      byte[] photo = encoder.toWebp(decode(filename, contentBase64));
+      byte[] photo = encoder.toWebp(UploadedFile.decode(filename, contentBase64, MAX_UPLOAD_BYTES));
       if (photo.length == 0 || photo.length > ImageStore.MAX_BYTES) {
         throw new ApplicationException(ErrorCode.INVALID_IMAGE);
       }
@@ -132,31 +128,6 @@ public class ProductPhotos {
       throw unreadable();
     }
     return photo;
-  }
-
-  /** The file as it was on the uploader's device. */
-  private static byte[] decode(String filename, String contentBase64) {
-    if (filename.isEmpty()
-        || filename.length() > MAX_NAME_LENGTH
-        || UNSAFE_IN_A_NAME.matcher(filename).find()
-        || contentBase64.length() > MAX_BASE64_LENGTH
-        || contentBase64.length() % 4 != 0
-        || !BASE64.matcher(contentBase64).matches()) {
-      throw new ApplicationException(ErrorCode.INVALID_UPLOAD);
-    }
-    byte[] file;
-    try {
-      file = Base64.getDecoder().decode(contentBase64);
-    } catch (IllegalArgumentException malformed) {
-      throw new ApplicationException(ErrorCode.INVALID_UPLOAD);
-    }
-    // One file has one encoding: a text that decodes to it but is spelled differently is refused.
-    if (file.length == 0
-        || file.length > MAX_UPLOAD_BYTES
-        || !Base64.getEncoder().encodeToString(file).equals(contentBase64)) {
-      throw new ApplicationException(ErrorCode.INVALID_UPLOAD);
-    }
-    return file;
   }
 
   private static boolean isWebp(byte[] bytes) {

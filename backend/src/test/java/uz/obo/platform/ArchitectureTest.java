@@ -116,7 +116,9 @@ class ArchitectureTest {
                 ROOT + "common.page..",
                 ROOT + "common.pack..",
                 ROOT + "common.contact..",
-                ROOT + "common.security..")
+                ROOT + "common.security..",
+                ROOT + "common.text..",
+                ROOT + "common.upload..")
             .should()
             .dependOnClassesThat()
             .resideInAnyPackage(FRAMEWORKS);

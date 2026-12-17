@@ -77,12 +77,14 @@ Format the code before committing: `./mvnw spotless:apply`.
 src/main/java/uz/obo/platform
 ├── catalog                 one business module
 │   ├── api                 CatalogController, AdminProductController, AdminCategoryController,
-│   │                       request parsing, response records
-│   ├── application         CatalogService, CatalogManagementService — the use cases
+│   │                       AdminProductImportController, request parsing, response records
+│   ├── application         CatalogService, CatalogManagementService, CatalogImportService —
+│   │                       the use cases
 │   ├── domain              Product, Packaging, PricingRules, Offer, PriceQuote ... plain Java;
-│   │                       management/ holds what the administrator saves (drafts, the name rule)
+│   │                       management/ holds what the administrator saves (drafts, the name rule),
+│   │                       importing/ the rules of an import file (sheet, review, plan)
 │   └── infrastructure      JPA queries behind CatalogRepository; plain SQL behind
-│                           CatalogAdministration
+│                           CatalogAdministration and CatalogImports; the CSV and XLSX readers
 ├── ordering                checkout: guest context, cart quote, placing an order
 │   ├── api                 CheckoutController, OrderController
 │   ├── application         CheckoutService, OrderService, CheckoutQuote, SubmitResult
@@ -102,6 +104,8 @@ src/main/java/uz/obo/platform
     ├── pack                SaleUnit, PackType — the shop's units, used by every module
     ├── contact             PhoneNumber
     ├── security            Tokens — random tokens and their hashes
+    ├── text                Whitespace, StandardUuid — reading text the way the running API does
+    ├── upload              UploadedFile — a file sent as base64 inside a JSON body
     ├── page                PageQuery, PageResult
     ├── transaction         SerializableTransactions, SnapshotTransactions — retry on collision
     └── web                 request id, response headers, error responses, query string checks
@@ -111,7 +115,8 @@ src/main/resources
 ```
 
 To find a business rule, open the module's `domain` package: `PricingRules` is the pricing rule,
-`Packaging` is the packaging rule, and each has a test of the same name.
+`Packaging` is the packaging rule, `importing.ImportSheet` is what an import file may hold, and
+each has a test of the same name.
 
 ## Database
 
@@ -242,6 +247,99 @@ Measured on the packaged application: a 12-megapixel phone JPEG held sideways (6
 as an upright 1500 × 2000 WebP of 19 KiB and served with `Cache-Control: public, max-age=31536000,
 immutable`; of six uploads sent at once on one version one was stored, one got
 `409 VERSION_CONFLICT` and four `429 MEDIA_BUSY`, and exactly one new file was left on disk.
+
+## Product import
+
+Three endpoints at the running system's addresses, with its bodies, answers, limits and error
+codes: `GET /api/admin/products/import/template`, `POST .../import/preview`
+(`{filename, contentBase64}`) and `POST .../import/apply` (`{previewToken}`). An import is two
+steps on purpose: the administrator first sees, row by row, what a file would do, and then applies
+exactly that.
+
+Review (`catalog.application.CatalogImportService.review`):
+
+1. The session is checked in a transaction of its own, so nobody but the administrator makes the
+   server unpack a spreadsheet.
+2. `UploadedSheets` reads at most two files at once; a third is answered `429 IMPORT_BUSY`. The
+   base64 must be the one canonical spelling of a file of at most 5 MiB.
+3. `SpreadsheetFiles` turns the file into lines of text: `CsvLines` for `.csv` (UTF-8, quoted
+   cells, any line ending), `XlsxArchive` + `XlsxSheet` for `.xlsx` (see below). Lines that hold
+   nothing are left out; every line keeps its number in the file.
+4. `ImportSheet` (domain) checks the column names against the template and every row against the
+   rules of a product, reporting every problem of a row at once with the field it is about.
+5. `ImportReview` (domain) compares the rows with the catalog in one transaction: unknown
+   category, missing Uzbek name, create or update. Names a row leaves empty are filled in from
+   the stored product, and the product's version is remembered.
+6. Only if no row is refused, the reviewed rows are stored in `catalog_import_previews` under the
+   SHA-256 of a random token, for fifteen minutes, bound to the administrator and to the
+   credential version of the sign-in.
+
+Apply (`CatalogImportService.apply`), one transaction:
+
+1. The review is locked by its token hash. Someone else's, or one from before a password change,
+   is `404`; an expired one `409 IMPORT_EXPIRED`; one already applied answers what it did.
+2. `ImportPlan` (domain) looks again at everything the review relied on: every product still at
+   the reviewed version (or still absent), every category still there, customers' personal
+   prices still fitting the new packaging. Anything else ends the import with nothing saved.
+3. `JdbcCatalogImports.write` saves all products, prices and audit lines
+   (`CATALOG_PRODUCT_IMPORTED_CREATE` / `_UPDATE`) in a handful of batched statements.
+4. The review is marked applied with its result (`CATALOG_IMPORT_APPLIED`). The database itself
+   refuses any later change to an applied review.
+
+How long a large import takes. The schema checks the prices of every touched product again at
+commit, one row at a time (`obo_catalog_prices_trigger`). A database connection that has already
+run that check on a small catalog keeps the plan it made then, which reads the whole price table
+for each row. Measured on the packaged application against PostgreSQL 16, with two pooled
+connections that had each served small imports first: creating 2000 products took 10.0 s and
+changing them 23.1 s. For an import of 100 products or more, `JdbcCatalogImports` therefore runs
+`ANALYZE products` and `ANALYZE product_prices` inside the transaction, which makes the database
+plan the check for the tables as they now are; the same two steps then took 2.1 s and 1.8 s.
+`ANALYZE` needs the tables' owner (or the `MAINTAIN` privilege); for any other user PostgreSQL
+skips it with a warning and the import is merely slow. Which user production connects as was not
+checked. The running system has the same check and no such step; it was not measured.
+
+What a file can and cannot do: it sets packaging, both price lists, category and names. Whatever
+a row leaves empty stays as stored (barcode, each name, the packages on sale while the pack type
+stays, the piece price of a type-B product). It cannot change descriptions or pictures, and
+cannot archive or delete; a new product is created on sale.
+
+Reading XLSX without a library. An uploaded workbook is a ZIP of XML written by anyone, so it is
+read by hand (`XlsxArchive`), accepting only the plainest kind: one disk, no encryption, parts
+stored or deflated, every size and checksum stated and true, no part named twice, no byte that
+belongs to no part, at most 256 parts, 12 MiB a part, 32 MiB in all, and no part unpacking to
+more than 200 times its packed size. Macros, embedded objects and links to other files are
+refused by name; XML that declares a document type or an entity, points outside the workbook,
+or is not UTF-8 is refused. `XlsxSheet` then reads the one worksheet with the JDK's streaming
+XML reader (document types off): a cell is text or a whole number; a formula, a date (a number
+with a date format), a true/false or error value, or a number with a fraction refuses the file.
+Tests include workbooks saved by LibreOffice and by openpyxl (`src/test/resources/imports`);
+none saved by Excel itself has been tried.
+
+Differences from the running system. These come from reading its code (`import/parser.ts`,
+`import/zip.ts`, `import/service.ts`), not from running the two side by side:
+
+| Case | Running system | This backend |
+|---|---|---|
+| XLSX library | ExcelJS | None: `XlsxArchive` and `XlsxSheet` |
+| XLSX with more than 13 columns (the template has 15) | Refused by its archive check | Up to all 18 columns |
+| XLSX carrying printer settings (`xl/printerSettings/*.bin`) | Refused | Accepted, never read |
+| XLSX with a chart | Refused (formula references in the chart's XML) | Accepted; formulas are refused in the worksheet |
+| XML part written as UTF-16 | Passes its text scan | Refused |
+| Cell with part of its text in another font | Refuses the file | Read as its pieces joined |
+| CSV lines of only commas; spreadsheet rows that are empty or only formatted | Error rows, counted toward the limit | Skipped, like empty lines |
+| `row` in the answer | Position among the lines read | The line's number in the file |
+| CSV line with more or fewer cells than the header | `CSV structure is invalid` for the file | `COLUMN_COUNT` for that row |
+| Empty `allowed_units` cell | Row error | Keeps the stored choice, like every other empty cell |
+| `field` of a wrong package choice | `allowedUnits.0` | `allowedUnits` |
+| Problems listed for a row that breaks several rules | What its schema library reports | Every rule on its own; the list can differ, a valid row is valid in both |
+| Stored review that is not a list of valid rows | Unhandled | `400 INVALID_IMPORT` |
+| A product with one of the new SKUs created while the import is written | Unhandled | `409 IMPORT_CONFLICT` |
+| What the two-at-once limit covers | The whole review | Decoding and reading the file |
+| `IMPORT_LIMIT` | In its code, unreachable | Not present |
+
+Reviews are stored in the running system's shape, so during the migration either system can
+apply what the other reviewed (`CatalogImportApiIT.appliesAReviewTheSystemBeingReplacedStored`
+uses rows as that system writes them; the reverse direction is not tested).
 
 ## Sign-in: shared with the running system
 
