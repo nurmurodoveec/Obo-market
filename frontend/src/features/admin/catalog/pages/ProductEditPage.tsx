@@ -10,6 +10,7 @@ import shared from '../../Workspace.module.css'
 import { useWorkspace } from '../../workspace'
 import styles from '../Catalog.module.css'
 import { ProductForm, PRODUCT_TITLE_ID } from '../components/ProductForm'
+import { ProductImage } from '../components/ProductImage'
 import type { ManagedProduct } from '../model'
 import { readFrom, type Outcome } from '../outcome'
 import {
@@ -39,6 +40,8 @@ export function ProductEditPage() {
    * must not wipe what is being typed, so the form moves on to it only when told to.
    */
   const [opened, setOpened] = useState<ManagedProduct | null>(null)
+  /** Goes up each time the form has to start over; a new picture alone does not restart it. */
+  const [round, setRound] = useState(0)
   /** Said above the form when it had to start over because the product changed meanwhile. */
   const [notice, setNotice] = useState<MessageKey | null>(null)
   const [asking, setAsking] = useState(false)
@@ -63,6 +66,7 @@ export function ProductEditPage() {
     save.reset()
     remove.reset()
     setOpened(null)
+    setRound((current) => current + 1)
     return true
   }
 
@@ -135,7 +139,7 @@ export function ProductEditPage() {
       )}
       <div className={shared.card}>
         <ProductForm
-          key={opened ? `${opened.id}-${opened.version}` : 'new'}
+          key={opened ? `${opened.id}-${round}` : 'new'}
           stored={opened}
           categories={categories.data}
           pending={save.isPending}
@@ -153,6 +157,17 @@ export function ProductEditPage() {
           }}
         />
       </div>
+
+      {opened && (
+        <ProductImage
+          key={`${opened.id}-${round}`}
+          product={opened}
+          session={session}
+          // The picture has its own version step; what is typed in the form stays as it is.
+          onUploaded={setOpened}
+          onOutOfDate={startOver}
+        />
+      )}
 
       {opened && !opened.active && (
         <section className={shared.card} aria-labelledby="product-delete">

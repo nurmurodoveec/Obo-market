@@ -171,3 +171,27 @@
   font-size: 14.5px;
   line-height: 1.45;
 }
+
+/* The product's picture on its form: as large as it is useful to judge it, never a frame. */
+.picture {
+  display: block;
+  max-width: min(100%, 320px);
+  max-height: 320px;
+  border-radius: 16px;
+  background: var(--color-photo);
+  object-fit: contain;
+}
+
+.fileButton {
+  cursor: pointer;
+}
+
+.fileButton[data-busy='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.fileButton:focus-within {
+  outline: 3px solid var(--color-link);
+  outline-offset: 2px;
+}

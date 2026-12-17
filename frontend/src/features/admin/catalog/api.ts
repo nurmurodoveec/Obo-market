@@ -10,6 +10,7 @@ import {
   normalizeProductFilter,
   PRODUCT_PAGE_SIZE,
   productBody,
+  uploadedSchema,
   type CategoryDraft,
   type ManagedCategory,
   type ManagedProduct,
@@ -54,6 +55,24 @@ export async function saveProduct(
     ? sendJson('PATCH', `${PRODUCTS}/${stored.id}`, body, managedProductResultSchema, csrf(session))
     : postJson(PRODUCTS, body, managedProductResultSchema, csrf(session))
   return (await result).item
+}
+
+/**
+ * Uploads a new picture for a product as the screen showed it. The answer is the product with
+ * the picture's address and its next version.
+ *
+ * @param extension from {@link pictureExtension}; the file's own name is not sent
+ * @param contentBase64 the file, in base64
+ */
+export async function uploadProductImage(
+  product: ManagedProduct,
+  extension: string,
+  contentBase64: string,
+  session: Session,
+): Promise<ManagedProduct> {
+  const body = { filename: `photo.${extension}`, contentBase64, version: product.version }
+  return (await postJson(`${PRODUCTS}/${product.id}/image`, body, uploadedSchema, csrf(session)))
+    .product
 }
 
 export function deleteProduct(product: ManagedProduct, session: Session) {

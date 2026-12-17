@@ -71,6 +71,20 @@ export const managedCategoryListSchema = z.object({ items: z.array(managedCatego
 export const managedCategoryResultSchema = z.object({ item: managedCategorySchema })
 
 export const doneSchema = z.object({ ok: z.literal(true) })
+export const uploadedSchema = z.object({ product: managedProductSchema })
+
+/** The largest picture file that may be uploaded, in bytes. */
+export const MAX_PICTURE_BYTES = 5 * 1024 * 1024
+/** The kinds of file a product's picture may be uploaded as. */
+export const PICTURE_TYPES = 'image/jpeg,image/png,image/webp'
+
+/**
+ * The extension of a picture file the API takes, in lower case; nothing for any other file. The
+ * API decides what the picture really is from its content; the name only has to end like one.
+ */
+export function pictureExtension(filename: string): string | null {
+  return /\.(jpe?g|png|webp)$/i.exec(filename)?.[1]?.toLowerCase() ?? null
+}
 
 export const PRODUCT_PAGE_SIZE = 24
 export const ON_SALE_FILTERS = ['all', 'true', 'false'] as const

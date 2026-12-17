@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@/features/auth/model'
+import { ApiError } from '@/shared/api/http'
 import { whenBusy } from '../queries'
 import {
   deleteCategory,
@@ -9,6 +10,7 @@ import {
   fetchManagedProducts,
   saveCategory,
   saveProduct,
+  uploadProductImage,
 } from './api'
 import {
   normalizeProductFilter,
@@ -83,6 +85,27 @@ export function useSaveProduct(session: Session) {
   return useMutation({
     mutationFn: ({ draft, stored }: { draft: ProductDraft; stored: ManagedProduct | null }) =>
       saveProduct(draft, stored, session),
+    onSettled: refresh,
+  })
+}
+
+/** The API works on two pictures at a time; told to come back, the upload is sent again. */
+const whenPicturesAreBusy = (failures: number, error: unknown) =>
+  failures < 2 && error instanceof ApiError && error.code === 'MEDIA_BUSY'
+
+export function useUploadProductImage(session: Session) {
+  const refresh = useRefreshCatalog()
+  return useMutation({
+    mutationFn: ({
+      product,
+      extension,
+      contentBase64,
+    }: {
+      product: ManagedProduct
+      extension: string
+      contentBase64: string
+    }) => uploadProductImage(product, extension, contentBase64, session),
+    retry: whenPicturesAreBusy,
     onSettled: refresh,
   })
 }
