@@ -2,6 +2,7 @@ package uz.obo.platform.catalog.application;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -9,12 +10,16 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import uz.obo.platform.catalog.domain.management.CatalogAdministration;
 import uz.obo.platform.catalog.domain.management.CategoryDraft;
+import uz.obo.platform.catalog.domain.management.CustomerPrice;
 import uz.obo.platform.catalog.domain.management.ManagedCategory;
 import uz.obo.platform.catalog.domain.management.ManagedProduct;
 import uz.obo.platform.catalog.domain.management.ManagedProductFilter;
+import uz.obo.platform.catalog.domain.management.PersonalPrices;
 import uz.obo.platform.catalog.domain.management.ProductDraft;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
+import uz.obo.platform.common.money.Uzs;
+import uz.obo.platform.common.pack.SaleUnit;
 import uz.obo.platform.common.page.PageQuery;
 import uz.obo.platform.common.page.PageResult;
 import uz.obo.platform.common.transaction.ConstraintViolations;
@@ -36,6 +41,7 @@ import uz.obo.platform.media.application.ProductPhotos.StoredPhoto;
 public class CatalogManagementService {
 
   private final CatalogAdministration catalog;
+  private final PersonalPrices personalPrices;
   private final StaffAccessService staff;
   private final ProductPhotos photos;
   private final SnapshotTransactions transactions;
@@ -43,11 +49,13 @@ public class CatalogManagementService {
 
   CatalogManagementService(
       CatalogAdministration catalog,
+      PersonalPrices personalPrices,
       StaffAccessService staff,
       ProductPhotos photos,
       SnapshotTransactions transactions,
       Clock clock) {
     this.catalog = catalog;
+    this.personalPrices = personalPrices;
     this.staff = staff;
     this.photos = photos;
     this.transactions = transactions;
@@ -181,6 +189,69 @@ public class CatalogManagementService {
    * Runs {@code work} in its own transaction once the session has been checked under lock, and
    * turns what the database refuses into the answer the administrator can act on.
    */
+  /**
+   * The prices agreed with one customer, by product and then by package.
+   *
+   * @param customerId the customer's profile, not the account they sign in with
+   * @throws ApplicationException {@code NOT_FOUND} when there is no such customer
+   */
+  public List<CustomerPrice> personalPrices(AuthenticatedSession session, UUID customerId) {
+    return asAdministrator(
+        session,
+        administrator ->
+            personalPrices.of(customerId).orElseThrow(CatalogManagementService::missing));
+  }
+
+  /**
+   * Agrees a price with a customer for one package of a product, or changes the one agreed before.
+   * From then on that is what the customer pays, whatever the price lists say.
+   *
+   * @param expectedVersion the version of the price being changed; empty for a first agreement
+   * @throws ApplicationException {@code NOT_FOUND} when there is no such customer or product;
+   *     {@code UNSUPPORTED_UNIT} for a package the product has no price of its own for; {@code
+   *     INVALID_MONEY} when a piece would cost nothing; {@code VERSION_CONFLICT}; {@code
+   *     CATALOG_CONFLICT} when someone agreed a first price at the same moment
+   */
+  public CustomerPrice agreePersonalPrice(
+      AuthenticatedSession session,
+      UUID customerId,
+      UUID productId,
+      SaleUnit unit,
+      Uzs price,
+      Optional<Integer> expectedVersion) {
+    return asAdministrator(
+        session,
+        administrator ->
+            personalPrices.agree(
+                customerId,
+                productId,
+                unit,
+                price,
+                expectedVersion,
+                administrator,
+                clock.instant()));
+  }
+
+  /**
+   * Withdraws a personal price: the customer pays by the price lists again.
+   *
+   * @throws ApplicationException {@code NOT_FOUND}; {@code VERSION_CONFLICT}
+   */
+  public void withdrawPersonalPrice(
+      AuthenticatedSession session,
+      UUID customerId,
+      UUID productId,
+      SaleUnit unit,
+      int expectedVersion) {
+    asAdministrator(
+        session,
+        administrator -> {
+          personalPrices.withdraw(
+              customerId, productId, unit, expectedVersion, administrator, clock.instant());
+          return productId;
+        });
+  }
+
   private <T> T asAdministrator(AuthenticatedSession session, Function<UUID, T> work) {
     try {
       return transactions.run(

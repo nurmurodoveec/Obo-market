@@ -342,6 +342,76 @@ class CatalogManagementContractIT {
   }
 
   @Test
+  void personalPrices() {
+    UUID customer = identity.customerId(identity.customer("+998901234567", "Baraka savdo"));
+    String prices = "/api/admin/customers/" + customer + "/price-overrides";
+    String block = prices + "/" + typeA + "/BLOCK";
+
+    assertThat(get(prices)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.put().uri(block), "{\"priceUzs\":\"14500\",\"version\":null}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.put().uri(block), "{\"priceUzs\":\"14000\",\"version\":1}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    MvcTestResult listed = get(prices);
+    assertThat(listed).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(JsonPath.<List<String>>read(ApiResults.body(listed), "$.items[*].priceUzs"))
+        .containsExactly("14000");
+
+    assertThat(send(mvc.put().uri(block), "{\"priceUzs\":\"13000\",\"version\":1}"))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.put().uri(block), "{\"priceUzs\":\"29\",\"version\":2}"))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            send(
+                mvc.put().uri(prices + "/" + typeB + "/BLOCK"),
+                "{\"priceUzs\":\"14000\",\"version\":null}"))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            send(
+                mvc.put().uri(prices + "/" + UUID.randomUUID() + "/BOX"),
+                "{\"priceUzs\":\"14000\",\"version\":null}"))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+    assertThat(get("/api/admin/customers/" + UUID.randomUUID() + "/price-overrides"))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+
+    assertThat(send(mvc.delete().uri(block), "{\"version\":1}"))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.delete().uri(block), "{\"version\":2}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.delete().uri(block), "{\"version\":2}"))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+
+    assertThat(mvc.get().uri(prices)).hasStatus(401).matches(MATCHES_CONTRACT);
+    identity.session(
+        identity.employee("dilnoza.kassa", "Dilnoza"),
+        EMPLOYEE_TOKEN,
+        Duration.ofMinutes(1),
+        Duration.ZERO);
+    assertThat(mvc.get().uri(prices).cookie(new Cookie(SESSION_COOKIE, EMPLOYEE_TOKEN)))
+        .hasStatus(403)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            mvc.put()
+                .uri(block)
+                .header("Origin", ORIGIN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .cookie(new Cookie(SESSION_COOKIE, IdentityFixture.SESSION_TOKEN))
+                .content("{\"priceUzs\":\"14500\",\"version\":null}"))
+        .hasStatus(403)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  @Test
   void whoeverIsNotTheAdministrator() {
     assertThat(mvc.get().uri(PRODUCTS)).hasStatus(401).matches(MATCHES_CONTRACT);
     assertThat(mvc.get().uri(CATEGORIES)).hasStatus(401).matches(MATCHES_CONTRACT);
