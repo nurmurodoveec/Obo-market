@@ -67,7 +67,7 @@ export function AdminLayout() {
         </NavLink>
         {/* The administrator's own sections; the API refuses them to anyone else. */}
         {current.user.role === 'ADMIN' &&
-          (['accounts', 'employees', 'roles'] as const).map((name) => (
+          (['products', 'categories', 'accounts', 'employees', 'roles'] as const).map((name) => (
             <NavLink key={name} to={`/admin/${name}`} className={section}>
               {t(`admin.nav.${name}`)}
             </NavLink>

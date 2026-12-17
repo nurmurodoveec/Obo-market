@@ -8,7 +8,7 @@ import { useWorkspace } from '../../workspace'
 import { RoleForm } from '../components/RoleForm'
 import type { Role } from '../model'
 import { useRoles, useSaveRole } from '../queries'
-import styles from '../Staff.module.css'
+import styles from '../../Workspace.module.css'
 
 /** The roles employees can be given, for the administrator. */
 export function RolesPage() {

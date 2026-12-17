@@ -494,6 +494,19 @@ class CatalogManagementApiIT {
     }
 
     @Test
+    void showsAnArchivedProductThatWasStoredWithoutPrices() {
+      UUID id = catalog.typeB("OLD-001", chocolate).inactive().create();
+      jdbc.sql("DELETE FROM product_prices WHERE product_id = ?").param(id).update();
+      catalog.verifyIntegrity();
+
+      Map<String, Object> item =
+          JsonPath.read(body(get(PRODUCTS + "/" + id, IdentityFixture.SESSION_TOKEN)), "$.item");
+
+      assertThat(item).containsEntry("prices", Map.of("retail", Map.of(), "wholesale", Map.of()));
+      assertThat(skus(get(PRODUCTS, "active", "false"))).containsExactly("OLD-001");
+    }
+
+    @Test
     void answersNotFoundForAnUnknownProductAndRefusesWhatIsNotAnId() {
       assertError(
           get(PRODUCTS + "/" + UUID.randomUUID(), IdentityFixture.SESSION_TOKEN),

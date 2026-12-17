@@ -53,7 +53,7 @@ export function postJson<T>(
 
 /** Like {@link postJson}, for the changes the API takes as PATCH or PUT. */
 export async function sendJson<T>(
-  method: 'POST' | 'PATCH' | 'PUT',
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   payload: unknown,
   schema: Parser<T>,

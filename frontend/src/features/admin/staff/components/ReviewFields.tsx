@@ -1,6 +1,6 @@
 import { useI18n } from '@/shared/i18n/I18nProvider'
 import type { Review } from '../model'
-import styles from '../Staff.module.css'
+import styles from '../../Workspace.module.css'
 
 /** Reads what {@link ReviewFields} collected from the form they are in. */
 export function readReview(data: FormData): Review {

@@ -3,7 +3,7 @@ import { useI18n } from '@/shared/i18n/I18nProvider'
 import type { MessageKey } from '@/shared/i18n/messages'
 import type { EmployeeChange } from '../api'
 import type { Employee, Review, Role } from '../model'
-import styles from '../Staff.module.css'
+import styles from '../../Workspace.module.css'
 import { readReview, ReviewFields } from './ReviewFields'
 
 /** The changes an employee's card offers. Enabling and disabling are one kind of change. */

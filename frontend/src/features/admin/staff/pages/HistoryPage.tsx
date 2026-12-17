@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
 import { useWorkspace } from '../../workspace'
 import { actionLabel, factsOf, signedOut, type ChangeFact } from '../history'
 import { useHistory } from '../queries'
-import styles from '../Staff.module.css'
+import styles from '../../Workspace.module.css'
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

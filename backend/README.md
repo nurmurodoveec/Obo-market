@@ -183,6 +183,9 @@ never left a product without its category (`409 CATEGORY_IN_USE` or
 are retried: none of 120 requests from 8 parallel readers was answered `CATALOG_BUSY`, 10 of 240
 from 16 were. A client should repeat a read that is answered `CATALOG_BUSY`.
 
+An archived product may have been stored without prices (the database asks for them only while a
+product is on sale). The API shows it with empty price lists; saving it needs prices like any other.
+
 Not ported yet: uploading a product image, the spreadsheet import, personal prices, and the
 customer-priced catalog reads under `/api/catalog`. The running system can also let employees with
 catalog permissions in (its `v5` switch, off in production); here it is the administrator only.

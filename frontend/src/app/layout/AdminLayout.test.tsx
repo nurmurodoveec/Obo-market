@@ -59,6 +59,8 @@ describe('AdminLayout', () => {
       [...sections.querySelectorAll('a')].map((link) => [link.textContent, link.pathname]),
     ).toEqual([
       ['Umumiy', '/admin'],
+      ['Mahsulotlar', '/admin/products'],
+      ['Kategoriyalar', '/admin/categories'],
       ['Hisoblar', '/admin/accounts'],
       ['Xodimlar', '/admin/employees'],
       ['Rollar', '/admin/roles'],
@@ -73,7 +75,7 @@ describe('AdminLayout', () => {
 
     expect(await screen.findByText('inside for Dilnoza')).toBeInTheDocument()
     expect(screen.getByText('Xodim')).toBeInTheDocument()
-    for (const section of ['Hisoblar', 'Xodimlar', 'Rollar']) {
+    for (const section of ['Mahsulotlar', 'Kategoriyalar', 'Hisoblar', 'Xodimlar', 'Rollar']) {
       expect(screen.queryByRole('link', { name: section })).toBeNull()
     }
   })

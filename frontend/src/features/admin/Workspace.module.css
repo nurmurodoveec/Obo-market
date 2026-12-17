@@ -1,4 +1,4 @@
-/* Shared by the roles, employees and history pages of the staff workspace. */
+/* Shared by the pages of the staff workspace: staff, roles, history, products, categories. */
 .page {
   display: grid;
   /* Never wider than the screen, whatever a child would like. */
@@ -333,4 +333,9 @@
   font-size: 14px;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+/* A fieldset's legend lines up with the fields below it. */
+.legend {
+  padding: 0;
 }

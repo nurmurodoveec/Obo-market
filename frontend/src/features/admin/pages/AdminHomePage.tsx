@@ -17,6 +17,12 @@ export function AdminHomePage() {
       <h1>{t('admin.home.hello', { name: session.user.displayName })}</h1>
 
       {administrator && (
+        <Link to="/admin/products" className={styles.card}>
+          <h2>{t('admin.products.title')}</h2>
+          <p>{t('admin.home.catalog')}</p>
+        </Link>
+      )}
+      {administrator && (
         <Link to="/admin/accounts" className={styles.card}>
           <h2>{t('admin.accounts.title')}</h2>
           <p>{t('admin.home.accounts')}</p>

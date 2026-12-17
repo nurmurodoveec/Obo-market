@@ -62,3 +62,34 @@ export function isOutOfDate(error: unknown): boolean {
     ['RBAC_STALE', 'NOT_FOUND', 'ROLE_UNAVAILABLE'].includes(error.code)
   )
 }
+
+const CATALOG_MESSAGE_BY_CODE: Record<string, MessageKey> = {
+  VERSION_CONFLICT: 'admin.catalog.error.VERSION_CONFLICT',
+  NOT_FOUND: 'admin.catalog.error.NOT_FOUND',
+  UZ_NAME_REQUIRED: 'admin.catalog.error.UZ_NAME_REQUIRED',
+  CATEGORY_NOT_FOUND: 'admin.catalog.error.CATEGORY_NOT_FOUND',
+  CATALOG_CONFLICT: 'admin.catalog.error.CATALOG_CONFLICT',
+  CATALOG_REFERENCE_CONFLICT: 'admin.catalog.error.CATALOG_REFERENCE_CONFLICT',
+  CATALOG_BUSY: 'admin.catalog.error.CATALOG_BUSY',
+  OVERRIDE_INCOMPATIBLE: 'admin.catalog.error.OVERRIDE_INCOMPATIBLE',
+  PRODUCT_ARCHIVE_REQUIRED: 'admin.catalog.error.PRODUCT_ARCHIVE_REQUIRED',
+  PRODUCT_IN_USE: 'admin.catalog.error.PRODUCT_IN_USE',
+  CATEGORY_IN_USE: 'admin.catalog.error.CATEGORY_IN_USE',
+  INVALID_REQUEST: 'admin.catalog.error.INVALID_REQUEST',
+  REQUEST_TOO_LARGE: 'admin.catalog.error.INVALID_REQUEST',
+  FORBIDDEN: 'admin.error.FORBIDDEN',
+}
+
+/** The text for a failed change to products or categories. */
+export function catalogErrorMessage(error: unknown): MessageKey {
+  const known = error instanceof ApiError ? CATALOG_MESSAGE_BY_CODE[error.code] : undefined
+  return known ?? 'auth.error.unknown'
+}
+
+/**
+ * Whether a refusal means the form was filled in on a record that has changed or gone since: its
+ * version is then useless and the form must start again from what is true now.
+ */
+export function isCatalogOutOfDate(error: unknown): boolean {
+  return error instanceof ApiError && ['VERSION_CONFLICT', 'NOT_FOUND'].includes(error.code)
+}

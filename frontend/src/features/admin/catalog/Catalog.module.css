@@ -1,0 +1,173 @@
+/* What the products and categories pages add to the shared workspace styles. */
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.select {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: var(--color-chip);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.select:focus-visible {
+  border-color: var(--color-accent);
+  outline: none;
+}
+
+.status {
+  padding: 12px 14px;
+  border: 1px solid var(--color-glass-border);
+  border-radius: 14px;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* One product in the list: its photo when it has one, what it is, and the way in. */
+.product {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.thumb {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background: var(--color-photo);
+  object-fit: cover;
+}
+
+.about {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.about b {
+  color: var(--color-heading);
+  font-size: 15.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.product[data-muted='true'] .about b {
+  color: var(--color-text-muted);
+}
+
+.about span {
+  color: var(--color-text-muted);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.prices {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.prices div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.prices dt {
+  color: var(--color-text-muted);
+}
+
+.prices dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.archived {
+  align-self: start;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--color-chip);
+  color: var(--color-danger);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* A part of the product form. */
+.section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-line);
+}
+
+/* Only the section's own title; the smaller groups inside keep their quieter legends. */
+.section > legend {
+  padding: 0;
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.problem {
+  color: var(--color-danger);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.computed {
+  color: var(--color-text-soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tier {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tier legend {
+  padding: 0 0 2px;
+  color: var(--color-text);
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.confirm {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-danger);
+  border-radius: 14px;
+  color: var(--color-text);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
