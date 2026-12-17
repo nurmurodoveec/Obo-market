@@ -61,6 +61,9 @@ function open(path = '/admin/employees', signedIn = administrator) {
   )
 }
 const card = (name: string) => screen.getByRole('listitem', { name })
+/** The closed row itself: the button that says who the employee is and unfolds their changes. */
+const summary = (name: string) => screen.getByRole('button', { name })
+const unfold = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }))
 function review(form: HTMLElement, reason: string) {
   fireEvent.change(within(form).getByLabelText('O‘zgarish sababi'), { target: { value: reason } })
   fireEvent.click(within(form).getByLabelText('O‘zgarishni tasdiqlayman'))
@@ -75,26 +78,56 @@ describe('EmployeesPage: the list', () => {
     open()
 
     expect(await screen.findByText('Xodimlar: 2')).toBeInTheDocument()
-    expect(within(card('Dilnoza')).getByText('dilnoza.kassa')).toBeInTheDocument()
-    expect([...card('Dilnoza').querySelectorAll('ul li')].map((item) => item.textContent)).toEqual([
-      'Terimchi',
-      'Eski rol · Nofaol',
-    ])
-    expect([...card('Bobur').querySelectorAll('ul li')].map((item) => item.textContent)).toEqual([
-      'Rol berilmagan',
-      'O‘chirilgan',
-      'Vaqtinchalik parol',
-    ])
+    expect(summary('Dilnoza')).toHaveAccessibleDescription(
+      'dilnoza.kassa Terimchi Eski rol · Nofaol',
+    )
+    expect(summary('Bobur')).toHaveAccessibleDescription(
+      'bobur.ombor Rol berilmagan O‘chirilgan Vaqtinchalik parol',
+    )
+    expect(card('Bobur')).toHaveAttribute('data-muted', 'true')
+    expect(card('Dilnoza')).toHaveAttribute('data-muted', 'false')
+    // Folded, a row offers nothing: a long list stays a list of names.
+    expect(screen.queryByRole('button', { name: 'Rollar' })).toBeNull()
     const offered = (name: string) =>
       within(card(name))
         .getAllByRole('button')
-        .map((button) => button.textContent)
-    expect(offered('Dilnoza')).toEqual(['Ism va login', 'Rollar', 'O‘chirish', 'Parolni tiklash'])
-    expect(offered('Bobur')).toEqual(['Ism va login', 'Rollar', 'Yoqish', 'Parolni tiklash'])
+        .filter((button) => button !== summary(name))
+
+    await unfold('Dilnoza')
+    expect(offered('Dilnoza').map((button) => button.textContent)).toEqual([
+      'Ism va login',
+      'Rollar',
+      'O‘chirish',
+      'Parolni tiklash',
+    ])
+    expect(offered('Dilnoza').map((button) => button.dataset.danger)).toEqual([
+      'false',
+      'false',
+      'true',
+      'false',
+    ])
     expect(within(card('Dilnoza')).getByRole('link', { name: 'Tarix' })).toHaveAttribute(
       'href',
       `/admin/history/${dilnoza.id}`,
     )
+    await unfold('Bobur')
+    expect(offered('Bobur').map((button) => button.textContent)).toEqual([
+      'Ism va login',
+      'Rollar',
+      'Yoqish',
+      'Parolni tiklash',
+    ])
+    expect(offered('Bobur').map((button) => button.dataset.danger)).toEqual([
+      'false',
+      'false',
+      'false',
+      'false',
+    ])
+    // One employee is open at a time, and a second tap folds the row again.
+    expect(offered('Dilnoza')).toHaveLength(0)
+    expect(summary('Dilnoza')).toHaveAttribute('aria-expanded', 'false')
+    await unfold('Bobur')
+    expect(screen.queryByRole('button', { name: 'Rollar' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Boshqaruv' })).toHaveAttribute('href', '/admin')
   })
 
@@ -102,7 +135,8 @@ describe('EmployeesPage: the list', () => {
     api({ [EMPLOYEES]: [200, pageOf([dilnoza])], [ROLES]: [200, { items: [] }] })
     const router = open()
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Tarix' }))
+    await unfold('Dilnoza')
+    fireEvent.click(screen.getByRole('link', { name: 'Tarix' }))
 
     expect(await screen.findByText('history')).toBeInTheDocument()
     expect(router.state.location.state).toBe('employees')
@@ -209,7 +243,8 @@ describe('EmployeesPage: changing an employee', () => {
     })
     open()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Rollar' }))
+    await unfold('Dilnoza')
+    fireEvent.click(screen.getByRole('button', { name: 'Rollar' }))
     const panel = await screen.findByRole('form', { name: 'Rollarni belgilash' })
     expect(await within(panel).findByLabelText('Terimchi')).toBeChecked()
     expect(within(panel).getByLabelText('Kassir')).not.toBeChecked()
@@ -238,7 +273,8 @@ describe('EmployeesPage: changing an employee', () => {
     api({ [EMPLOYEES]: [200, pageOf([bobur])], [ROLES]: [200, { items: [role(retired)] }] })
     open()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Rollar' }))
+    await unfold('Bobur')
+    fireEvent.click(screen.getByRole('button', { name: 'Rollar' }))
 
     expect(await screen.findByText('Faol rol yo‘q. Avval rol yarating.')).toBeInTheDocument()
   })
@@ -253,7 +289,8 @@ describe('EmployeesPage: changing an employee', () => {
     })
     open()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Ism va login' }))
+    await unfold('Dilnoza')
+    fireEvent.click(screen.getByRole('button', { name: 'Ism va login' }))
     const panel = screen.getByRole('form', { name: 'Ism yoki loginni o‘zgartirish' })
     expect(within(panel).getByLabelText('Login')).toHaveValue('dilnoza.kassa')
     fireEvent.change(within(panel).getByLabelText('Xodim ismi'), {
@@ -286,13 +323,17 @@ describe('EmployeesPage: changing an employee', () => {
     })
     open()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'O‘chirish' }))
+    await unfold('Dilnoza')
+    fireEvent.click(screen.getByRole('button', { name: 'O‘chirish' }))
     let panel = screen.getByRole('form', { name: 'Xodimni o‘chirish' })
     expect(within(panel).getByText(/kira olmaydi/)).toBeInTheDocument()
     review(panel, 'Ta’tilda')
     fireEvent.submit(panel)
     await waitFor(() => expect(screen.queryByRole('form')).toBeNull())
 
+    // Back from the change, the row still offers the rest of what can be done.
+    expect(screen.getByRole('button', { name: 'Parolni tiklash' })).toBeInTheDocument()
+    await unfold('Bobur')
     fireEvent.click(screen.getByRole('button', { name: 'Yoqish' }))
     panel = screen.getByRole('form', { name: 'Xodimni yoqish' })
     review(panel, 'Qaytdi')
@@ -324,7 +365,8 @@ describe('EmployeesPage: changing an employee', () => {
     })
     open()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Parolni tiklash' }))
+    await unfold('Dilnoza')
+    fireEvent.click(screen.getByRole('button', { name: 'Parolni tiklash' }))
     const panel = screen.getByRole('form', { name: 'Parolni tiklash' })
     review(panel, 'Parolini unutdi')
     fireEvent.submit(panel)
@@ -349,7 +391,8 @@ describe('EmployeesPage: changing an employee', () => {
     })
     open()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'O‘chirish' }))
+    await unfold('Dilnoza')
+    fireEvent.click(screen.getByRole('button', { name: 'O‘chirish' }))
     const panel = screen.getByRole('form', { name: 'Xodimni o‘chirish' })
     review(panel, 'Sabab')
     fireEvent.submit(panel)
@@ -367,7 +410,8 @@ describe('EmployeesPage: changing an employee', () => {
     })
     open()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Ism va login' }))
+    await unfold('Dilnoza')
+    fireEvent.click(screen.getByRole('button', { name: 'Ism va login' }))
     const panel = screen.getByRole('form', { name: 'Ism yoki loginni o‘zgartirish' })
     fireEvent.change(within(panel).getByLabelText('Login'), { target: { value: 'bobur.ombor' } })
     review(panel, 'Sabab')
@@ -381,7 +425,8 @@ describe('EmployeesPage: changing an employee', () => {
     const calls = api({ [EMPLOYEES]: [200, pageOf([dilnoza])] })
     open()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'O‘chirish' }))
+    await unfold('Dilnoza')
+    fireEvent.click(screen.getByRole('button', { name: 'O‘chirish' }))
     let panel = screen.getByRole('form', { name: 'Xodimni o‘chirish' })
     review(panel, 'Yozib qo‘yilgan sabab')
     fireEvent.click(within(panel).getByRole('button', { name: 'Bekor qilish' }))

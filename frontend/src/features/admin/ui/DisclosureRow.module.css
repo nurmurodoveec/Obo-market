@@ -1,0 +1,102 @@
+.item {
+  min-width: 0;
+}
+
+.item + .item {
+  box-shadow: inset 0 1px 0 var(--color-line);
+}
+
+/* The closed row: everything it says is one button. */
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 12px 10px 16px;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+}
+
+.summary:hover {
+  background: var(--color-chip);
+}
+
+.summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.text {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.text b {
+  color: var(--color-heading);
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.item[data-muted='true'] .text b {
+  color: var(--color-text-muted);
+}
+
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--color-text-muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--color-chip);
+  color: var(--color-text-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.badge[data-kind='accent'] {
+  color: var(--color-link);
+}
+
+.badge[data-kind='danger'] {
+  color: var(--color-danger);
+}
+
+/* The arrow turns down while the row is open. */
+.chevron {
+  display: grid;
+  flex: none;
+  color: var(--color-text-muted);
+  opacity: 0.7;
+  transition: transform 0.2s;
+}
+
+.summary[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+/* What the open row holds, a shade apart from the list around it. */
+.panel {
+  display: grid;
+  gap: 12px;
+  padding: 4px 16px 16px;
+}

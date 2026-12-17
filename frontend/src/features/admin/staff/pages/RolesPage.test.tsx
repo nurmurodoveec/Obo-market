@@ -61,17 +61,24 @@ describe('RolesPage', () => {
     open()
 
     const active = await screen.findByRole('listitem', { name: 'Terimchi' })
-    expect([...active.querySelectorAll('ul li')].map((item) => item.textContent)).toEqual([
-      'Buyurtmani terish',
-      'Mijozni qidirish',
-    ])
-    const off = screen.getByRole('listitem', { name: 'Eski rol' })
-    expect(within(off).getByText('Nofaol')).toBeInTheDocument()
-    expect(within(off).getByText('Ruxsat tanlanmagan')).toBeInTheDocument()
+    const summary = (name: string) => screen.getByRole('button', { name })
+    expect(summary('Terimchi')).toHaveAccessibleDescription('Buyurtmani terish Mijozni qidirish')
+    expect(summary('Eski rol')).toHaveAccessibleDescription('Nofaol Ruxsat tanlanmagan')
+    expect(active).toHaveAttribute('data-muted', 'false')
+    expect(screen.getByRole('listitem', { name: 'Eski rol' })).toHaveAttribute('data-muted', 'true')
+    // Folded, a row offers nothing; unfolded, it offers its form and its history.
+    expect(screen.queryByRole('button', { name: 'Tahrirlash' })).toBeNull()
+    fireEvent.click(summary('Terimchi'))
+    expect(within(active).getByRole('button', { name: 'Tahrirlash' })).toBeInTheDocument()
     expect(within(active).getByRole('link', { name: 'Tarix' })).toHaveAttribute(
       'href',
       `/admin/history/${picker.id}`,
     )
+    // One row is open at a time, and a second tap folds it.
+    fireEvent.click(summary('Eski rol'))
+    expect(within(active).queryByRole('button', { name: 'Tahrirlash' })).toBeNull()
+    fireEvent.click(summary('Eski rol'))
+    expect(screen.queryByRole('button', { name: 'Tahrirlash' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Boshqaruv' })).toHaveAttribute('href', '/admin')
   })
 
@@ -79,7 +86,8 @@ describe('RolesPage', () => {
     api({ [ROLES]: [200, { items: [picker] }] })
     const router = open()
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Tarix' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Terimchi' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Tarix' }))
 
     expect(await screen.findByText('history')).toBeInTheDocument()
     expect(router.state.location.state).toBe('roles')
@@ -132,7 +140,8 @@ describe('RolesPage', () => {
     })
     open()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahrirlash' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Terimchi' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tahrirlash' }))
     const form = screen.getByRole('form', { name: 'Rolni tahrirlash' })
     expect(within(form).getByLabelText('Rol nomi')).toHaveValue('Terimchi')
     expect(within(form).getByLabelText('Buyurtmani terish')).toBeChecked()
@@ -170,7 +179,8 @@ describe('RolesPage', () => {
     })
     open()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahrirlash' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Terimchi' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tahrirlash' }))
     const form = screen.getByRole('form', { name: 'Rolni tahrirlash' })
     review(form, 'Sabab')
     fireEvent.submit(form)
@@ -202,7 +212,8 @@ describe('RolesPage', () => {
     const calls = api({ [ROLES]: [200, { items: [picker] }] })
     open()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahrirlash' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Terimchi' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tahrirlash' }))
     fireEvent.click(screen.getByRole('button', { name: 'Bekor qilish' }))
 
     expect(screen.queryByRole('form')).toBeNull()

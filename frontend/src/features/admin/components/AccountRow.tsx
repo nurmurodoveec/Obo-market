@@ -2,83 +2,107 @@ import { useI18n } from '@/shared/i18n/I18nProvider'
 import type { MessageKey } from '@/shared/i18n/messages'
 import type { Account } from '../model'
 import type { AccountChange } from '../queries'
-import styles from './AccountRow.module.css'
+import { Badge, DisclosureRow } from '../ui/DisclosureRow'
+import shared from '../Workspace.module.css'
 
 interface AccountRowProps {
   account: Account
+  /** Whether this is the row whose actions are shown. */
+  open: boolean
   /** The change waiting for a yes or no, if one was started on this account. */
   asking: AccountChange | null
   /** Whether a confirmed change to this account is on its way. */
   pending: boolean
   /** Why the last change to this account failed, if it did. */
   error: MessageKey | null
+  onToggle: () => void
   onAsk: (change: AccountChange) => void
   onConfirm: () => void
   onCancel: () => void
 }
 
-/** What can be done to an account, in the order the buttons appear. */
+/** What can be done to an account, in the order the actions appear. */
 function changesFor(account: Account): AccountChange[] {
   const wholesale: AccountChange[] =
     account.role === 'CUSTOMER' ? [account.wholesaleApproved ? 'withdraw' : 'grant'] : []
   return [...wholesale, account.enabled ? 'disable' : 'enable', 'reset']
 }
 
-/** One account in the administrator's list, with its changes and their confirmation. */
+/** The changes that take something away; the rest give or restore. */
+const TAKES_AWAY: readonly AccountChange[] = ['withdraw', 'disable']
+
+/**
+ * One account in the administrator's list. Closed, it says who it is and what matters about it;
+ * open, it offers its changes, and each change asks before it is made.
+ */
 export function AccountRow(props: AccountRowProps) {
   const { t } = useI18n()
   const { account, asking, pending, error } = props
-  const titleId = `account-${account.id}`
+  const id = `account-${account.id}`
 
   return (
-    <li className={styles.row} aria-labelledby={titleId} data-disabled={!account.enabled}>
-      <div className={styles.who}>
-        <b id={titleId}>{account.displayName}</b>
-        <span>{account.phone ?? account.login}</span>
-      </div>
-      <ul className={styles.badges}>
-        <li>{t(`admin.role.${account.role}`)}</li>
-        {account.role === 'CUSTOMER' && (
-          <li data-kind={account.wholesaleApproved ? 'wholesale' : undefined}>
-            {t(
-              account.wholesaleApproved
-                ? 'admin.accounts.badge.wholesale'
-                : 'admin.accounts.badge.retail',
-            )}
-          </li>
-        )}
-        {!account.enabled && <li data-kind="disabled">{t('admin.accounts.badge.disabled')}</li>}
-        {account.mustChangePassword && <li>{t('admin.accounts.badge.temporary')}</li>}
-      </ul>
-
+    <DisclosureRow
+      id={id}
+      name={account.displayName}
+      muted={!account.enabled}
+      open={props.open}
+      onToggle={props.onToggle}
+      about={
+        <>
+          {/* The spaces keep the parts apart when they are read out as one description. */}
+          <span>{account.phone ?? account.login}</span>{' '}
+          <Badge>{t(`admin.role.${account.role}`)}</Badge>{' '}
+          {account.role === 'CUSTOMER' && (
+            <>
+              <Badge kind={account.wholesaleApproved ? 'accent' : undefined}>
+                {t(
+                  account.wholesaleApproved
+                    ? 'admin.accounts.badge.wholesale'
+                    : 'admin.accounts.badge.retail',
+                )}
+              </Badge>{' '}
+            </>
+          )}
+          {!account.enabled && (
+            <>
+              <Badge kind="danger">{t('admin.accounts.badge.disabled')}</Badge>{' '}
+            </>
+          )}
+          {account.mustChangePassword && <Badge>{t('admin.accounts.badge.temporary')}</Badge>}
+        </>
+      }
+    >
       {asking ? (
-        <div className={styles.confirm} role="group" aria-labelledby={`${titleId}-question`}>
-          <p id={`${titleId}-question`}>{t(`admin.accounts.confirm.${asking}`)}</p>
-          <button
-            type="button"
-            className={styles.yes}
-            disabled={pending}
-            autoFocus
-            onClick={props.onConfirm}
-          >
-            {pending ? t('auth.submitting') : t('admin.confirm')}
-          </button>
-          <button
-            type="button"
-            className={styles.action}
-            disabled={pending}
-            onClick={props.onCancel}
-          >
-            {t('admin.cancel')}
-          </button>
+        <div className={shared.confirm} role="group" aria-labelledby={`${id}-question`}>
+          <p id={`${id}-question`}>{t(`admin.accounts.confirm.${asking}`)}</p>
+          <div className={shared.actions}>
+            <button
+              type="button"
+              className={shared.primary}
+              disabled={pending}
+              autoFocus
+              onClick={props.onConfirm}
+            >
+              {pending ? t('auth.submitting') : t('admin.confirm')}
+            </button>
+            <button
+              type="button"
+              className={shared.secondary}
+              disabled={pending}
+              onClick={props.onCancel}
+            >
+              {t('admin.cancel')}
+            </button>
+          </div>
         </div>
       ) : (
-        <div className={styles.actions}>
+        <div className={shared.rows}>
           {changesFor(account).map((change) => (
             <button
               key={change}
               type="button"
-              className={styles.action}
+              className={shared.rowAction}
+              data-danger={TAKES_AWAY.includes(change)}
               onClick={() => props.onAsk(change)}
             >
               {t(`admin.accounts.action.${change}`)}
@@ -87,10 +111,10 @@ export function AccountRow(props: AccountRowProps) {
         </div>
       )}
       {error && (
-        <p className={styles.error} role="alert">
+        <p className={shared.error} role="alert">
           {t(error)}
         </p>
       )}
-    </li>
+    </DisclosureRow>
   )
 }

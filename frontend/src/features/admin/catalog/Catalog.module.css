@@ -1,9 +1,4 @@
 /* What the products and categories pages add to the shared workspace styles. */
-.filters {
-  display: grid;
-  gap: 10px;
-}
-
 /* A choice from a list, as a row of its own. */
 .select {
   width: 100%;

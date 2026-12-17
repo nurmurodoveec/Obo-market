@@ -19,7 +19,7 @@ import {
 import { useAccounts, useChangeAccount, useCreateAccount, type AccountChange } from '../queries'
 import { useWorkspace } from '../workspace'
 import { BackLink } from '../ui/BackLink'
-import styles from './AccountsPage.module.css'
+import shared from '../Workspace.module.css'
 
 const oneOf = <T extends string>(values: readonly T[], value: string | null): T | null =>
   values.find((candidate) => candidate === value) ?? null
@@ -57,6 +57,8 @@ export function AccountsPage() {
   const create = useCreateAccount(session)
   const change = useChangeAccount(session)
   const [creating, setCreating] = useState(false)
+  // One account is open at a time: a long list stays a list of names.
+  const [opened, setOpened] = useState<string | null>(null)
   const [asking, setAsking] = useState<{ id: string; change: AccountChange } | null>(null)
   const [failure, setFailure] = useState<{ id: string; message: MessageKey } | null>(null)
   const [handedOut, setHandedOut] = useState<{ name: string; password: string } | null>(null)
@@ -69,6 +71,11 @@ export function AccountsPage() {
     event.preventDefault()
     const query = new FormData(event.currentTarget).get('q')
     show({ query: typeof query === 'string' ? query : '' })
+  }
+  const toggle = (id: string) => {
+    setAsking(null)
+    setFailure(null)
+    setOpened((current) => (current === id ? null : id))
   }
   const confirm = (account: Account, wanted: AccountChange) => {
     setFailure(null)
@@ -88,12 +95,12 @@ export function AccountsPage() {
 
   const page = accounts.data
   return (
-    <div className={styles.page}>
+    <div className={shared.page}>
       <BackLink to="/admin" label={t('admin.title')} toTheSections />
-      <div className={styles.head}>
+      <div className={shared.head}>
         <h1>{t('admin.accounts.title')}</h1>
         {!creating && (
-          <button type="button" className={styles.create} onClick={() => setCreating(true)}>
+          <button type="button" className={shared.primary} onClick={() => setCreating(true)}>
             {t('admin.create.open')}
           </button>
         )}
@@ -129,57 +136,9 @@ export function AccountsPage() {
         />
       )}
 
-      <section className={styles.filters} aria-label={t('admin.accounts.filters')}>
-        <Segmented
-          legend={t('admin.accounts.filter.role')}
-          name="role"
-          value={filter.role ?? 'all'}
-          onChange={(role) => show({ role: role === 'all' ? null : role })}
-          options={[
-            { value: 'all', label: t('admin.accounts.role.all') },
-            { value: 'CUSTOMER', label: t('admin.accounts.role.CUSTOMER') },
-            { value: 'EMPLOYEE', label: t('admin.accounts.role.EMPLOYEE') },
-          ]}
-        />
-        {filter.role === 'CUSTOMER' && (
-          <div className={styles.choice}>
-            <label htmlFor="accounts-type">{t('admin.accounts.filter.type')}</label>
-            <select
-              id="accounts-type"
-              value={filter.customerType ?? 'all'}
-              onChange={(event) =>
-                show({ customerType: oneOf(CUSTOMER_TYPES, event.target.value) })
-              }
-            >
-              <option value="all">{t('admin.accounts.type.all')}</option>
-              {CUSTOMER_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {t(`admin.accounts.type.${type}`)}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        {filter.role && (
-          <div className={styles.choice}>
-            <label htmlFor="accounts-sort">{t('admin.accounts.filter.sort')}</label>
-            <select
-              id="accounts-sort"
-              value={filter.sort}
-              onChange={(event) =>
-                show({ sort: oneOf(ACCOUNT_SORTS, event.target.value) ?? 'NEWEST' })
-              }
-            >
-              {ACCOUNT_SORTS.map((sort) => (
-                <option key={sort} value={sort}>
-                  {t(`admin.accounts.sort.${sort}`)}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+      <section className={shared.filters} aria-label={t('admin.accounts.filters')}>
         {/* Keyed by the query so the field follows the address bar, back button included. */}
-        <form key={filter.query} className={styles.search} role="search" onSubmit={search}>
+        <form key={filter.query} className={shared.search} role="search" onSubmit={search}>
           <label className="visually-hidden" htmlFor="accounts-search">
             {t('admin.accounts.search')}
           </label>
@@ -193,33 +152,85 @@ export function AccountsPage() {
           />
           <button type="submit">{t('search.submit')}</button>
         </form>
+        <Segmented
+          legend={t('admin.accounts.filter.role')}
+          name="role"
+          value={filter.role ?? 'all'}
+          onChange={(role) => show({ role: role === 'all' ? null : role })}
+          options={[
+            { value: 'all', label: t('admin.accounts.role.all') },
+            { value: 'CUSTOMER', label: t('admin.accounts.role.CUSTOMER') },
+            { value: 'EMPLOYEE', label: t('admin.accounts.role.EMPLOYEE') },
+          ]}
+        />
+        {filter.role && (
+          <div className={shared.fields}>
+            {filter.role === 'CUSTOMER' && (
+              <div className={shared.field}>
+                <label htmlFor="accounts-type">{t('admin.accounts.filter.type')}</label>
+                <select
+                  id="accounts-type"
+                  value={filter.customerType ?? 'all'}
+                  onChange={(event) =>
+                    show({ customerType: oneOf(CUSTOMER_TYPES, event.target.value) })
+                  }
+                >
+                  <option value="all">{t('admin.accounts.type.all')}</option>
+                  {CUSTOMER_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {t(`admin.accounts.type.${type}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className={shared.field}>
+              <label htmlFor="accounts-sort">{t('admin.accounts.filter.sort')}</label>
+              <select
+                id="accounts-sort"
+                value={filter.sort}
+                onChange={(event) =>
+                  show({ sort: oneOf(ACCOUNT_SORTS, event.target.value) ?? 'NEWEST' })
+                }
+              >
+                {ACCOUNT_SORTS.map((sort) => (
+                  <option key={sort} value={sort}>
+                    {t(`admin.accounts.sort.${sort}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* A refused change re-reads the list, and the account may no longer match the filter:
           the reason is then said here instead of on a row that is gone. */}
       {failure && !page?.items.some((account) => account.id === failure.id) && (
-        <p className={styles.failure} role="alert">
+        <p className={shared.error} role="alert">
           {t(failure.message)}
         </p>
       )}
       {accounts.isError && !page && <ErrorState onRetry={() => void accounts.refetch()} />}
-      {accounts.isPending && <Skeleton className={styles.loading} />}
+      {accounts.isPending && <Skeleton className={shared.loading} />}
       {page && (
         <>
-          <p className={styles.count} aria-live="polite">
+          <p className={shared.count} aria-live="polite">
             {t('admin.accounts.count', { count: page.pagination.total })}
           </p>
           {page.items.length === 0 ? (
             <EmptyState title={t('admin.accounts.empty')} />
           ) : (
-            <ul className={styles.list}>
+            <ul className={shared.list}>
               {page.items.map((account) => (
                 <AccountRow
                   key={account.id}
                   account={account}
+                  open={opened === account.id}
                   asking={asking?.id === account.id ? asking.change : null}
                   pending={change.isPending && change.variables.account.id === account.id}
                   error={failure?.id === account.id ? failure.message : null}
+                  onToggle={() => toggle(account.id)}
                   onAsk={(wanted) => {
                     setFailure(null)
                     setAsking({ id: account.id, change: wanted })
@@ -231,7 +242,7 @@ export function AccountsPage() {
             </ul>
           )}
           {page.pagination.totalPages > 1 && (
-            <nav className={styles.pagination} aria-label={t('catalog.pagination')}>
+            <nav className={shared.pagination} aria-label={t('catalog.pagination')}>
               <button
                 type="button"
                 disabled={filter.page <= 1}

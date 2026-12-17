@@ -46,20 +46,71 @@ describe('CategoriesPage', () => {
 
     const shown = await screen.findByRole('listitem', { name: 'Shokolad' })
     expect(screen.getByRole('link', { name: 'Boshqaruv' })).toHaveAttribute('href', '/admin')
-    expect(within(shown).getByText('Tartib: 10 · mahsulotlar: 2')).toBeInTheDocument()
-    expect(within(shown).queryByText('Yashirin')).toBeNull()
+    // Folded, a row says what the category is; what can be done with it comes with a tap.
+    const summary = (name: string) => screen.getByRole('button', { name })
+    expect(summary('Shokolad')).toHaveAccessibleDescription('Tartib: 10 · mahsulotlar: 2')
+    expect(summary('Mavsumiy')).toHaveAccessibleDescription('Tartib: 20 · mahsulotlar: 0 Yashirin')
+    expect(shown).toHaveAttribute('data-muted', 'false')
+    expect(screen.queryByRole('button', { name: 'Tahrirlash' })).toBeNull()
+
+    fireEvent.click(summary('Shokolad'))
     expect(within(shown).getByRole('link', { name: 'Mahsulotlarini ko‘rish' })).toHaveAttribute(
       'href',
       `/admin/products?category=${chocolate.id}`,
     )
+    expect(within(shown).getByRole('button', { name: 'Tahrirlash' })).toBeInTheDocument()
     // a category with products can only be hidden
     expect(within(shown).queryByRole('button', { name: 'O‘chirish' })).toBeNull()
 
     const hidden = screen.getByRole('listitem', { name: 'Mavsumiy' })
-    expect(within(hidden).getByText('Yashirin')).toBeInTheDocument()
-    expect(within(hidden).getByText('Tartib: 20 · mahsulotlar: 0')).toBeInTheDocument()
+    expect(hidden).toHaveAttribute('data-muted', 'true')
+    fireEvent.click(summary('Mavsumiy'))
     expect(within(hidden).queryByRole('link', { name: 'Mahsulotlarini ko‘rish' })).toBeNull()
-    expect(within(hidden).getByRole('button', { name: 'O‘chirish' })).toBeInTheDocument()
+    expect(within(hidden).getByRole('button', { name: 'O‘chirish' })).toHaveAttribute(
+      'data-danger',
+      'true',
+    )
+    // One row is open at a time.
+    expect(within(shown).queryByRole('button', { name: 'Tahrirlash' })).toBeNull()
+    expect(summary('Shokolad')).toHaveAttribute('aria-expanded', 'false')
+    // A second tap folds the row again.
+    fireEvent.click(summary('Mavsumiy'))
+    expect(summary('Mavsumiy')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('button', { name: 'O‘chirish' })).toBeNull()
+  })
+
+  it('ends what was begun in a row when the row is folded', async () => {
+    const calls = api({ [CATEGORIES]: [200, { items: [chocolate, seasonal] }] })
+    open()
+
+    const row = await screen.findByRole('listitem', { name: 'Mavsumiy' })
+    const summary = within(row).getByRole('button', { name: 'Mavsumiy' })
+    fireEvent.click(summary)
+    fireEvent.click(within(row).getByRole('button', { name: 'O‘chirish' }))
+    expect(within(row).getByText('“Mavsumiy” kategoriyasi o‘chirilsinmi?')).toBeInTheDocument()
+    fireEvent.click(summary)
+    fireEvent.click(summary)
+    expect(within(row).queryByText('“Mavsumiy” kategoriyasi o‘chirilsinmi?')).toBeNull()
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Tahrirlash' }))
+    expect(within(row).getByRole('form')).toBeInTheDocument()
+    // Opening another row folds this one, and its form with it.
+    fireEvent.click(screen.getByRole('button', { name: 'Shokolad' }))
+    expect(screen.queryByRole('form')).toBeNull()
+    fireEvent.click(summary)
+    expect(within(row).getByRole('button', { name: 'Tahrirlash' })).toBeInTheDocument()
+    expect(changes(calls)).toEqual([])
+  })
+
+  it('keeps the form for a new category when a row is unfolded', async () => {
+    api({ [CATEGORIES]: [200, { items: [chocolate] }] })
+    open()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Kategoriya qo‘shish' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Shokolad' }))
+
+    expect(screen.getByRole('form', { name: 'Yangi kategoriya' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tahrirlash' })).toBeInTheDocument()
   })
 
   it('creates a category after the last one, shown in the shop', async () => {
@@ -123,6 +174,7 @@ describe('CategoriesPage', () => {
     open()
 
     const row = await screen.findByRole('listitem', { name: 'Shokolad' })
+    fireEvent.click(within(row).getByRole('button', { name: 'Shokolad' }))
     fireEvent.click(within(row).getByRole('button', { name: 'Tahrirlash' }))
     const form = screen.getByRole('form', { name: 'Kategoriyani tahrirlash' })
     expect(within(form).getByLabelText('Nomi — o‘zbekcha (lotin)')).toHaveValue('Shokolad')
@@ -157,6 +209,7 @@ describe('CategoriesPage', () => {
     open()
 
     const row = await screen.findByRole('listitem', { name: 'Шоколад' })
+    fireEvent.click(within(row).getByRole('button', { name: 'Шоколад' }))
     fireEvent.click(within(row).getByRole('button', { name: 'Tahrirlash' }))
     expect(screen.getByLabelText('Nomi — o‘zbekcha (lotin)')).not.toBeRequired()
   })
@@ -169,6 +222,7 @@ describe('CategoriesPage', () => {
     open()
 
     const row = await screen.findByRole('listitem', { name: 'Shokolad' })
+    fireEvent.click(within(row).getByRole('button', { name: 'Shokolad' }))
     fireEvent.click(within(row).getByRole('button', { name: 'Tahrirlash' }))
     fireEvent.click(screen.getByRole('button', { name: 'Saqlash' }))
 
@@ -187,6 +241,7 @@ describe('CategoriesPage', () => {
     open()
 
     const row = await screen.findByRole('listitem', { name: 'Shokolad' })
+    fireEvent.click(within(row).getByRole('button', { name: 'Shokolad' }))
     fireEvent.click(within(row).getByRole('button', { name: 'Tahrirlash' }))
     fireEvent.click(screen.getByRole('button', { name: 'Saqlash' }))
 
@@ -206,6 +261,7 @@ describe('CategoriesPage', () => {
     open()
 
     const row = await screen.findByRole('listitem', { name: 'Mavsumiy' })
+    fireEvent.click(within(row).getByRole('button', { name: 'Mavsumiy' }))
     fireEvent.click(within(row).getByRole('button', { name: 'O‘chirish' }))
     expect(within(row).getByText('“Mavsumiy” kategoriyasi o‘chirilsinmi?')).toBeInTheDocument()
     expect(changes(calls)).toEqual([])
@@ -231,6 +287,7 @@ describe('CategoriesPage', () => {
     open()
 
     const row = await screen.findByRole('listitem', { name: 'Mavsumiy' })
+    fireEvent.click(within(row).getByRole('button', { name: 'Mavsumiy' }))
     fireEvent.click(within(row).getByRole('button', { name: 'O‘chirish' }))
     fireEvent.click(within(row).getByRole('button', { name: 'Ha, o‘chirish' }))
 

@@ -15,7 +15,7 @@ export function readReview(data: FormData): Review {
 export function ReviewFields({ id }: { id: string }) {
   const { t } = useI18n()
   return (
-    <>
+    <div className={styles.fields}>
       <div className={styles.field}>
         <label htmlFor={`${id}-reason`}>{t('admin.review.reason')}</label>
         <textarea
@@ -33,6 +33,6 @@ export function ReviewFields({ id }: { id: string }) {
         <input type="checkbox" name="confirmed" required />
         <span>{t('admin.review.confirm')}</span>
       </label>
-    </>
+    </div>
   )
 }

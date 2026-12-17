@@ -46,11 +46,7 @@ export function EmployeePanel(props: EmployeePanelProps) {
   }
 
   return (
-    <form
-      className={`${styles.form} ${styles.panel}`}
-      onSubmit={submit}
-      aria-labelledby={`${id}-title`}
-    >
+    <form className={styles.form} onSubmit={submit} aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>{t(`admin.employees.panel.${kind}`)}</h3>
       {kind === 'profile' && (
         <div className={styles.fields}>

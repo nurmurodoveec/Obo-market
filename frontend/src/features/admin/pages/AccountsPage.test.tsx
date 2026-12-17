@@ -44,6 +44,14 @@ function open(path: string, signedIn = administrator) {
   )
 }
 const row = (name: string) => screen.getByRole('listitem', { name })
+/** The closed row itself: the button that says who the account is and unfolds its changes. */
+const summary = (name: string) => screen.getByRole('button', { name })
+const unfold = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }))
+/** What an unfolded row offers, in order. */
+const offered = (name: string) =>
+  within(row(name))
+    .getAllByRole('button')
+    .filter((button) => button !== summary(name))
 const lastList = (calls: Array<{ method: string; path: string }>) =>
   calls.filter((call) => call.method === 'GET').at(-1)?.path
 
@@ -56,35 +64,99 @@ describe('AccountsPage: the list', () => {
 
     expect(await screen.findByText('Hisoblar: 3')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Boshqaruv' })).toHaveAttribute('href', '/admin')
-    expect(within(row('Aziz Karimov')).getByText('+998901234567')).toBeInTheDocument()
-    expect(
-      [...row('Aziz Karimov').querySelectorAll('ul li')].map((badge) => badge.textContent),
-    ).toEqual(['Mijoz', 'Chakana'])
-    expect(
-      [...row('Baraka savdo').querySelectorAll('ul li')].map((badge) => badge.textContent),
-    ).toEqual(['Mijoz', 'Ulgurji'])
-    expect(within(row('Dilnoza')).getByText('dilnoza.kassa')).toBeInTheDocument()
-    expect([...row('Dilnoza').querySelectorAll('ul li')].map((badge) => badge.textContent)).toEqual(
-      ['Xodim', 'O‘chirilgan', 'Vaqtinchalik parol'],
+    // A closed row says who it is and what matters about it, and nothing else.
+    expect(summary('Aziz Karimov')).toHaveAccessibleDescription('+998901234567 Mijoz Chakana')
+    expect(summary('Baraka savdo')).toHaveAccessibleDescription('+998935550011 Mijoz Ulgurji')
+    expect(summary('Dilnoza')).toHaveAccessibleDescription(
+      'dilnoza.kassa Xodim O‘chirilgan Vaqtinchalik parol',
     )
+    expect(row('Dilnoza')).toHaveAttribute('data-muted', 'true')
+    expect(row('Aziz Karimov')).toHaveAttribute('data-muted', 'false')
+    expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: 'Parolni tiklash' })).toBeNull()
   })
 
   it('offers each account only the changes that make sense for it', async () => {
     api({ [ACCOUNTS]: [200, pageOf([aziz, wholesaler, blocked])] })
     open('/admin/accounts')
 
-    await screen.findByText('Hisoblar: 3')
-    const offered = (name: string) =>
-      within(row(name))
-        .getAllByRole('button')
-        .map((button) => button.textContent)
-    expect(offered('Aziz Karimov')).toEqual(['Ulgurji narx berish', 'O‘chirish', 'Parolni tiklash'])
-    expect(offered('Baraka savdo')).toEqual([
+    await unfold('Aziz Karimov')
+    expect(offered('Aziz Karimov').map((button) => button.textContent)).toEqual([
+      'Ulgurji narx berish',
+      'O‘chirish',
+      'Parolni tiklash',
+    ])
+    await unfold('Baraka savdo')
+    expect(offered('Baraka savdo').map((button) => button.textContent)).toEqual([
       'Ulgurji narxni olish',
       'O‘chirish',
       'Parolni tiklash',
     ])
-    expect(offered('Dilnoza')).toEqual(['Yoqish', 'Parolni tiklash'])
+    // What takes something away is told apart from what gives or restores.
+    expect(offered('Baraka savdo').map((button) => button.dataset.danger)).toEqual([
+      'true',
+      'true',
+      'false',
+    ])
+    await unfold('Dilnoza')
+    expect(offered('Dilnoza').map((button) => button.textContent)).toEqual([
+      'Yoqish',
+      'Parolni tiklash',
+    ])
+    expect(offered('Dilnoza').map((button) => button.dataset.danger)).toEqual(['false', 'false'])
+  })
+
+  it('keeps one account open at a time, and folds it on a second tap', async () => {
+    api({ [ACCOUNTS]: [200, pageOf([aziz, wholesaler])] })
+    open('/admin/accounts')
+
+    await unfold('Aziz Karimov')
+    expect(summary('Aziz Karimov')).toHaveAttribute('aria-expanded', 'true')
+    const panel = document.getElementById(summary('Aziz Karimov').getAttribute('aria-controls')!)
+    expect(panel).toContainElement(screen.getByRole('button', { name: 'Parolni tiklash' }))
+
+    await unfold('Baraka savdo')
+    expect(summary('Aziz Karimov')).toHaveAttribute('aria-expanded', 'false')
+    expect(summary('Aziz Karimov')).not.toHaveAttribute('aria-controls')
+    expect(offered('Aziz Karimov')).toHaveLength(0)
+    expect(offered('Baraka savdo')).toHaveLength(3)
+
+    await unfold('Baraka savdo')
+    expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Parolni tiklash' })).toBeNull()
+  })
+
+  it('drops a question that was open when the row is folded', async () => {
+    const calls = api({ [ACCOUNTS]: [200, pageOf([aziz])] })
+    open('/admin/accounts')
+
+    await unfold('Aziz Karimov')
+    fireEvent.click(screen.getByRole('button', { name: 'O‘chirish' }))
+    expect(screen.getByText(/Hisob o‘chirilsinmi\?/)).toBeInTheDocument()
+    await unfold('Aziz Karimov')
+    await unfold('Aziz Karimov')
+
+    expect(screen.queryByText(/Hisob o‘chirilsinmi\?/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'O‘chirish' })).toBeInTheDocument()
+    expect(calls.filter((call) => call.method !== 'GET')).toHaveLength(0)
+  })
+
+  it('offers only the choices that fit who is listed', async () => {
+    api({ [ACCOUNTS]: [200, pageOf([aziz])] })
+    const router = open('/admin/accounts')
+
+    await screen.findByText('Hisoblar: 1')
+    // Everybody: nothing to choose yet.
+    expect(screen.queryByLabelText('Mijoz turi')).toBeNull()
+    expect(screen.queryByLabelText('Tartib')).toBeNull()
+
+    await router.navigate('/admin/accounts?role=EMPLOYEE')
+    expect(await screen.findByLabelText('Tartib')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Mijoz turi')).toBeNull()
+
+    await router.navigate('/admin/accounts?role=CUSTOMER')
+    expect(await screen.findByLabelText('Mijoz turi')).toBeInTheDocument()
+    expect(screen.getByLabelText('Tartib')).toBeInTheDocument()
   })
 
   it('asks the API for what the address bar says', async () => {
@@ -170,7 +242,8 @@ describe('AccountsPage: changing an account', () => {
     const calls = api({ [ACCOUNTS]: [200, pageOf([aziz])] })
     open('/admin/accounts')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'O‘chirish' }))
+    await unfold('Aziz Karimov')
+    fireEvent.click(screen.getByRole('button', { name: 'O‘chirish' }))
 
     expect(within(row('Aziz Karimov')).getByText(/Hisob o‘chirilsinmi\?/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'O‘chirish' })).toBeNull()
@@ -193,7 +266,8 @@ describe('AccountsPage: changing an account', () => {
     })
     open('/admin/accounts')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Ulgurji narx berish' }))
+    await unfold('Aziz Karimov')
+    fireEvent.click(screen.getByRole('button', { name: 'Ulgurji narx berish' }))
     fireEvent.click(screen.getByRole('button', { name: 'Tasdiqlash' }))
 
     expect(await screen.findByRole('button', { name: 'Ulgurji narxni olish' })).toBeInTheDocument()
@@ -211,7 +285,8 @@ describe('AccountsPage: changing an account', () => {
     })
     open('/admin/accounts')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Ulgurji narxni olish' }))
+    await unfold('Baraka savdo')
+    fireEvent.click(screen.getByRole('button', { name: 'Ulgurji narxni olish' }))
     fireEvent.click(screen.getByRole('button', { name: 'Tasdiqlash' }))
 
     await waitFor(() =>
@@ -232,7 +307,8 @@ describe('AccountsPage: changing an account', () => {
     })
     open('/admin/accounts')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Ulgurji narx berish' }))
+    await unfold('Aziz Karimov')
+    fireEvent.click(screen.getByRole('button', { name: 'Ulgurji narx berish' }))
     fireEvent.click(screen.getByRole('button', { name: 'Tasdiqlash' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Hisob shu orada o‘zgardi.')
@@ -251,7 +327,8 @@ describe('AccountsPage: changing an account', () => {
     })
     open('/admin/accounts?role=CUSTOMER&type=RETAIL')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Ulgurji narx berish' }))
+    await unfold('Aziz Karimov')
+    fireEvent.click(screen.getByRole('button', { name: 'Ulgurji narx berish' }))
     fireEvent.click(screen.getByRole('button', { name: 'Tasdiqlash' }))
 
     expect(await screen.findByText('Bunday hisob topilmadi.')).toBeInTheDocument()
@@ -269,7 +346,8 @@ describe('AccountsPage: changing an account', () => {
     })
     open('/admin/accounts')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'O‘chirish' }))
+    await unfold('Aziz Karimov')
+    fireEvent.click(screen.getByRole('button', { name: 'O‘chirish' }))
     fireEvent.click(screen.getByRole('button', { name: 'Tasdiqlash' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Yoqish' }))
     expect(screen.getByText(/Hisob yoqilsinmi\?/)).toBeInTheDocument()
@@ -302,7 +380,8 @@ describe('AccountsPage: changing an account', () => {
     })
     open('/admin/accounts')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Parolni tiklash' }))
+    await unfold('Aziz Karimov')
+    fireEvent.click(screen.getByRole('button', { name: 'Parolni tiklash' }))
     fireEvent.click(screen.getByRole('button', { name: 'Tasdiqlash' }))
 
     const notice = await screen.findByRole('region', { name: 'Vaqtinchalik parol' })

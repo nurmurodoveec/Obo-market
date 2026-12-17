@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { Fragment, useState, type FormEvent } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/shared/i18n/I18nProvider'
 import type { MessageKey } from '@/shared/i18n/messages'
@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
 import { TemporaryPassword } from '../../components/TemporaryPassword'
 import { isOutOfDate, staffErrorMessage } from '../../errors'
 import { BackLink } from '../../ui/BackLink'
+import { Badge, DisclosureRow } from '../../ui/DisclosureRow'
 import { useWorkspace } from '../../workspace'
 import { EmployeePanel, type PanelKind } from '../components/EmployeePanel'
 import { readReview, ReviewFields } from '../components/ReviewFields'
@@ -30,7 +31,8 @@ export function EmployeesPage() {
   const query = (params.get('q') ?? '').trim().slice(0, 100)
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
   const employees = useEmployees(query, page, administrator)
-  const [open, setOpen] = useState<{ id: string; kind: PanelKind } | null>(null)
+  // One employee is open at a time; `kind` is the change being made to them, once one is chosen.
+  const [open, setOpen] = useState<{ id: string; kind: PanelKind | null } | null>(null)
   // Roles are needed only once somebody is about to be given some.
   const roles = useRoles(administrator && open?.kind === 'roles')
   const create = useCreateEmployee(session)
@@ -53,9 +55,14 @@ export function EmployeesPage() {
     const text = new FormData(event.currentTarget).get('q')
     show({ q: typeof text === 'string' ? text : '' })
   }
+  /** Back from a change to the employee's list of changes. */
   const closePanel = () => {
     change.reset()
-    setOpen(null)
+    setOpen((current) => current && { id: current.id, kind: null })
+  }
+  const toggle = (id: string) => {
+    change.reset()
+    setOpen((current) => (current?.id === id ? null : { id, kind: null }))
   }
   const createEmployee = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -187,41 +194,38 @@ export function EmployeesPage() {
           ) : (
             <ul className={styles.list}>
               {list.items.map((employee) => (
-                <li
+                <DisclosureRow
                   key={employee.id}
-                  className={styles.card}
-                  aria-labelledby={`employee-${employee.id}-name`}
-                  data-muted={!employee.enabled}
+                  id={`employee-${employee.id}`}
+                  name={employee.displayName}
+                  muted={!employee.enabled}
+                  open={open?.id === employee.id}
+                  onToggle={() => toggle(employee.id)}
+                  about={
+                    <>
+                      {/* The spaces keep the parts apart when they are read out together. */}
+                      <span>{employee.login}</span>{' '}
+                      {employee.roles.length === 0 && <span>{t('admin.employees.noRoles')}</span>}
+                      {employee.roles.map((role) => (
+                        <Fragment key={role.id}>
+                          <Badge kind={role.active ? undefined : 'danger'}>
+                            {role.name}
+                            {!role.active && ` · ${t('admin.roles.inactive')}`}
+                          </Badge>{' '}
+                        </Fragment>
+                      ))}{' '}
+                      {!employee.enabled && (
+                        <>
+                          <Badge kind="danger">{t('admin.accounts.badge.disabled')}</Badge>{' '}
+                        </>
+                      )}
+                      {employee.mustChangePassword && (
+                        <Badge>{t('admin.accounts.badge.temporary')}</Badge>
+                      )}
+                    </>
+                  }
                 >
-                  <div className={styles.cardHead}>
-                    <div className={styles.who}>
-                      <b id={`employee-${employee.id}-name`}>{employee.displayName}</b>
-                      <span>{employee.login}</span>
-                    </div>
-                    <Link
-                      to={`/admin/history/${employee.id}`}
-                      state="employees"
-                      className={styles.link}
-                    >
-                      {t('admin.history')}
-                    </Link>
-                  </div>
-                  <ul className={styles.badges}>
-                    {employee.roles.length === 0 && (
-                      <li data-kind="none">{t('admin.employees.noRoles')}</li>
-                    )}
-                    {employee.roles.map((role) => (
-                      <li key={role.id} data-kind={role.active ? undefined : 'off'}>
-                        {role.name}
-                        {!role.active && ` · ${t('admin.roles.inactive')}`}
-                      </li>
-                    ))}
-                    {!employee.enabled && (
-                      <li data-kind="off">{t('admin.accounts.badge.disabled')}</li>
-                    )}
-                    {employee.mustChangePassword && <li>{t('admin.accounts.badge.temporary')}</li>}
-                  </ul>
-                  {open?.id === employee.id ? (
+                  {open?.id === employee.id && open.kind ? (
                     <EmployeePanel
                       employee={employee}
                       kind={open.kind}
@@ -253,12 +257,13 @@ export function EmployeesPage() {
                       }}
                     />
                   ) : (
-                    <div className={styles.actions}>
+                    <div className={styles.rows}>
                       {kindsFor(employee).map((kind) => (
                         <button
                           key={kind}
                           type="button"
-                          className={styles.secondary}
+                          className={styles.rowAction}
+                          data-danger={kind === 'disable'}
                           onClick={() => {
                             change.reset()
                             setNotice(null)
@@ -268,9 +273,16 @@ export function EmployeesPage() {
                           {t(`admin.employees.action.${kind}`)}
                         </button>
                       ))}
+                      <Link
+                        to={`/admin/history/${employee.id}`}
+                        state="employees"
+                        className={styles.rowAction}
+                      >
+                        {t('admin.history')}
+                      </Link>
                     </div>
                   )}
-                </li>
+                </DisclosureRow>
               ))}
             </ul>
           )}
