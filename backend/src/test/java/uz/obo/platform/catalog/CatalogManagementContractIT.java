@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -18,6 +19,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -25,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import uz.obo.platform.testing.ApiResults;
 import uz.obo.platform.testing.CatalogFixture;
 import uz.obo.platform.testing.IdentityFixture;
+import uz.obo.platform.testing.Pictures;
 
 /**
  * Every kind of answer catalog management gives, and every request these tests send, is checked
@@ -43,6 +47,13 @@ class CatalogManagementContractIT {
   private static final String PRODUCTS = "/api/admin/products";
   private static final String CATEGORIES = "/api/admin/categories";
   private static final String EMPLOYEE_TOKEN = "e".repeat(43);
+  private static final Path MEDIA = temporaryDirectory();
+
+  /** Product photos are stored for real, in a directory of this test's own. */
+  @DynamicPropertySource
+  static void installation(DynamicPropertyRegistry registry) {
+    registry.add("OBO_MEDIA_LOCAL_ROOT", MEDIA::toString);
+  }
 
   @Autowired MockMvcTester mvc;
   @Autowired JdbcClient jdbc;
@@ -167,6 +178,30 @@ class CatalogManagementContractIT {
   }
 
   @Test
+  void aProductsPicture() {
+    String upload =
+        "{\"filename\":\"photo.jpg\",\"contentBase64\":\"%s\",\"version\":1}"
+            .formatted(Pictures.base64(Pictures.jpeg(60, 40)));
+    String address = PRODUCTS + "/" + typeA + "/image";
+
+    MvcTestResult uploaded = send(mvc.post().uri(address), upload);
+    assertThat(uploaded).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.post().uri(address), upload)).hasStatus(409).matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.post().uri(PRODUCTS + "/" + UUID.randomUUID() + "/image"), upload))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+    assertThat(send(mvc.post().uri(address), upload.replace("photo.jpg", "photo.gif")))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+
+    String photo = JsonPath.read(ApiResults.body(uploaded), "$.product.imageUrl");
+    assertThat(mvc.get().uri(photo)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(mvc.get().uri("/api/media/0f0e0d0c-0b0a-4908-8706-050403020100.webp"))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  @Test
   void categories() {
     assertThat(get(CATEGORIES)).hasStatusOk().matches(MATCHES_CONTRACT);
   }
@@ -259,6 +294,16 @@ class CatalogManagementContractIT {
             .exchange();
     identity.sync();
     return result;
+  }
+
+  private static Path temporaryDirectory() {
+    try {
+      Path directory = Files.createTempDirectory("obo-contract-photos");
+      directory.toFile().deleteOnExit();
+      return directory;
+    } catch (IOException failure) {
+      throw new IllegalStateException(failure);
+    }
   }
 
   /** The contract lives at the repository root so the frontend and other clients share it. */

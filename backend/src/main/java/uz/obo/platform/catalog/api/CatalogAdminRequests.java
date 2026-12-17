@@ -36,6 +36,9 @@ final class CatalogAdminRequests {
   private static final int MAX_CATEGORY_NAME_LENGTH = 200;
   private static final int MAX_DESCRIPTION_LENGTH = 4000;
   private static final int MAX_SEARCH_LENGTH = 200;
+  private static final int MAX_FILENAME_LENGTH = 160;
+  // Five mebibytes in base64.
+  private static final int MAX_IMAGE_BASE64_LENGTH = 6_990_508;
 
   private static final Pattern MONEY = Pattern.compile("[1-9][0-9]{0,18}");
   private static final Pattern CONTROL_CHARACTER = Pattern.compile("[\\u0000-\\u001f\\u007f]");
@@ -124,6 +127,26 @@ final class CatalogAdminRequests {
     Fields fields = Fields.of(body, with(CATEGORY_REQUIRED, VERSION), CATEGORY_OPTIONAL);
     CategoryDraft draft = category(fields);
     return new CategoryChange(draft, version(fields));
+  }
+
+  /**
+   * An uploaded picture with the version of the product it is for.
+   *
+   * @param contentBase64 the file in base64; what it must decode to is checked where it is stored
+   */
+  record ImageUpload(String filename, String contentBase64, int version) {}
+
+  static ImageUpload imageUpload(Map<String, Object> body) {
+    Fields fields = Fields.exactly(body, "filename", "contentBase64", VERSION);
+    String filename = fields.text("filename");
+    String content = fields.text("contentBase64");
+    if (filename.isEmpty()
+        || filename.length() > MAX_FILENAME_LENGTH
+        || content.isEmpty()
+        || content.length() > MAX_IMAGE_BASE64_LENGTH) {
+      throw invalid();
+    }
+    return new ImageUpload(filename, content, version(fields));
   }
 
   /** The body of a deletion: the version of the record the administrator was looking at. */

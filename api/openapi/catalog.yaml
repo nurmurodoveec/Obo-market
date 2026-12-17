@@ -232,6 +232,72 @@ paths:
         '404': { $ref: '#/components/responses/ManagementError' }
         '409': { $ref: '#/components/responses/ManagementError' }
         '415': { $ref: '#/components/responses/ManagementError' }
+  /api/admin/products/{id}/image:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: replaceProductImage
+      summary: Give a product a new picture
+      description: >
+        Takes a JPEG, PNG or WebP file of up to 5 MiB and 40 megapixels (the body may be up to
+        8 MiB). What kind of picture it is is decided from its bytes; the file name only has to
+        end in `.jpg`, `.jpeg`, `.png` or `.webp`. The picture is turned the way its camera was
+        held, scaled down to fit 2000 by 2000 pixels, never enlarged, and stored re-encoded as
+        WebP under a new address: nothing of the uploaded file itself is kept. The product's
+        version goes up by one. The picture it had stays available at its old address.
+
+
+        At most two uploads are worked on at once; another is answered `429 MEDIA_BUSY` and may
+        simply be sent again.
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImageUpload' }
+      responses:
+        '200':
+          description: The product as it is now, with the new picture's address.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [product]
+                properties:
+                  product: { $ref: '#/components/schemas/ManagedProduct' }
+        '400': { $ref: '#/components/responses/ManagementError' }
+        '401': { $ref: '#/components/responses/ManagementError' }
+        '403': { $ref: '#/components/responses/ManagementError' }
+        '404': { $ref: '#/components/responses/ManagementError' }
+        '409': { $ref: '#/components/responses/ManagementError' }
+        '413': { $ref: '#/components/responses/ManagementError' }
+        '415': { $ref: '#/components/responses/ManagementError' }
+        '429': { $ref: '#/components/responses/ManagementError' }
+        '503': { $ref: '#/components/responses/ManagementError' }
+  /api/media/{key}:
+    get:
+      operationId: getProductPhoto
+      summary: A product photo, for anyone
+      description: >
+        The address in a product's `imageUrl`. A photo never changes under its key, so the answer
+        may be kept for good (`Cache-Control: public, max-age=31536000, immutable`).
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string, maxLength: 80 }, description: 'A random id and `.webp`.' }
+      responses:
+        '200':
+          description: The picture.
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503':
+          description: '`MEDIA_UNAVAILABLE`: there is no image storage, or it cannot be read right now.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /api/admin/categories:
     get:
       operationId: listManagedCategories
@@ -337,13 +403,16 @@ components:
     ManagementError:
       description: >
         400 `INVALID_REQUEST`, `UZ_NAME_REQUIRED` (something new, or a change of names, without the
-        Uzbek Latin name) or `CATEGORY_NOT_FOUND` (the product's category does not exist);
+        Uzbek Latin name), `CATEGORY_NOT_FOUND` (the product's category does not exist),
+        `INVALID_IMAGE` (not a JPEG, PNG or WebP picture within the limits) or `INVALID_UPLOAD`
+        (the file name or its base64 is not acceptable);
         401 `UNAUTHENTICATED`; 403 `FORBIDDEN` (not the administrator), `PASSWORD_CHANGE_REQUIRED`,
         `ORIGIN_INVALID` or `CSRF_INVALID`; 404 `NOT_FOUND`; 409 `VERSION_CONFLICT` (reload and
         decide again), `CATALOG_CONFLICT` (the SKU is taken), `CATALOG_REFERENCE_CONFLICT` (a
         linked record changed meanwhile), `CATALOG_BUSY` (retry), `OVERRIDE_INCOMPATIBLE`,
         `PRODUCT_ARCHIVE_REQUIRED`, `PRODUCT_IN_USE` or `CATEGORY_IN_USE`; 413 `REQUEST_TOO_LARGE`;
-        415 `UNSUPPORTED_MEDIA_TYPE`.
+        415 `UNSUPPORTED_MEDIA_TYPE`; 429 `MEDIA_BUSY` (send the picture again);
+        503 `MEDIA_UNAVAILABLE` (no image storage, or it cannot be written right now).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -578,6 +647,14 @@ components:
         nameEn: { type: string, maxLength: 200, nullable: true, description: 'Left out: kept. `null`: cleared.' }
         sortOrder: { type: integer, minimum: 0, maximum: 2147483647 }
         active: { type: boolean }
+    ImageUpload:
+      type: object
+      additionalProperties: false
+      required: [filename, contentBase64, version]
+      properties:
+        filename: { type: string, minLength: 1, maxLength: 160, description: 'The file''s name on the uploader''s device, without a path.' }
+        contentBase64: { type: string, minLength: 1, maxLength: 6990508, description: 'The file in canonical base64 (standard alphabet, padded).' }
+        version: { type: integer, minimum: 1, maximum: 2147483647, description: The version of the product the picture is for. }
     Deletion:
       type: object
       additionalProperties: false

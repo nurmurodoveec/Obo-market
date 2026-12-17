@@ -209,6 +209,61 @@ class JdbcCatalogAdministration implements CatalogAdministration {
   }
 
   @Override
+  public ManagedProduct replaceImage(
+      UUID id,
+      int expectedVersion,
+      String photoUrl,
+      String mimeType,
+      int sizeBytes,
+      UUID administratorId,
+      Instant now) {
+    ManagedProduct before = product(id).orElseThrow(JdbcCatalogAdministration::missing);
+    if (before.version() != expectedVersion) {
+      throw changed();
+    }
+    int updated =
+        jdbc.sql(
+                """
+                UPDATE products SET image_url = :url, version = version + 1, updated_at = :now
+                WHERE id = :id AND version = :version
+                """)
+            .param("id", id)
+            .param("version", expectedVersion)
+            .param("url", photoUrl)
+            .param("now", Timestamp.from(now))
+            .update();
+    if (updated != 1) {
+      throw changed();
+    }
+    // A product has one picture, in the first place; the next upload takes that place over.
+    jdbc.sql(
+            """
+            INSERT INTO product_images (product_id, url, mime_type, size_bytes, sort_order,
+                created_at)
+            VALUES (:id, :url, :mimeType, :sizeBytes, 0, :now)
+            ON CONFLICT (product_id, sort_order)
+            DO UPDATE SET url = EXCLUDED.url, mime_type = EXCLUDED.mime_type,
+                size_bytes = EXCLUDED.size_bytes
+            """)
+        .param("id", id)
+        .param("url", photoUrl)
+        .param("mimeType", mimeType)
+        .param("sizeBytes", sizeBytes)
+        .param("now", Timestamp.from(now))
+        .update();
+    ManagedProduct saved = product(id).orElseThrow();
+    audit(administratorId, "CATALOG_IMAGE_REPLACED", id, pictureOf(before), pictureOf(saved), now);
+    return saved;
+  }
+
+  private static Map<String, Object> pictureOf(ManagedProduct product) {
+    Map<String, Object> described = new LinkedHashMap<>();
+    described.put("imageUrl", product.imageUrl());
+    described.put("version", product.version());
+    return described;
+  }
+
+  @Override
   public void deleteProduct(UUID id, int expectedVersion, UUID administratorId, Instant now) {
     // Holding the row keeps orders and personal prices from attaching to it while it is checked.
     jdbc.sql("SELECT id FROM products WHERE id = :id FOR UPDATE")

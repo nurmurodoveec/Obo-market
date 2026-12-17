@@ -21,6 +21,8 @@ import uz.obo.platform.common.transaction.ConstraintViolations;
 import uz.obo.platform.common.transaction.SnapshotTransactions;
 import uz.obo.platform.identity.application.AuthenticatedSession;
 import uz.obo.platform.identity.application.StaffAccessService;
+import uz.obo.platform.media.application.ProductPhotos;
+import uz.obo.platform.media.application.ProductPhotos.StoredPhoto;
 
 /**
  * The administrator keeping the catalog: products with their packaging and both price lists, and
@@ -35,16 +37,19 @@ public class CatalogManagementService {
 
   private final CatalogAdministration catalog;
   private final StaffAccessService staff;
+  private final ProductPhotos photos;
   private final SnapshotTransactions transactions;
   private final Clock clock;
 
   CatalogManagementService(
       CatalogAdministration catalog,
       StaffAccessService staff,
+      ProductPhotos photos,
       SnapshotTransactions transactions,
       Clock clock) {
     this.catalog = catalog;
     this.staff = staff;
+    this.photos = photos;
     this.transactions = transactions;
     this.clock = clock;
   }
@@ -96,6 +101,45 @@ public class CatalogManagementService {
           catalog.deleteProduct(id, expectedVersion, administrator, clock.instant());
           return id;
         });
+  }
+
+  /**
+   * Gives a product a new picture. The upload is checked and re-encoded before the product is
+   * touched; if the product then turns out to have changed, the stored photo is removed again.
+   *
+   * @param filename the name the file had on the administrator's device
+   * @param contentBase64 the file, in base64
+   * @throws ApplicationException {@code NOT_FOUND}; {@code VERSION_CONFLICT}; {@code
+   *     INVALID_IMAGE}; {@code INVALID_UPLOAD}; {@code MEDIA_BUSY}; {@code MEDIA_UNAVAILABLE}
+   */
+  public ManagedProduct replaceImage(
+      AuthenticatedSession session,
+      UUID id,
+      String filename,
+      String contentBase64,
+      int expectedVersion) {
+    // Decoding a picture is the expensive part: nobody but the administrator gets that far.
+    asAdministrator(session, administrator -> administrator);
+    StoredPhoto photo = photos.store(filename, contentBase64);
+    try {
+      return asAdministrator(
+          session,
+          administrator ->
+              catalog.replaceImage(
+                  id,
+                  expectedVersion,
+                  photo.url(),
+                  photo.mimeType(),
+                  photo.sizeBytes(),
+                  administrator,
+                  clock.instant()));
+    } catch (ApplicationException refused) {
+      // Every answer of the application here is given instead of a commit, so nothing refers to
+      // the photo. After any other failure (the database gone mid-commit, say) the change may
+      // have been saved: the photo is then left where it is.
+      photos.discard(photo);
+      throw refused;
+    }
   }
 
   /** Every category in the shop's order, shown or hidden. */

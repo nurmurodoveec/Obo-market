@@ -54,9 +54,9 @@ Modules, in migration order (endpoint counts are from the current system):
 | `settings` | Shop settings, exports, notifications, audit log | 7 |
 | `common` | Shared kernel: error model, money, sale units, phone numbers, tokens, pagination | — |
 
-Built so far: `catalog` (read side, and the administrator's products and categories), `identity` (sign-in, registration, own profile, account management by the administrator, staff roles and permissions), `ordering` (context, quote, order
+Built so far: `catalog` (read side, and the administrator's products with their picture, and categories), `identity` (sign-in, registration, own profile, account management by the administrator, staff roles and permissions), `ordering` (context, quote, order
 submission, guest look-up, the customer's payment step and order history), the part of `payment` that knows the
-active payment QR and serves its verified image, and `media` (reading stored image files).
+active payment QR and serves its verified image, and `media` (product photos: taking an upload in, re-encoding it as WebP, storing and serving it).
 
 ### Signed-in requests
 
