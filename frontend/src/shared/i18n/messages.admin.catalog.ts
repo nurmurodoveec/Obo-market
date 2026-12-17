@@ -61,6 +61,24 @@ export const adminCatalogUz = {
   'admin.product.price.BLOCK': 'Blok narxi, so‘m',
   'admin.product.price.PIECE': 'Dona narxi, so‘m (ixtiyoriy)',
   'admin.product.pieceComes': 'Bir dona {amount} so‘mga tushadi.',
+  'admin.product.image.title': 'Rasm',
+  'admin.product.image.none': 'Bu mahsulotda hali rasm yo‘q.',
+  'admin.product.image.hint':
+    'JPEG, PNG yoki WebP, 5 MB gacha. Rasm o‘zi kichraytiriladi va to‘g‘rilanadi.',
+  'admin.product.image.choose': 'Rasm tanlash',
+  'admin.product.image.replace': 'Rasmni almashtirish',
+  'admin.product.image.uploading': 'Yuklanmoqda…',
+  'admin.product.image.done': 'Rasm yangilandi.',
+  'admin.product.image.alt': '{name} — joriy rasm',
+  'admin.product.image.problem.type': 'Faqat JPEG, PNG yoki WebP fayl tanlang.',
+  'admin.product.image.problem.size': 'Fayl 5 MB dan katta bo‘lmasin.',
+  'admin.product.image.problem.unreadable': 'Faylni o‘qib bo‘lmadi. Qayta tanlab ko‘ring.',
+  'admin.catalog.error.INVALID_IMAGE':
+    'Bu fayl yaroqli rasm emas yoki juda katta. JPEG, PNG yoki WebP yuboring: 5 MB va 40 megapikselgacha.',
+  'admin.catalog.error.MEDIA_BUSY':
+    'Hozir boshqa rasmlar ishlanmoqda. Bir ozdan keyin qayta yuboring.',
+  'admin.catalog.error.MEDIA_UNAVAILABLE':
+    'Rasm ombori hozir ishlamayapti. Keyinroq urinib ko‘ring.',
   'admin.product.delete': 'Butunlay o‘chirish',
   'admin.product.deleteHint':
     'Faqat arxivdagi, hech qachon buyurtma qilinmagan va shaxsiy narxi yo‘q mahsulot o‘chiriladi. Qolganlari arxivda qoladi.',
@@ -180,6 +198,23 @@ export const adminCatalogUzc: AdminCatalogMessages = {
   'admin.product.price.BLOCK': 'Блок нархи, сўм',
   'admin.product.price.PIECE': 'Дона нархи, сўм (ихтиёрий)',
   'admin.product.pieceComes': 'Бир дона {amount} сўмга тушади.',
+  'admin.product.image.title': 'Расм',
+  'admin.product.image.none': 'Бу маҳсулотда ҳали расм йўқ.',
+  'admin.product.image.hint':
+    'JPEG, PNG ёки WebP, 5 МБ гача. Расм ўзи кичрайтирилади ва тўғриланади.',
+  'admin.product.image.choose': 'Расм танлаш',
+  'admin.product.image.replace': 'Расмни алмаштириш',
+  'admin.product.image.uploading': 'Юкланмоқда…',
+  'admin.product.image.done': 'Расм янгиланди.',
+  'admin.product.image.alt': '{name} — жорий расм',
+  'admin.product.image.problem.type': 'Фақат JPEG, PNG ёки WebP файл танланг.',
+  'admin.product.image.problem.size': 'Файл 5 МБ дан катта бўлмасин.',
+  'admin.product.image.problem.unreadable': 'Файлни ўқиб бўлмади. Қайта танлаб кўринг.',
+  'admin.catalog.error.INVALID_IMAGE':
+    'Бу файл яроқли расм эмас ёки жуда катта. JPEG, PNG ёки WebP юборинг: 5 МБ ва 40 мегапикселгача.',
+  'admin.catalog.error.MEDIA_BUSY':
+    'Ҳозир бошқа расмлар ишланмоқда. Бир оздан кейин қайта юборинг.',
+  'admin.catalog.error.MEDIA_UNAVAILABLE': 'Расм омбори ҳозир ишламаяпти. Кейинроқ уриниб кўринг.',
   'admin.product.delete': 'Бутунлай ўчириш',
   'admin.product.deleteHint':
     'Фақат архивдаги, ҳеч қачон буюртма қилинмаган ва шахсий нархи йўқ маҳсулот ўчирилади. Қолганлари архивда қолади.',
@@ -298,6 +333,23 @@ export const adminCatalogRu: AdminCatalogMessages = {
   'admin.product.price.BLOCK': 'Цена блока, сум',
   'admin.product.price.PIECE': 'Цена штуки, сум (необязательно)',
   'admin.product.pieceComes': 'Одна штука выходит в {amount} сум.',
+  'admin.product.image.title': 'Фото',
+  'admin.product.image.none': 'У этого товара пока нет фото.',
+  'admin.product.image.hint':
+    'JPEG, PNG или WebP, до 5 МБ. Фото само уменьшается и поворачивается как надо.',
+  'admin.product.image.choose': 'Выбрать фото',
+  'admin.product.image.replace': 'Заменить фото',
+  'admin.product.image.uploading': 'Загружается…',
+  'admin.product.image.done': 'Фото обновлено.',
+  'admin.product.image.alt': '{name} — текущее фото',
+  'admin.product.image.problem.type': 'Выберите файл JPEG, PNG или WebP.',
+  'admin.product.image.problem.size': 'Файл не должен быть больше 5 МБ.',
+  'admin.product.image.problem.unreadable': 'Не удалось прочитать файл. Выберите его ещё раз.',
+  'admin.catalog.error.INVALID_IMAGE':
+    'Этот файл не является изображением или слишком велик. Отправьте JPEG, PNG или WebP: до 5 МБ и 40 мегапикселей.',
+  'admin.catalog.error.MEDIA_BUSY':
+    'Сейчас обрабатываются другие фото. Отправьте ещё раз чуть позже.',
+  'admin.catalog.error.MEDIA_UNAVAILABLE': 'Хранилище фото сейчас недоступно. Попробуйте позже.',
   'admin.product.delete': 'Удалить навсегда',
   'admin.product.deleteHint':
     'Удаляется только товар из архива, который ни разу не заказывали и у которого нет личных цен. Остальные остаются в архиве.',
@@ -415,6 +467,24 @@ export const adminCatalogEn: AdminCatalogMessages = {
   'admin.product.price.BLOCK': 'Price of a block, UZS',
   'admin.product.price.PIECE': 'Price of a piece, UZS (optional)',
   'admin.product.pieceComes': 'One piece comes to {amount} UZS.',
+  'admin.product.image.title': 'Picture',
+  'admin.product.image.none': 'This product has no picture yet.',
+  'admin.product.image.hint':
+    'JPEG, PNG or WebP, up to 5 MB. The picture is scaled down and turned upright for you.',
+  'admin.product.image.choose': 'Choose a picture',
+  'admin.product.image.replace': 'Replace the picture',
+  'admin.product.image.uploading': 'Uploading…',
+  'admin.product.image.done': 'The picture has been updated.',
+  'admin.product.image.alt': '{name} — current picture',
+  'admin.product.image.problem.type': 'Choose a JPEG, PNG or WebP file.',
+  'admin.product.image.problem.size': 'The file must not be larger than 5 MB.',
+  'admin.product.image.problem.unreadable': 'The file could not be read. Choose it again.',
+  'admin.catalog.error.INVALID_IMAGE':
+    'This file is not a valid picture or is too large. Send a JPEG, PNG or WebP: up to 5 MB and 40 megapixels.',
+  'admin.catalog.error.MEDIA_BUSY':
+    'Other pictures are being worked on right now. Send it again in a moment.',
+  'admin.catalog.error.MEDIA_UNAVAILABLE':
+    'Picture storage is not available right now. Try again later.',
   'admin.product.delete': 'Delete for good',
   'admin.product.deleteHint':
     'Only an archived product that was never ordered and has no personal prices can be deleted. The rest stay archived.',

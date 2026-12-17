@@ -576,6 +576,275 @@ describe('ProductEditPage — deleting', () => {
   })
 })
 
+describe('ProductEditPage — the picture', () => {
+  const IMAGE = `POST ${one(wafers.id)}/image`
+  const photo = '/api/media/0f8fad5b-d9cb-469f-a165-70867728950e.webp'
+  const withPhoto = { ...wafers, version: 5, imageUrl: photo }
+  const file = (name: string, content: BlobPart = 'picture bytes') =>
+    new File([content], name, { type: 'image/jpeg' })
+  const choose = (label: string, chosen: File) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { files: [chosen] } })
+
+  it('says there is none yet, without a frame, and shows the one there is', async () => {
+    api({
+      [CATEGORIES]: both,
+      [`GET ${one(wafers.id)}`]: [200, { item: wafers }],
+      [`GET ${one(bar.id)}`]: [200, { item: bar }],
+    })
+    open(`/admin/products/${wafers.id}`)
+    await screen.findByRole('form')
+
+    const section = screen.getByRole('region', { name: 'Rasm' })
+    expect(within(section).getByText('Bu mahsulotda hali rasm yo‘q.')).toBeInTheDocument()
+    expect(section.querySelector('img')).toBeNull()
+    expect(within(section).getByLabelText('Rasm tanlash')).toHaveAttribute(
+      'accept',
+      'image/jpeg,image/png,image/webp',
+    )
+  })
+
+  it('shows the picture a product has and offers to replace it', async () => {
+    api({ [CATEGORIES]: both, [`GET ${one(bar.id)}`]: [200, { item: bar }] })
+    open(`/admin/products/${bar.id}`)
+    await screen.findByRole('form')
+
+    expect(screen.getByRole('img', { name: 'Batonchik — joriy rasm' })).toHaveAttribute(
+      'src',
+      bar.imageUrl,
+    )
+    expect(screen.getByLabelText('Rasmni almashtirish')).toBeInTheDocument()
+  })
+
+  it('uploads the chosen file on the version shown and shows the new picture', async () => {
+    const calls = api({
+      [CATEGORIES]: both,
+      [`GET ${one(wafers.id)}`]: [200, { item: wafers }],
+      [IMAGE]: [200, { product: withPhoto }],
+    })
+    open(`/admin/products/${wafers.id}`)
+    await screen.findByRole('form')
+
+    choose('Rasm tanlash', file('IMG_2041.JPEG'))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Rasm yangilandi.')
+    expect(screen.getByRole('img', { name: 'Vafli — joriy rasm' })).toHaveAttribute('src', photo)
+    expect(screen.getByLabelText('Rasmni almashtirish')).toBeEnabled()
+    expect(changes(calls)).toEqual([
+      {
+        method: 'POST',
+        path: `${one(wafers.id)}/image`,
+        csrf: CSRF,
+        // the file's own name stays on the device; only what kind of file it is goes along
+        body: { filename: 'photo.jpeg', contentBase64: btoa('picture bytes'), version: 4 },
+      },
+    ])
+  })
+
+  it('keeps what is typed in the form and saves it on the version the upload led to', async () => {
+    const calls = api({
+      [CATEGORIES]: both,
+      [`GET ${one(wafers.id)}`]: [200, { item: wafers }],
+      [IMAGE]: [200, { product: withPhoto }],
+      [`PATCH ${one(wafers.id)}`]: [200, { item: { ...withPhoto, version: 6 } }],
+    })
+    open(`/admin/products/${wafers.id}`)
+    await screen.findByRole('form')
+
+    type('Nomi — o‘zbekcha (lotin)', 'Yangi nom')
+    choose('Rasm tanlash', file('a.png'))
+    await screen.findByRole('status')
+
+    expect(screen.getByLabelText('Nomi — o‘zbekcha (lotin)')).toHaveValue('Yangi nom')
+    fireEvent.click(screen.getByRole('button', { name: 'Saqlash' }))
+    await screen.findByText(/^list/)
+    expect(changes(calls)[1]?.body).toMatchObject({ version: 5, nameUz: 'Yangi nom' })
+  })
+
+  it('uploads the next picture on the version the first one led to', async () => {
+    const calls = api({
+      [CATEGORIES]: both,
+      [`GET ${one(wafers.id)}`]: [200, { item: wafers }],
+      [IMAGE]: [
+        [200, { product: withPhoto }],
+        [200, { product: { ...withPhoto, version: 6 } }],
+      ],
+    })
+    open(`/admin/products/${wafers.id}`)
+    await screen.findByRole('form')
+
+    choose('Rasm tanlash', file('a.webp'))
+    await screen.findByRole('status')
+    choose('Rasmni almashtirish', file('b.jpg'))
+
+    await waitFor(() => expect(changes(calls)).toHaveLength(2))
+    expect(changes(calls).map((call) => call.body)).toMatchObject([
+      { filename: 'photo.webp', version: 4 },
+      { filename: 'photo.jpg', version: 5 },
+    ])
+  })
+
+  it('does not send a file that is not a picture, is empty or is over five megabytes', async () => {
+    const calls = api({ [CATEGORIES]: both, [`GET ${one(wafers.id)}`]: [200, { item: wafers }] })
+    open(`/admin/products/${wafers.id}`)
+    await screen.findByRole('form')
+
+    choose('Rasm tanlash', file('animation.gif'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Faqat JPEG, PNG yoki WebP fayl tanlang.',
+    )
+    choose('Rasm tanlash', file('photo.jpg.exe'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Faqat JPEG, PNG yoki WebP fayl tanlang.')
+
+    choose('Rasm tanlash', file('empty.jpg', ''))
+    expect(screen.getByRole('alert')).toHaveTextContent('Fayl 5 MB dan katta bo‘lmasin.')
+    choose('Rasm tanlash', file('big.jpg', new Uint8Array(5 * 1024 * 1024 + 1)))
+    expect(screen.getByRole('alert')).toHaveTextContent('Fayl 5 MB dan katta bo‘lmasin.')
+
+    expect(changes(calls)).toEqual([])
+  })
+
+  it('sends a file of exactly five megabytes', async () => {
+    const calls = api({
+      [CATEGORIES]: both,
+      [`GET ${one(wafers.id)}`]: [200, { item: wafers }],
+      [IMAGE]: [200, { product: withPhoto }],
+    })
+    open(`/admin/products/${wafers.id}`)
+    await screen.findByRole('form')
+
+    choose('Rasm tanlash', file('big.jpg', new Uint8Array(5 * 1024 * 1024)))
+
+    expect(await screen.findByRole('status', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(changes(calls)).toHaveLength(1)
+  })
+
+  it('says why the API refused a picture and leaves the old one', async () => {
+    api({
+      [CATEGORIES]: both,
+      [`GET ${one(bar.id)}`]: [200, { item: bar }],
+      [`POST ${one(bar.id)}/image`]: failure(400, 'INVALID_IMAGE'),
+    })
+    open(`/admin/products/${bar.id}`)
+    await screen.findByRole('form')
+
+    choose('Rasmni almashtirish', file('broken.jpg'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('yaroqli rasm emas yoki juda katta')
+    expect(screen.getByRole('img', { name: 'Batonchik — joriy rasm' })).toHaveAttribute(
+      'src',
+      bar.imageUrl,
+    )
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByLabelText('Rasmni almashtirish')).toBeEnabled()
+  })
+
+  it('lets the same file be chosen again after it was refused', async () => {
+    api({ [CATEGORIES]: both, [`GET ${one(wafers.id)}`]: [200, { item: wafers }] })
+    open(`/admin/products/${wafers.id}`)
+    await screen.findByRole('form')
+    const input = screen.getByLabelText<HTMLInputElement>('Rasm tanlash')
+    const emptied = vi.spyOn(input, 'value', 'set')
+
+    choose('Rasm tanlash', file('notes.gif'))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Faqat JPEG, PNG yoki WebP fayl tanlang.')
+    // a browser says nothing when the file it already holds is picked once more
+    expect(emptied).toHaveBeenCalledWith('')
+  })
+
+  it('sends the picture again by itself when the API was busy with others', async () => {
+    const calls = api({
+      [CATEGORIES]: both,
+      [`GET ${one(wafers.id)}`]: [200, { item: wafers }],
+      [IMAGE]: [
+        failure(429, 'MEDIA_BUSY'),
+        failure(429, 'MEDIA_BUSY'),
+        [200, { product: withPhoto }],
+      ],
+    })
+    open(`/admin/products/${wafers.id}`)
+    await screen.findByRole('form')
+
+    choose('Rasm tanlash', file('a.jpg'))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Rasm yangilandi.')
+    expect(changes(calls)).toHaveLength(3)
+  })
+
+  it('gives up after three busy answers and says so', async () => {
+    const calls = api({
+      [CATEGORIES]: both,
+      [`GET ${one(wafers.id)}`]: [200, { item: wafers }],
+      [IMAGE]: failure(429, 'MEDIA_BUSY'),
+    })
+    open(`/admin/products/${wafers.id}`)
+    await screen.findByRole('form')
+
+    choose('Rasm tanlash', file('a.jpg'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('boshqa rasmlar ishlanmoqda')
+    expect(changes(calls)).toHaveLength(3)
+  })
+
+  it('does not send again what the API refused for another reason', async () => {
+    const calls = api({
+      [CATEGORIES]: both,
+      [`GET ${one(wafers.id)}`]: [200, { item: wafers }],
+      [IMAGE]: failure(503, 'MEDIA_UNAVAILABLE'),
+    })
+    open(`/admin/products/${wafers.id}`)
+    await screen.findByRole('form')
+
+    choose('Rasm tanlash', file('a.jpg'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Rasm ombori hozir ishlamayapti')
+    expect(changes(calls)).toHaveLength(1)
+  })
+
+  it('starts over on the new version when the product was changed meanwhile', async () => {
+    api({
+      [CATEGORIES]: both,
+      [`GET ${one(wafers.id)}`]: [
+        [200, { item: wafers }],
+        [200, { item: { ...wafers, version: 9, nameUz: 'Vafli (yangi)' } }],
+      ],
+      [IMAGE]: failure(409, 'VERSION_CONFLICT'),
+    })
+    open(`/admin/products/${wafers.id}`)
+    await screen.findByRole('form')
+
+    type('Nomi — o‘zbekcha (lotin)', 'Mening nomim')
+    choose('Rasm tanlash', file('a.jpg'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('boshqa joyda o‘zgartirilgan')
+    await waitFor(() =>
+      expect(screen.getByLabelText('Nomi — o‘zbekcha (lotin)')).toHaveValue('Vafli (yangi)'),
+    )
+  })
+
+  it('goes back to the list when the product was deleted meanwhile', async () => {
+    api({
+      [CATEGORIES]: both,
+      [`GET ${one(wafers.id)}`]: [200, { item: wafers }],
+      [IMAGE]: failure(404, 'NOT_FOUND'),
+    })
+    open(`/admin/products/${wafers.id}`)
+    await screen.findByRole('form')
+
+    choose('Rasm tanlash', file('a.jpg'))
+
+    expect(await screen.findByText(/^list/)).toHaveTextContent('"kind":"gone"')
+  })
+
+  it('has no picture section for a product that is not saved yet', async () => {
+    api({ [CATEGORIES]: both })
+    open('/admin/products/new')
+    await screen.findByRole('form')
+
+    expect(screen.queryByRole('region', { name: 'Rasm' })).toBeNull()
+  })
+})
+
 describe('ProductEditPage — who may open it', () => {
   it('asks the API nothing for an employee and sends them home', async () => {
     const calls = api({})

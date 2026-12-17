@@ -77,6 +77,10 @@ const CATALOG_MESSAGE_BY_CODE: Record<string, MessageKey> = {
   CATEGORY_IN_USE: 'admin.catalog.error.CATEGORY_IN_USE',
   INVALID_REQUEST: 'admin.catalog.error.INVALID_REQUEST',
   REQUEST_TOO_LARGE: 'admin.catalog.error.INVALID_REQUEST',
+  INVALID_IMAGE: 'admin.catalog.error.INVALID_IMAGE',
+  INVALID_UPLOAD: 'admin.catalog.error.INVALID_IMAGE',
+  MEDIA_BUSY: 'admin.catalog.error.MEDIA_BUSY',
+  MEDIA_UNAVAILABLE: 'admin.catalog.error.MEDIA_UNAVAILABLE',
   FORBIDDEN: 'admin.error.FORBIDDEN',
 }
 
