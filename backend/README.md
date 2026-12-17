@@ -6,8 +6,8 @@ One Spring Boot application, split into business modules. The structure and its 
 [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); the order in which modules replace the running
 system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
-**Status:** implemented and tested: the public catalog (4 endpoints), catalog management for the
-administrator (9 endpoints: products and categories), identity (sign-in, session,
+**Status:** implemented and tested: the public catalog (4 endpoints) and product photos (1), catalog
+management for the administrator (10 endpoints: products with their picture, and categories), identity (sign-in, session,
 sign-out, registration, password change, own profile, the administrator's five account
 endpoints, and the twelve endpoints of staff roles and permissions) and the start of ordering
 (checkout context, cart quote, order submission, guest order look-up, and the six endpoints of a
@@ -61,6 +61,7 @@ Health for containers and load balancers: `GET /actuator/health`.
 | `Argon2PasswordHasherTest` | Password hashes made by the running system verify here |
 | `CatalogApiIT`, `AuthApiIT`, `AccountApiIT`, `CheckoutApiIT` | The APIs end to end against PostgreSQL |
 | `CatalogManagementApiIT` | The administrator's products and categories end to end: every rule of the bodies, versions, the audit log |
+| `ProductImageApiIT`, `PhotoEncodingTest`, `ProductPhotosTest` | A product's picture: what is accepted, how it is re-encoded and stored, what is kept when something fails |
 | `RetryingTest` | Transactions the database refused for colliding are run again, five times at most |
 | `*ContractIT` | Real responses match the files in [../api/openapi](../api/openapi) |
 
@@ -88,7 +89,7 @@ src/main/java/uz/obo/platform
 │   ├── domain              CartItem, Fulfillment, Buyer, StoredQuote, OrderReceipt ... plain Java
 │   └── infrastructure      JPA entities, order SQL, request limiter
 ├── payment                 the shop's payment QR: whether it is on, and its verified image
-├── media                   stored images, read from a directory (ImageStore)
+├── media                   product photos: taken in, re-encoded as WebP, stored in a directory, served
 ├── identity                accounts and sign-in sessions
 │   ├── api                 AuthController, SessionInterceptor (origin, session and CSRF checks)
 │   ├── application         AuthService, @RequireSession, AuthSettings
@@ -186,9 +187,61 @@ from 16 were. A client should repeat a read that is answered `CATALOG_BUSY`.
 An archived product may have been stored without prices (the database asks for them only while a
 product is on sale). The API shows it with empty price lists; saving it needs prices like any other.
 
-Not ported yet: uploading a product image, the spreadsheet import, personal prices, and the
+Not ported yet: the spreadsheet import, personal prices, and the
 customer-priced catalog reads under `/api/catalog`. The running system can also let employees with
 catalog permissions in (its `v5` switch, off in production); here it is the administrator only.
+
+## Product photos
+
+`POST /api/admin/products/{id}/image` gives a product a new picture; `GET /api/media/{key}` serves
+it to anyone. Both are at the running system's addresses, with its body
+(`{filename, contentBase64, version}`), answers, limits and error codes.
+
+What happens to an upload (`media.application.ProductPhotos`, `catalog.application.
+CatalogManagementService.replaceImage`):
+
+1. The session is checked in a transaction of its own, so nobody but the administrator makes the
+   server decode a picture.
+2. At most two uploads are worked on at once; a third is answered `429 MEDIA_BUSY`.
+3. The file name must end in `.jpg`, `.jpeg`, `.png` or `.webp`; the base64 must be the one
+   canonical spelling of a file of at most 5 MiB.
+4. `ImageIoPhotoEncoder` decides from the bytes what the picture is, refuses anything over 40
+   megapixels before decoding it, refuses a decoder warning (a truncated file) and an animation,
+   scales the picture down to fit 2000 × 2000 without ever enlarging it, turns it the way the
+   camera was held (EXIF orientation of a JPEG), and encodes it as lossy WebP at quality 85.
+   Nothing of the uploaded file itself is kept.
+5. The WebP is written under a new random key (`<uuid>.webp`), readable by the application's user
+   only, and never written over.
+6. In one transaction the product gets the new address and its version goes up, `product_images`
+   keeps the one picture, and the audit log gets `CATALOG_IMAGE_REPLACED`.
+7. If the application refuses that step (the product changed, is gone, the session ended), the new
+   file is removed. After any other failure the change may have been saved, so the file stays.
+
+A replaced picture's file is not deleted: its address was handed out with "keep for good" caching.
+
+The JDK reads and writes neither WebP; `com.github.usefulness:webp-imageio` adds both to ImageIO
+and carries libwebp as native code for Linux (glibc), macOS and Windows. It brings
+`kotlin-stdlib` with it. The Docker image (`eclipse-temurin:21-jre`) is glibc-based and works; an
+Alpine (musl) image would not.
+
+Differences from the running system, which uses sharp/libvips:
+
+| Case | Running system | This backend |
+|---|---|---|
+| CMYK JPEG | Converted | `400 INVALID_IMAGE` (the JDK's JPEG reader does not decode it) |
+| Orientation note in a PNG or WebP | Applied | Ignored; only a JPEG's is applied |
+| Scaling filter | Lanczos | Halving, then bicubic: same size, pixels differ slightly |
+| JPEG or PNG over 24 megapixels | Decoded whole | Decoded at every second pixel, to bound memory |
+| Image storage on S3 | Supported | Not ported; production stores in a local directory |
+
+Memory: an upload of a 40-megapixel WebP is decoded whole. By arithmetic (two copies of 40 million
+pixels at four bytes each; not measured) that is roughly 300 MB of heap for a moment; two uploads at
+once are the most the application takes on.
+
+Measured on the packaged application: a 12-megapixel phone JPEG held sideways (677 KiB) was stored
+as an upright 1500 × 2000 WebP of 19 KiB and served with `Cache-Control: public, max-age=31536000,
+immutable`; of six uploads sent at once on one version one was stored, one got
+`409 VERSION_CONFLICT` and four `429 MEDIA_BUSY`, and exactly one new file was left on disk.
 
 ## Sign-in: shared with the running system
 

@@ -39,6 +39,22 @@ public interface CatalogAdministration {
       UUID id, ProductDraft draft, int expectedVersion, UUID administratorId, Instant now);
 
   /**
+   * Makes a stored photo the product's picture, in place of the one it had.
+   *
+   * @param photoUrl the address the shop serves the photo at
+   * @throws uz.obo.platform.common.error.ApplicationException {@code NOT_FOUND}; {@code
+   *     VERSION_CONFLICT}
+   */
+  ManagedProduct replaceImage(
+      UUID id,
+      int expectedVersion,
+      String photoUrl,
+      String mimeType,
+      int sizeBytes,
+      UUID administratorId,
+      Instant now);
+
+  /**
    * Removes a product for good. Only an archived product that was never ordered and has no personal
    * prices can go; anything else stays archived.
    *

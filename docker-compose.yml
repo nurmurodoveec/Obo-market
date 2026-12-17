@@ -29,6 +29,10 @@ services:
       OBO_DB_PASSWORD: obo
       # Where the browser opens the shop in this stack; sign-in accepts changes only from here.
       OBO_APP_ORIGIN: http://localhost:8081
+      # Uploaded product photos; kept in a volume so they survive a rebuild.
+      OBO_MEDIA_LOCAL_ROOT: /var/lib/obo/media
+    volumes:
+      - media:/var/lib/obo/media
     depends_on:
       db:
         condition: service_healthy
@@ -44,3 +48,4 @@ services:
 
 volumes:
   db-data:
+  media:

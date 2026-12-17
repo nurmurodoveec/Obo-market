@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import uz.obo.platform.catalog.api.CatalogAdminRequests.ImageUpload;
 import uz.obo.platform.catalog.api.CatalogAdminRequests.ProductChange;
 import uz.obo.platform.catalog.api.CatalogAdminRequests.ProductListing;
 import uz.obo.platform.catalog.application.CatalogManagementService;
@@ -35,6 +36,9 @@ class AdminProductController {
 
   /** Room for two descriptions of four thousand characters in any script. */
   private static final long MAX_PRODUCT_BYTES = 64 * 1024;
+
+  /** A picture of five mebibytes in base64, with room for the rest of the body. */
+  private static final long MAX_IMAGE_BODY_BYTES = 8 * 1024 * 1024;
 
   private final CatalogManagementService catalog;
 
@@ -103,6 +107,27 @@ class AdminProductController {
     UUID productId = CatalogParams.uuid(id);
     catalog.deleteProduct(session, productId, CatalogAdminRequests.deletion(body));
     return CatalogAdminResponses.Done.OK;
+  }
+
+  /**
+   * Replaces the product's picture with an uploaded JPEG, PNG or WebP, which is stored re-encoded
+   * as WebP.
+   */
+  @PostMapping("/{id}/image")
+  @MaxBody(MAX_IMAGE_BODY_BYTES)
+  @RequireAdministrator
+  CatalogAdminResponses.Uploaded image(
+      AuthenticatedSession session,
+      @PathVariable String id,
+      @RequestBody Map<String, Object> body,
+      @RequestParam MultiValueMap<String, String> query) {
+    QueryParams.of(query);
+    UUID productId = CatalogParams.uuid(id);
+    ImageUpload upload = CatalogAdminRequests.imageUpload(body);
+    return new CatalogAdminResponses.Uploaded(
+        CatalogAdminResponses.Product.of(
+            catalog.replaceImage(
+                session, productId, upload.filename(), upload.contentBase64(), upload.version())));
   }
 
   private static ItemResponse<CatalogAdminResponses.Product> item(ManagedProduct product) {

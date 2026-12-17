@@ -20,6 +20,9 @@ final class CatalogAdminResponses {
 
   private CatalogAdminResponses() {}
 
+  /** The answer to an uploaded picture: the product as it is now. */
+  record Uploaded(Product product) {}
+
   /** The answer to a deletion. */
   record Done(boolean ok) {
     static final Done OK = new Done(true);

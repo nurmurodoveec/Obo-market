@@ -2,10 +2,12 @@ package uz.obo.platform.media;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static uz.obo.platform.testing.Failures.assertFailsWith;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -17,6 +19,7 @@ import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
 import uz.obo.platform.media.application.ImageStore;
 import uz.obo.platform.media.application.MediaSettings;
+import uz.obo.platform.media.application.WritableImageStore;
 
 /** Images as files in one directory. */
 class LocalImageStoreTest {
@@ -96,6 +99,93 @@ class LocalImageStoreTest {
   }
 
   /** The store as the application builds it; its class is internal to the media module. */
+  @Test
+  void writesANewImageThatOnlyItsOwnerMayRead() throws IOException {
+    WritableImageStore writable = (WritableImageStore) store;
+
+    writable.write(KEY, new byte[] {4, 5, 6});
+
+    assertThat(Files.readAllBytes(root.resolve(KEY))).isEqualTo(new byte[] {4, 5, 6});
+    assertThat(store.read(KEY)).hasValue(new byte[] {4, 5, 6});
+    assertThat(writable.isConfigured()).isTrue();
+    if (root.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+      assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(root.resolve(KEY))))
+          .isEqualTo("rw-------");
+    }
+  }
+
+  @Test
+  void neverWritesOverAnImage() throws IOException {
+    WritableImageStore writable = (WritableImageStore) store;
+    writable.write(KEY, new byte[] {1});
+
+    assertFailsWith(ErrorCode.MEDIA_UNAVAILABLE, () -> writable.write(KEY, new byte[] {2}));
+    assertThat(Files.readAllBytes(root.resolve(KEY))).isEqualTo(new byte[] {1});
+  }
+
+  @Test
+  void doesNotWriteThroughALinkWaitingUnderTheKey() throws IOException {
+    WritableImageStore writable = (WritableImageStore) store;
+    Path outside = root.resolveSibling("target-" + root.getFileName());
+    Files.createSymbolicLink(root.resolve(KEY), outside);
+
+    assertFailsWith(ErrorCode.MEDIA_UNAVAILABLE, () -> writable.write(KEY, new byte[] {7}));
+    assertThat(outside).doesNotExist();
+  }
+
+  @Test
+  void refusesToWriteAnEmptyOrOversizedImageOrUnderAnotherName() {
+    WritableImageStore writable = (WritableImageStore) store;
+
+    assertThatThrownBy(() -> writable.write(KEY, new byte[0]))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> writable.write(KEY, null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> writable.write(KEY, new byte[ImageStore.MAX_BYTES + 1]))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> writable.write("../" + KEY, new byte[] {1}))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> writable.delete("sub/" + KEY))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(root).isEmptyDirectory();
+  }
+
+  @Test
+  void createsItsDirectoryAtTheFirstWriteForItsOwnerOnly() throws IOException {
+    Path fresh = root.resolve("not/yet/there");
+    WritableImageStore writable = (WritableImageStore) storeAt(fresh.toString());
+
+    writable.write(KEY, new byte[] {1});
+
+    assertThat(fresh.resolve(KEY)).isRegularFile();
+    if (root.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+      assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(fresh)))
+          .isEqualTo("rwx------");
+    }
+  }
+
+  @Test
+  void deletesAnImageAndDoesNotMindOneThatIsNotThere() throws IOException {
+    WritableImageStore writable = (WritableImageStore) store;
+    Path other = Files.write(root.resolve(KEY.replace(".png", ".webp")), new byte[] {9});
+    writable.write(KEY, new byte[] {1});
+
+    writable.delete(KEY);
+    writable.delete(KEY);
+
+    assertThat(root.resolve(KEY)).doesNotExist();
+    assertThat(other).exists();
+  }
+
+  @Test
+  void withoutADirectoryItIsNotConfiguredAndWritesNothing() {
+    WritableImageStore none = (WritableImageStore) storeAt("");
+
+    assertThat(none.isConfigured()).isFalse();
+    assertFailsWith(ErrorCode.MEDIA_UNAVAILABLE, () -> none.write(KEY, new byte[] {1}));
+    assertFailsWith(ErrorCode.MEDIA_UNAVAILABLE, () -> none.delete(KEY));
+  }
+
   private static ImageStore storeAt(String localRoot) {
     try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
       context.registerBean(MediaSettings.class, () -> new MediaSettings(localRoot));
