@@ -3,6 +3,7 @@ import { AccountPage } from '@/features/account/pages/AccountPage'
 import { PasswordPage } from '@/features/account/pages/PasswordPage'
 import { CategoriesPage } from '@/features/admin/catalog/pages/CategoriesPage'
 import { ProductEditPage } from '@/features/admin/catalog/pages/ProductEditPage'
+import { ProductImportPage } from '@/features/admin/catalog/pages/ProductImportPage'
 import { ProductsPage } from '@/features/admin/catalog/pages/ProductsPage'
 import { AccountsPage } from '@/features/admin/pages/AccountsPage'
 import { AdminHomePage } from '@/features/admin/pages/AdminHomePage'
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
       { index: true, element: <AdminHomePage /> },
       { path: 'products', element: <ProductsPage /> },
       { path: 'products/new', element: <ProductEditPage /> },
+      { path: 'products/import', element: <ProductImportPage /> },
       { path: 'products/:id', element: <ProductEditPage /> },
       { path: 'categories', element: <CategoriesPage /> },
       { path: 'accounts', element: <AccountsPage /> },

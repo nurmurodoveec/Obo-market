@@ -1,5 +1,11 @@
 import { adminEn, adminRu, adminUz, adminUzc } from './messages.admin'
 import {
+  adminImportEn,
+  adminImportRu,
+  adminImportUz,
+  adminImportUzc,
+} from './messages.admin.import'
+import {
   adminCatalogEn,
   adminCatalogRu,
   adminCatalogUz,
@@ -20,6 +26,7 @@ export const LANGUAGE_NAMES: Record<Lang, string> = {
 const uz = {
   ...adminUz,
   ...adminCatalogUz,
+  ...adminImportUz,
   'nav.home': 'Bosh sahifa',
   'nav.catalog': 'Katalog',
   'nav.main': 'Asosiy menyu',
@@ -262,6 +269,7 @@ type Messages = Record<MessageKey, string>
 const uzc: Messages = {
   ...adminUzc,
   ...adminCatalogUzc,
+  ...adminImportUzc,
   'nav.home': 'Бош саҳифа',
   'nav.catalog': 'Каталог',
   'nav.main': 'Асосий меню',
@@ -500,6 +508,7 @@ const uzc: Messages = {
 const ru: Messages = {
   ...adminRu,
   ...adminCatalogRu,
+  ...adminImportRu,
   'nav.home': 'Главная',
   'nav.catalog': 'Каталог',
   'nav.main': 'Основное меню',
@@ -737,6 +746,7 @@ const ru: Messages = {
 const en: Messages = {
   ...adminEn,
   ...adminCatalogEn,
+  ...adminImportEn,
   'nav.home': 'Home',
   'nav.catalog': 'Catalog',
   'nav.main': 'Main menu',

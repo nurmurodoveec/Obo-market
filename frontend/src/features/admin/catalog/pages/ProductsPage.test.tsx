@@ -184,6 +184,32 @@ describe('ProductsPage', () => {
     expect(router.state.location.state).toEqual({ from: '?active=true' })
   })
 
+  it('leads to the import, which is told the list it came from too', async () => {
+    api({ [PRODUCTS]: [200, pageOf([wafers])], [CATEGORIES]: categories })
+    const router = show(
+      [
+        {
+          path: '/admin',
+          element: (
+            <Outlet context={{ session: sessionOf(administrator) } as unknown as Workspace} />
+          ),
+          children: [
+            { path: 'products', element: <ProductsPage /> },
+            { path: 'products/import', element: <p>the import</p> },
+          ],
+        },
+      ],
+      '/admin/products?active=true',
+    )
+
+    const link = await screen.findByRole('link', { name: 'Fayldan import' })
+    expect(link).toHaveAttribute('href', '/admin/products/import')
+    fireEvent.click(link)
+
+    expect(await screen.findByText('the import')).toBeInTheDocument()
+    expect(router.state.location.state).toEqual({ from: '?active=true' })
+  })
+
   it('says what the form did before it came back', async () => {
     api({ [PRODUCTS]: [200, pageOf([wafers])], [CATEGORIES]: categories })
     open('/admin/products', administrator, { outcome: { kind: 'saved', name: 'Vafli' } })
