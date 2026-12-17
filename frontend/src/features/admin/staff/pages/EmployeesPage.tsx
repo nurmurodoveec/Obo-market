@@ -10,7 +10,7 @@ import { EmployeePanel, type PanelKind } from '../components/EmployeePanel'
 import { readReview, ReviewFields } from '../components/ReviewFields'
 import type { Employee } from '../model'
 import { useChangeEmployee, useCreateEmployee, useEmployees, useRoles } from '../queries'
-import styles from '../Staff.module.css'
+import styles from '../../Workspace.module.css'
 
 /** The changes offered for an employee, in the order of the buttons. */
 const kindsFor = (employee: Employee): PanelKind[] => [

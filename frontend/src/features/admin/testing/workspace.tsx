@@ -106,7 +106,8 @@ export function show(routes: RouteObject[], path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      // A question that asks again by its own rule does so at once, not after a second.
+      client={new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })}
     >
       <ThemeProvider>
         <I18nProvider initialLang="uz">{children}</I18nProvider>

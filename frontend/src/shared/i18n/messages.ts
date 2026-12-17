@@ -1,4 +1,10 @@
 import { adminEn, adminRu, adminUz, adminUzc } from './messages.admin'
+import {
+  adminCatalogEn,
+  adminCatalogRu,
+  adminCatalogUz,
+  adminCatalogUzc,
+} from './messages.admin.catalog'
 
 export const LANGUAGES = ['uz', 'uzc', 'ru', 'en'] as const
 export type Lang = (typeof LANGUAGES)[number]
@@ -13,6 +19,7 @@ export const LANGUAGE_NAMES: Record<Lang, string> = {
 /** Uzbek (Latin) is the source language; every other language must provide the same keys. */
 const uz = {
   ...adminUz,
+  ...adminCatalogUz,
   'nav.home': 'Bosh sahifa',
   'nav.catalog': 'Katalog',
   'nav.main': 'Asosiy menyu',
@@ -254,6 +261,7 @@ type Messages = Record<MessageKey, string>
 
 const uzc: Messages = {
   ...adminUzc,
+  ...adminCatalogUzc,
   'nav.home': 'Бош саҳифа',
   'nav.catalog': 'Каталог',
   'nav.main': 'Асосий меню',
@@ -491,6 +499,7 @@ const uzc: Messages = {
 
 const ru: Messages = {
   ...adminRu,
+  ...adminCatalogRu,
   'nav.home': 'Главная',
   'nav.catalog': 'Каталог',
   'nav.main': 'Основное меню',
@@ -727,6 +736,7 @@ const ru: Messages = {
 
 const en: Messages = {
   ...adminEn,
+  ...adminCatalogEn,
   'nav.home': 'Home',
   'nav.catalog': 'Catalog',
   'nav.main': 'Main menu',

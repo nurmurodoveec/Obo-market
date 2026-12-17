@@ -19,9 +19,12 @@ export const adminKeys = {
   accountList: (filter: AccountFilter) => ['admin', 'accounts', normalizeFilter(filter)] as const,
 }
 
-/** The API answers a staff request it could not fit in with `RBAC_STALE`: asking again works. */
+/**
+ * The API answers a staff request it could not fit in between others with `RBAC_STALE` or
+ * `CATALOG_BUSY`: asking again works.
+ */
 export const whenBusy = (failures: number, error: unknown) =>
-  failures < 3 && error instanceof ApiError && error.code === 'RBAC_STALE'
+  failures < 3 && error instanceof ApiError && ['RBAC_STALE', 'CATALOG_BUSY'].includes(error.code)
 
 export function useStaffSignIn() {
   const queryClient = useQueryClient()

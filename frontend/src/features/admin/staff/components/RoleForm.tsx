@@ -4,7 +4,7 @@ import type { MessageKey } from '@/shared/i18n/messages'
 import { PERMISSIONS } from '../../model'
 import type { RoleDraft } from '../api'
 import { PERMISSION_GROUPS, type Review, type Role } from '../model'
-import styles from '../Staff.module.css'
+import styles from '../../Workspace.module.css'
 import { readReview, ReviewFields } from './ReviewFields'
 
 interface RoleFormProps {

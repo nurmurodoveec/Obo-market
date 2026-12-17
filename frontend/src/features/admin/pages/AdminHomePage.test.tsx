@@ -27,7 +27,7 @@ const access = (permissions: string[], headAdministrator = false) =>
 afterEach(() => vi.unstubAllGlobals())
 
 describe('AdminHomePage', () => {
-  it('greets the administrator and leads to the accounts', async () => {
+  it('greets the administrator and leads to the products and the accounts', async () => {
     api({ 'GET /api/admin/access': access(['catalog.read'], true) })
     open(administrator)
 
@@ -35,6 +35,10 @@ describe('AdminHomePage', () => {
     expect(screen.getByRole('link', { name: /Mijozlar va hisoblar/ })).toHaveAttribute(
       'href',
       '/admin/accounts',
+    )
+    expect(screen.getByRole('link', { name: /^Mahsulotlar/ })).toHaveAttribute(
+      'href',
+      '/admin/products',
     )
     expect(
       await screen.findByText('Siz administratorsiz: barcha ruxsatlar sizda.'),
@@ -50,6 +54,7 @@ describe('AdminHomePage', () => {
     expect(screen.getByText('Mijozni qidirish')).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
     expect(screen.queryByRole('link', { name: /Mijozlar va hisoblar/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /^Mahsulotlar/ })).toBeNull()
   })
 
   it('tells an employee without a role whom to ask', async () => {

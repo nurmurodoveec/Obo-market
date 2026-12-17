@@ -71,6 +71,9 @@ class CatalogManagementContractIT {
             .imageUrl("/api/media/0f8fad5b-d9cb-469f-a165-70867728950e.webp")
             .create();
     typeB = catalog.typeB("WF-001", category).allowedUnits("{PIECE,BOX}").inactive().create();
+    // Archived before prices were required: stored with none.
+    UUID unpriced = catalog.typeB("OLD-001", category).inactive().create();
+    jdbc.sql("DELETE FROM product_prices WHERE product_id = ?").param(unpriced).update();
     catalog.verifyIntegrity();
   }
 
