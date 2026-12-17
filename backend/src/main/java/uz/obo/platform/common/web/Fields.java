@@ -1,6 +1,7 @@
 package uz.obo.platform.common.web;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,6 +42,42 @@ public final class Fields {
       throw fields.invalid();
     }
     return fields;
+  }
+
+  /**
+   * An object some of whose fields may be left out.
+   *
+   * @param required the fields the object must have
+   * @param optional the other fields it may have; see {@link #has}
+   * @throws ApplicationException {@code INVALID_REQUEST} when the object lacks a required field or
+   *     has one that is neither required nor optional
+   */
+  public static Fields of(Map<String, Object> body, Set<String> required, Set<String> optional) {
+    Fields fields = new Fields(body, ErrorCode.INVALID_REQUEST.message());
+    if (body == null
+        || !body.keySet().containsAll(required)
+        || !body.keySet().stream().allMatch(n -> required.contains(n) || optional.contains(n))) {
+      throw fields.invalid();
+    }
+    return fields;
+  }
+
+  /** Whether the object has the field at all, even as {@code null}. */
+  public boolean has(String name) {
+    return values.containsKey(name);
+  }
+
+  /** Whether the field is there and is JSON {@code null}. */
+  public boolean isNull(String name) {
+    return values.containsKey(name) && values.get(name) == null;
+  }
+
+  /** A nested object, read by the same rules. */
+  public Fields object(String name, Set<String> required, Set<String> optional) {
+    Map<?, ?> nested = read(name, Map.class);
+    Map<String, Object> typed = new LinkedHashMap<>();
+    nested.forEach((key, value) -> typed.put(String.valueOf(key), value));
+    return of(typed, required, optional);
   }
 
   public String text(String name) {

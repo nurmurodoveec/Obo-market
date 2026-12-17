@@ -1,11 +1,23 @@
 openapi: 3.0.3
 info:
-  title: Obo catalog API (public)
-  version: 1.0.0
+  title: Obo catalog API
+  version: 1.1.0
   description: >
-    Public, read-only catalog: what any visitor can browse, at retail prices. Amounts are whole
-    Uzbek so'm sent as decimal strings, because they are 64-bit integers. Every endpoint rejects
-    query parameters it does not list, and parameters given more than once.
+    Two parts. The public, read-only catalog: what any visitor can browse, at retail prices. And
+    catalog management under `/api/admin`, for the signed-in administrator only: every product and
+    category, on sale or not, with both price lists.
+
+
+    Amounts are whole Uzbek so'm sent as decimal strings, because they are 64-bit integers. Every
+    endpoint rejects query parameters it does not list, and parameters given more than once.
+
+
+    Management: a request that changes something must come from the shop's own origin, be JSON, and
+    repeat the session's CSRF token in `X-CSRF-Token`. Bodies are strict: a field that is not
+    documented, or a documented one of another JSON type, makes the request invalid. Text is stored
+    without the whitespace around it. A change names the `version` of the record it was decided on;
+    if the record has changed since, the answer is `409 VERSION_CONFLICT` and nothing is saved.
+    Every change is written to the audit log with the record before and after.
 paths:
   /api/categories:
     get:
@@ -87,11 +99,251 @@ paths:
               schema: { $ref: '#/components/schemas/PriceQuote' }
         '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /api/admin/products:
+    get:
+      operationId: listManagedProducts
+      summary: Every product, on sale or archived, ordered by Russian name, paginated
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000001, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 24 } }
+        - name: query
+          in: query
+          description: >
+            Found anywhere in a name (any language), the SKU or the barcode, ignoring case.
+            Surrounding whitespace is ignored.
+          schema: { type: string, maxLength: 200 }
+        - { name: category, in: query, description: 'A category, shown in the shop or hidden.', schema: { type: string, format: uuid } }
+        - { name: active, in: query, description: 'Only products on sale, only archived ones, or both.', schema: { type: string, enum: ['true', 'false', all], default: all } }
+      responses:
+        '200':
+          description: OK. A page past the end has no items.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, pagination]
+                properties:
+                  items: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/ManagedProduct' } }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/ManagementError' }
+        '401': { $ref: '#/components/responses/ManagementError' }
+        '403': { $ref: '#/components/responses/ManagementError' }
+        '409': { $ref: '#/components/responses/ManagementError' }
+    post:
+      operationId: createProduct
+      summary: Add a product with its packaging and both price lists
+      description: >
+        The body may be up to 64 KiB. Without `allowedUnits` the product is sold in every package
+        of its pack type.
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductCreate' }
+      responses:
+        '201':
+          description: Created at version 1.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedProductResult' }
+        '400': { $ref: '#/components/responses/ManagementError' }
+        '401': { $ref: '#/components/responses/ManagementError' }
+        '403': { $ref: '#/components/responses/ManagementError' }
+        '409': { $ref: '#/components/responses/ManagementError' }
+        '413': { $ref: '#/components/responses/ManagementError' }
+        '415': { $ref: '#/components/responses/ManagementError' }
+  /api/admin/products/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getManagedProduct
+      summary: One product, on sale or archived
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedProductResult' }
+        '400': { $ref: '#/components/responses/ManagementError' }
+        '401': { $ref: '#/components/responses/ManagementError' }
+        '403': { $ref: '#/components/responses/ManagementError' }
+        '404': { $ref: '#/components/responses/ManagementError' }
+        '409': { $ref: '#/components/responses/ManagementError' }
+    patch:
+      operationId: updateProduct
+      summary: Replace a product's details and both price lists
+      description: >
+        Everything is replaced except the SKU, which identifies the product for good (a different
+        SKU is answered `409 VERSION_CONFLICT`), the image, and the fields the body may leave out:
+        `nameUzc` and `nameEn` keep their stored value, and `allowedUnits` keeps the stored choice
+        unless the pack type changes, which brings every package of the new type.
+
+
+        A product stored without an Uzbek name can still be saved while its names stay as they
+        are; changing any name needs the Uzbek one (`400 UZ_NAME_REQUIRED`). The pack type cannot
+        change, and a package cannot grow, while customers' personal prices would no longer fit
+        (`409 OVERRIDE_INCOMPATIBLE`).
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductUpdate' }
+      responses:
+        '200':
+          description: The product as it is now, one version on.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedProductResult' }
+        '400': { $ref: '#/components/responses/ManagementError' }
+        '401': { $ref: '#/components/responses/ManagementError' }
+        '403': { $ref: '#/components/responses/ManagementError' }
+        '404': { $ref: '#/components/responses/ManagementError' }
+        '409': { $ref: '#/components/responses/ManagementError' }
+        '413': { $ref: '#/components/responses/ManagementError' }
+        '415': { $ref: '#/components/responses/ManagementError' }
+    delete:
+      operationId: deleteProduct
+      summary: Remove an archived product that was never ordered
+      description: >
+        Only a product that is archived (`409 PRODUCT_ARCHIVE_REQUIRED` otherwise), was never
+        ordered and has no personal prices (`409 PRODUCT_IN_USE`) can be removed; anything else
+        stays archived. Its image files are kept in storage.
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Deletion' }
+      responses:
+        '200':
+          description: Removed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Done' }
+        '400': { $ref: '#/components/responses/ManagementError' }
+        '401': { $ref: '#/components/responses/ManagementError' }
+        '403': { $ref: '#/components/responses/ManagementError' }
+        '404': { $ref: '#/components/responses/ManagementError' }
+        '409': { $ref: '#/components/responses/ManagementError' }
+        '415': { $ref: '#/components/responses/ManagementError' }
+  /api/admin/categories:
+    get:
+      operationId: listManagedCategories
+      summary: Every category, shown or hidden, in the shop's order (at most 2000)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: { type: array, maxItems: 2000, items: { $ref: '#/components/schemas/ManagedCategory' } }
+        '400': { $ref: '#/components/responses/ManagementError' }
+        '401': { $ref: '#/components/responses/ManagementError' }
+        '403': { $ref: '#/components/responses/ManagementError' }
+        '409': { $ref: '#/components/responses/ManagementError' }
+    post:
+      operationId: createCategory
+      summary: Add a category
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryCreate' }
+      responses:
+        '201':
+          description: Created at version 1, with no products.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedCategoryResult' }
+        '400': { $ref: '#/components/responses/ManagementError' }
+        '401': { $ref: '#/components/responses/ManagementError' }
+        '403': { $ref: '#/components/responses/ManagementError' }
+        '409': { $ref: '#/components/responses/ManagementError' }
+        '413': { $ref: '#/components/responses/ManagementError' }
+        '415': { $ref: '#/components/responses/ManagementError' }
+  /api/admin/categories/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateCategory
+      summary: Replace a category's names, place and visibility
+      description: >
+        Hiding a category takes its products out of the shop. `nameUzc` and `nameEn` keep their
+        stored value when left out. A category stored without an Uzbek name can be reordered or
+        hidden, but renaming it needs the Uzbek name (`400 UZ_NAME_REQUIRED`).
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryUpdate' }
+      responses:
+        '200':
+          description: The category as it is now, one version on.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedCategoryResult' }
+        '400': { $ref: '#/components/responses/ManagementError' }
+        '401': { $ref: '#/components/responses/ManagementError' }
+        '403': { $ref: '#/components/responses/ManagementError' }
+        '404': { $ref: '#/components/responses/ManagementError' }
+        '409': { $ref: '#/components/responses/ManagementError' }
+        '413': { $ref: '#/components/responses/ManagementError' }
+        '415': { $ref: '#/components/responses/ManagementError' }
+    delete:
+      operationId: deleteCategory
+      summary: Remove an empty category
+      description: A category with products, on sale or not, can only be hidden (`409 CATEGORY_IN_USE`).
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Deletion' }
+      responses:
+        '200':
+          description: Removed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Done' }
+        '400': { $ref: '#/components/responses/ManagementError' }
+        '401': { $ref: '#/components/responses/ManagementError' }
+        '403': { $ref: '#/components/responses/ManagementError' }
+        '404': { $ref: '#/components/responses/ManagementError' }
+        '409': { $ref: '#/components/responses/ManagementError' }
+        '415': { $ref: '#/components/responses/ManagementError' }
 components:
   responses:
     Error:
       description: >
         400 `INVALID_REQUEST`, `UNSUPPORTED_UNIT` or `INVALID_QUANTITY`; 404 `NOT_FOUND`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ManagementError:
+      description: >
+        400 `INVALID_REQUEST`, `UZ_NAME_REQUIRED` (something new, or a change of names, without the
+        Uzbek Latin name) or `CATEGORY_NOT_FOUND` (the product's category does not exist);
+        401 `UNAUTHENTICATED`; 403 `FORBIDDEN` (not the administrator), `PASSWORD_CHANGE_REQUIRED`,
+        `ORIGIN_INVALID` or `CSRF_INVALID`; 404 `NOT_FOUND`; 409 `VERSION_CONFLICT` (reload and
+        decide again), `CATALOG_CONFLICT` (the SKU is taken), `CATALOG_REFERENCE_CONFLICT` (a
+        linked record changed meanwhile), `CATALOG_BUSY` (retry), `OVERRIDE_INCOMPATIBLE`,
+        `PRODUCT_ARCHIVE_REQUIRED`, `PRODUCT_IN_USE` or `CATEGORY_IN_USE`; 413 `REQUEST_TOO_LARGE`;
+        415 `UNSUPPORTED_MEDIA_TYPE`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -157,6 +409,170 @@ components:
             informationalPiecePriceUzs:
               allOf: [{ $ref: '#/components/schemas/Uzs' }]
               description: Price of a single piece, for comparison. Type A is not sold by the piece.
+    PackType:
+      type: string
+      enum: [A, B]
+      description: >
+        A: a box of blocks of pieces, sold by the box and the block. B: a box of pieces, sold by
+        the box and the piece.
+    TierPrices:
+      type: object
+      additionalProperties: false
+      required: [BOX]
+      description: >
+        One price list, set by hand. Type A prices the box and the block and never the piece.
+        Type B prices the box, may price the piece, and never the block. Whatever a piece's price
+        is worked out from (the block for A, the box for B) must leave it worth at least one so'm
+        after rounding half up.
+      properties:
+        BOX: { $ref: '#/components/schemas/Uzs' }
+        BLOCK: { $ref: '#/components/schemas/Uzs' }
+        PIECE: { $ref: '#/components/schemas/Uzs' }
+    ProductPrices:
+      type: object
+      additionalProperties: false
+      required: [retail, wholesale]
+      properties:
+        retail: { $ref: '#/components/schemas/TierPrices' }
+        wholesale: { $ref: '#/components/schemas/TierPrices' }
+    AllowedUnits:
+      type: array
+      minItems: 1
+      maxItems: 2
+      uniqueItems: true
+      items: { $ref: '#/components/schemas/SaleUnit' }
+      description: The packages on sale, in the order the shop offers them; of the pack type only.
+    ManagedProduct:
+      type: object
+      additionalProperties: false
+      required: [id, sku, barcode, categoryId, nameRu, nameUz, nameUzc, nameEn, descriptionRu, descriptionUz, packType, piecesPerBox, blocksPerBox, piecesPerBlock, imageUrl, active, prices, allowedUnits, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        sku: { type: string, minLength: 1, maxLength: 80 }
+        barcode: { type: string, maxLength: 80, nullable: true }
+        categoryId: { type: string, format: uuid }
+        nameRu: { type: string, maxLength: 240, description: Empty when there is none. }
+        nameUz: { type: string, maxLength: 240, description: Uzbek in Latin script. Empty only on records older than the rule that asks for it. }
+        nameUzc: { type: string, maxLength: 240, nullable: true, description: Uzbek in Cyrillic script. }
+        nameEn: { type: string, maxLength: 240, nullable: true }
+        descriptionRu: { type: string, maxLength: 4000, nullable: true }
+        descriptionUz: { type: string, maxLength: 4000, nullable: true }
+        packType: { $ref: '#/components/schemas/PackType' }
+        piecesPerBox: { type: integer, minimum: 1 }
+        blocksPerBox: { type: integer, minimum: 1, nullable: true }
+        piecesPerBlock: { type: integer, minimum: 1, nullable: true }
+        imageUrl: { type: string, nullable: true }
+        active: { type: boolean, description: An archived product is not shown in the shop. }
+        prices: { $ref: '#/components/schemas/ProductPrices' }
+        allowedUnits: { $ref: '#/components/schemas/AllowedUnits' }
+        version: { type: integer, minimum: 1, description: Send it back with a change. }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ManagedProductResult:
+      type: object
+      additionalProperties: false
+      required: [item]
+      properties:
+        item: { $ref: '#/components/schemas/ManagedProduct' }
+    ProductCreate:
+      type: object
+      additionalProperties: false
+      required: [sku, barcode, categoryId, nameUz, descriptionRu, descriptionUz, packType, piecesPerBox, blocksPerBox, piecesPerBlock, active, prices]
+      properties:
+        sku: { type: string, minLength: 1, maxLength: 80, description: 'One line. Cannot be changed later.' }
+        barcode: { type: string, minLength: 1, maxLength: 80, nullable: true }
+        categoryId: { type: string, format: uuid }
+        nameRu: { type: string, maxLength: 240 }
+        nameUz: { type: string, minLength: 1, maxLength: 240 }
+        nameUzc: { type: string, maxLength: 240, nullable: true }
+        nameEn: { type: string, maxLength: 240, nullable: true }
+        descriptionRu: { type: string, maxLength: 4000, nullable: true, description: May have line breaks and tabs. }
+        descriptionUz: { type: string, maxLength: 4000, nullable: true }
+        packType: { $ref: '#/components/schemas/PackType' }
+        piecesPerBox: { type: integer, minimum: 1, maximum: 2147483647 }
+        blocksPerBox: { type: integer, minimum: 1, maximum: 2147483647, nullable: true, description: 'Type A only; times `piecesPerBlock` it is `piecesPerBox`.' }
+        piecesPerBlock: { type: integer, minimum: 1, maximum: 2147483647, nullable: true, description: Type A only. }
+        active: { type: boolean }
+        prices: { $ref: '#/components/schemas/ProductPrices' }
+        allowedUnits: { $ref: '#/components/schemas/AllowedUnits' }
+    ProductUpdate:
+      type: object
+      additionalProperties: false
+      required: [version, sku, barcode, categoryId, descriptionRu, descriptionUz, packType, piecesPerBox, blocksPerBox, piecesPerBlock, active, prices]
+      description: At least one of the names it sends must not be blank.
+      properties:
+        version: { type: integer, minimum: 1, maximum: 2147483647 }
+        sku: { type: string, minLength: 1, maxLength: 80, description: 'The stored SKU, unchanged.' }
+        barcode: { type: string, minLength: 1, maxLength: 80, nullable: true }
+        categoryId: { type: string, format: uuid }
+        nameRu: { type: string, maxLength: 240 }
+        nameUz: { type: string, maxLength: 240 }
+        nameUzc: { type: string, maxLength: 240, nullable: true, description: 'Left out: kept. `null`: cleared.' }
+        nameEn: { type: string, maxLength: 240, nullable: true, description: 'Left out: kept. `null`: cleared.' }
+        descriptionRu: { type: string, maxLength: 4000, nullable: true }
+        descriptionUz: { type: string, maxLength: 4000, nullable: true }
+        packType: { $ref: '#/components/schemas/PackType' }
+        piecesPerBox: { type: integer, minimum: 1, maximum: 2147483647 }
+        blocksPerBox: { type: integer, minimum: 1, maximum: 2147483647, nullable: true }
+        piecesPerBlock: { type: integer, minimum: 1, maximum: 2147483647, nullable: true }
+        active: { type: boolean }
+        prices: { $ref: '#/components/schemas/ProductPrices' }
+        allowedUnits: { $ref: '#/components/schemas/AllowedUnits' }
+    ManagedCategory:
+      type: object
+      additionalProperties: false
+      required: [id, nameRu, nameUz, nameUzc, nameEn, sortOrder, active, version, productCount]
+      properties:
+        id: { type: string, format: uuid }
+        nameRu: { type: string, maxLength: 200 }
+        nameUz: { type: string, maxLength: 200 }
+        nameUzc: { type: string, maxLength: 200, nullable: true }
+        nameEn: { type: string, maxLength: 200, nullable: true }
+        sortOrder: { type: integer, minimum: 0, description: Smaller comes first. }
+        active: { type: boolean, description: A hidden category and its products are not shown in the shop. }
+        version: { type: integer, minimum: 1 }
+        productCount: { type: integer, minimum: 0, description: 'Products in the category, on sale or not.' }
+    ManagedCategoryResult:
+      type: object
+      additionalProperties: false
+      required: [item]
+      properties:
+        item: { $ref: '#/components/schemas/ManagedCategory' }
+    CategoryCreate:
+      type: object
+      additionalProperties: false
+      required: [nameUz, sortOrder, active]
+      properties:
+        nameRu: { type: string, maxLength: 200 }
+        nameUz: { type: string, minLength: 1, maxLength: 200 }
+        nameUzc: { type: string, maxLength: 200, nullable: true }
+        nameEn: { type: string, maxLength: 200, nullable: true }
+        sortOrder: { type: integer, minimum: 0, maximum: 2147483647 }
+        active: { type: boolean }
+    CategoryUpdate:
+      type: object
+      additionalProperties: false
+      required: [version, sortOrder, active]
+      properties:
+        version: { type: integer, minimum: 1, maximum: 2147483647 }
+        nameRu: { type: string, maxLength: 200 }
+        nameUz: { type: string, maxLength: 200 }
+        nameUzc: { type: string, maxLength: 200, nullable: true, description: 'Left out: kept. `null`: cleared.' }
+        nameEn: { type: string, maxLength: 200, nullable: true, description: 'Left out: kept. `null`: cleared.' }
+        sortOrder: { type: integer, minimum: 0, maximum: 2147483647 }
+        active: { type: boolean }
+    Deletion:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1, maximum: 2147483647, description: The version of the record being removed. }
+    Done:
+      type: object
+      additionalProperties: false
+      required: [ok]
+      properties:
+        ok: { type: boolean, enum: [true] }
     Pagination:
       type: object
       additionalProperties: false
