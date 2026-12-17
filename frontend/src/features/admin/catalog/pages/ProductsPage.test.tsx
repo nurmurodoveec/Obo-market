@@ -45,28 +45,34 @@ describe('ProductsPage', () => {
     const calls = api({ [PRODUCTS]: [200, pageOf([bar, wafers])], [CATEGORIES]: categories })
     open()
 
-    const archived = await screen.findByRole('listitem', { name: 'Batonchik' })
-    expect(within(archived).getByText('CH-001 · Shokolad · 12 blok × 60 dona')).toBeInTheDocument()
-    expect(within(archived).getByText('Arxivda')).toBeInTheDocument()
-    expect(
-      within(archived).getByText('190 000 so‘m / quti · 16 000 so‘m / blok'),
-    ).toBeInTheDocument()
-    expect(
-      within(archived).getByText('180 000 so‘m / quti · 15 500 so‘m / blok'),
-    ).toBeInTheDocument()
+    // A row is one link to the product: named by it, and described by everything else it says.
+    const archived = await screen.findByRole('link', { name: 'Batonchik' })
+    expect(archived).toHaveAccessibleDescription(
+      'Arxivda CH-001 · Shokolad · 12 blok × 60 dona ' +
+        'Chakana: 190 000 so‘m / quti 16 000 so‘m / blok ' +
+        'Ulgurji: 180 000 so‘m / quti 15 500 so‘m / blok',
+    )
+    expect(archived).toHaveAttribute('href', `/admin/products/${bar.id}`)
+    expect(archived).toHaveAttribute('data-muted', 'true')
+    // The picture is decoration beside the name: it is not read out a second time.
     expect(archived.querySelector('img')).toHaveAttribute('src', bar.imageUrl)
+    expect(archived.querySelector('img')).toHaveAttribute('alt', '')
 
-    const onSale = screen.getByRole('listitem', { name: 'Vafli' })
-    expect(within(onSale).getByText('WF-001 · Shokolad · qutida 60 dona')).toBeInTheDocument()
-    expect(within(onSale).getByText('16 000 so‘m / quti · 300 so‘m / dona')).toBeInTheDocument()
-    expect(within(onSale).getByText('15 000 so‘m / quti')).toBeInTheDocument()
-    expect(within(onSale).queryByText('Arxivda')).toBeNull()
+    const onSale = screen.getByRole('link', { name: 'Vafli' })
+    expect(onSale).toHaveAccessibleDescription(
+      'WF-001 · Shokolad · qutida 60 dona ' +
+        'Chakana: 16 000 so‘m / quti 300 so‘m / dona ' +
+        'Ulgurji: 15 000 so‘m / quti',
+    )
+    expect(onSale).toHaveAttribute('href', `/admin/products/${wafers.id}`)
+    expect(onSale).toHaveAttribute('data-muted', 'false')
     // no photo, no empty frame
     expect(onSale.querySelector('img')).toBeNull()
-    expect(within(onSale).getByRole('link', { name: 'Tahrirlash' })).toHaveAttribute(
-      'href',
-      `/admin/products/${wafers.id}`,
-    )
+    // Each price is a piece of its own, so that a narrow row never breaks one in the middle.
+    expect(within(onSale).getByText('300 so‘m / dona')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    // On a phone the page says where it leads back to.
+    expect(screen.getByRole('link', { name: 'Boshqaruv' })).toHaveAttribute('href', '/admin')
     expect(screen.getByText('Mahsulotlar: 2')).toBeInTheDocument()
     expect(calls.find((call) => call.path.startsWith('/api/admin/products'))?.path).toBe(
       '/api/admin/products?page=1&limit=24',
@@ -77,15 +83,16 @@ describe('ProductsPage', () => {
     api({ [PRODUCTS]: [200, pageOf([unpriced])], [CATEGORIES]: categories })
     open()
 
-    const row = await screen.findByRole('listitem', { name: 'Eski mahsulot' })
+    const row = await screen.findByRole('link', { name: 'Eski mahsulot' })
     expect(within(row).getAllByText('narx qo‘yilmagan')).toHaveLength(2)
+    expect(row).toHaveAccessibleDescription(/Chakana: narx qo‘yilmagan Ulgurji: narx qo‘yilmagan$/)
   })
 
   it('reads its filter from the address and asks the API for exactly that', async () => {
     const calls = api({ [PRODUCTS]: [200, pageOf([wafers])], [CATEGORIES]: categories })
     open(`/admin/products?q=vafli&category=${chocolate.id}&active=true&page=2`)
 
-    await screen.findByRole('listitem', { name: 'Vafli' })
+    await screen.findByRole('link', { name: 'Vafli' })
     expect(calls.find((call) => call.path.startsWith('/api/admin/products'))?.path).toBe(
       `/api/admin/products?page=2&limit=24&query=vafli&category=${chocolate.id}&active=true`,
     )
@@ -108,7 +115,7 @@ describe('ProductsPage', () => {
   it('puts a changed filter into the address and starts again at the first page', async () => {
     api({ [PRODUCTS]: [200, pageOf([wafers])], [CATEGORIES]: categories })
     const router = open('/admin/products?page=3')
-    await screen.findByRole('listitem', { name: 'Vafli' })
+    await screen.findByRole('link', { name: 'Vafli' })
 
     fireEvent.click(screen.getByRole('radio', { name: 'Arxivda' }))
     await waitFor(() => expect(router.state.location.search).toBe('?active=false'))
@@ -150,7 +157,7 @@ describe('ProductsPage', () => {
       [CATEGORIES]: categories,
     })
     const router = open('/admin/products?page=2&active=true')
-    await screen.findByRole('listitem', { name: 'Vafli' })
+    await screen.findByRole('link', { name: 'Vafli' })
 
     expect(screen.getByText('2 / 3')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Keyingi' }))
@@ -165,13 +172,13 @@ describe('ProductsPage', () => {
   it('opens the form carrying the list it came from', async () => {
     api({ [PRODUCTS]: [200, pageOf([wafers])], [CATEGORIES]: categories })
     const router = open('/admin/products?active=true')
-    const row = await screen.findByRole('listitem', { name: 'Vafli' })
+    const row = await screen.findByRole('link', { name: 'Vafli' })
 
     expect(screen.getByRole('link', { name: 'Mahsulot qo‘shish' })).toHaveAttribute(
       'href',
       '/admin/products/new',
     )
-    fireEvent.click(within(row).getByRole('link', { name: 'Tahrirlash' }))
+    fireEvent.click(row)
 
     expect(await screen.findByText('product form')).toBeInTheDocument()
     expect(router.state.location.state).toEqual({ from: '?active=true' })
@@ -189,10 +196,10 @@ describe('ProductsPage', () => {
     const state = { outcome: { kind: 'exploded', name: 'Vafli' } }
     const router = open('/admin/products', administrator, state)
 
-    await screen.findByRole('listitem', { name: 'Vafli' })
+    await screen.findByRole('link', { name: 'Vafli' })
     await waitFor(() => expect(router.state.location.state).toEqual(state))
     expect(screen.queryByRole('status')).toBeNull()
-    expect(screen.getByRole('listitem', { name: 'Vafli' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Vafli' })).toBeInTheDocument()
   })
 
   it('offers to try again when the list cannot be read', async () => {
@@ -203,7 +210,7 @@ describe('ProductsPage', () => {
     open()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Qayta urinish' }))
-    expect(await screen.findByRole('listitem', { name: 'Vafli' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Vafli' })).toBeInTheDocument()
   })
 
   it('asks again by itself when the catalog was only busy', async () => {
@@ -213,7 +220,7 @@ describe('ProductsPage', () => {
     })
     open()
 
-    expect(await screen.findByRole('listitem', { name: 'Vafli' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Vafli' })).toBeInTheDocument()
     expect(calls.filter((call) => call.path.startsWith('/api/admin/products'))).toHaveLength(2)
   })
 

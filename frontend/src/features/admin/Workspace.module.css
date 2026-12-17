@@ -1,80 +1,108 @@
-/* Shared by the pages of the staff workspace: staff, roles, history, products, categories. */
+/*
+ * Shared by every page of the staff workspace. The workspace looks and behaves like the settings
+ * of a phone: a large title, groups of rows on a quiet background, one filled button for the main
+ * thing a page does. Sizes follow the phone's own scale: 34 title, 17 text, 15 and 13 for what is
+ * secondary; nothing to tap is lower than 44 pixels.
+ */
 .page {
   display: grid;
   /* Never wider than the screen, whatever a child would like. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  max-width: 1080px;
+  gap: 20px;
+  max-width: 720px;
 }
 .head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 12px 20px;
+  gap: 12px 16px;
 }
 .head h1 {
   color: var(--color-heading);
-  font-family: var(--font-display);
-  font-size: clamp(22px, 3.4vw, 32px);
+  font-size: clamp(28px, 7vw, 34px);
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
-.lead {
-  max-width: 68ch;
-  color: var(--color-text-muted);
-  font-size: 14.5px;
-  line-height: 1.5;
+/* What a list page adds: beside its title, and no louder than it. */
+.head .primary {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 15px;
 }
-.primary,
+.lead {
+  max-width: 62ch;
+  padding-inline: 4px;
+  color: var(--color-text-muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/* The one thing a page or a form is for. */
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-solid);
+  color: var(--color-on-solid);
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+}
+/* Everything else that can be done here. */
 .secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
-  padding: 0 20px;
-  border-radius: var(--radius-control);
-  font-size: 14.5px;
-  font-weight: 700;
-}
-.primary {
-  border: 0;
-  background: var(--color-solid);
-  color: var(--color-on-solid);
-}
-.secondary {
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--color-glass-border);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-control);
   background: var(--color-chip);
-  color: var(--color-text);
-  font-size: 13.5px;
+  color: var(--color-link);
+  font-size: 15px;
   font-weight: 600;
+  text-align: center;
 }
-.secondary:hover {
-  border-color: var(--color-accent);
+.primary:active,
+.secondary:active {
+  opacity: 0.7;
 }
 .primary:disabled,
 .secondary:disabled {
-  opacity: 0.6;
+  opacity: 0.45;
 }
+
+/* A group: one rounded surface holding rows, a hairline between them. */
 .list {
   display: grid;
-  gap: 10px;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
   list-style: none;
 }
 .card {
   display: grid;
   gap: 12px;
   min-width: 0;
-  padding: clamp(14px, 2.6vw, 20px);
-  border: 1px solid var(--color-glass-border);
+  padding: 14px 16px;
   border-radius: var(--radius-card);
-  background: var(--color-glass);
+  background: var(--color-surface);
+}
+.list > .card {
+  border-radius: 0;
+  background: none;
+}
+.list > .card + .card {
+  box-shadow: inset 0 1px 0 var(--color-line);
 }
 .cardHead {
   display: flex;
@@ -91,8 +119,8 @@
 .who b,
 .card h2 {
   color: var(--color-heading);
-  font-size: 15.5px;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .card[data-muted='true'] .who b {
@@ -100,7 +128,7 @@
 }
 .who span {
   color: var(--color-text-muted);
-  font-size: 13.5px;
+  font-size: 15px;
   overflow-wrap: anywhere;
 }
 .badges {
@@ -112,22 +140,21 @@
   list-style: none;
 }
 .badges li {
-  padding: 5px 11px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: var(--color-chip);
   color: var(--color-text-soft);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 .badges li[data-kind='off'] {
   color: var(--color-danger);
 }
 .badges li[data-kind='none'] {
-  background: transparent;
   padding-inline: 0;
+  background: transparent;
   color: var(--color-text-muted);
-  font-weight: 500;
 }
 .actions {
   display: flex;
@@ -135,73 +162,119 @@
   align-items: center;
   gap: 8px;
 }
+
+/* A form: groups of fields under quiet headings, and what to do with them at the end. */
 .form {
   display: grid;
-  gap: 16px;
+  gap: 20px;
   min-width: 0;
 }
 .panel {
   padding-top: 14px;
-  border-top: 1px solid var(--color-line);
+  box-shadow: inset 0 1px 0 var(--color-line);
 }
 .form h2,
 .form h3 {
   color: var(--color-heading);
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: 16px;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
+/*
+ * A field is a row: what it is, in small, above what is typed into it. The row has no padding of
+ * its own: the label and the control reach its edges, so a tap anywhere in it lands on one of them.
+ */
 .field {
   display: grid;
   align-content: start;
-  gap: 8px;
   min-width: 0;
+}
+.fields > .field + .field {
+  box-shadow: inset 0 1px 0 var(--color-line);
 }
 .field label,
 .legend {
-  color: var(--color-text-soft);
-  font-size: 13.5px;
-  font-weight: 600;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.field label {
+  padding: 8px 16px 0;
 }
 .field input,
 .field textarea,
-.search input {
+.field select {
   width: 100%;
-  min-height: 52px;
-  padding: 0 16px;
-  border: 1px solid transparent;
-  border-radius: 16px;
-  background: var(--color-chip);
+  min-height: 44px;
+  padding: 0 16px 8px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: 16px;
+  font-size: 17px;
+}
+.field select {
+  /* The browser's own arrow stays; the text lines up with the label above it. */
+  padding-inline-start: 12px;
 }
 .field textarea {
-  min-height: 84px;
-  padding-block: 14px;
-  line-height: 1.45;
+  min-height: 78px;
+  padding-block: 6px 9px;
+  line-height: 1.35;
   resize: vertical;
 }
-.field input:focus-visible,
-.field textarea:focus-visible,
-.search input:focus-visible {
-  border-color: var(--color-accent);
-  outline: none;
+/* What is said under a control: a hint, or what is wrong with what was typed. */
+.field > p {
+  padding: 0 16px 9px;
+}
+/* The row shows where the typing goes; the field itself has no frame to show it. */
+.field:focus-within {
+  box-shadow: inset 0 0 0 2px var(--color-link);
+}
+.fields > .field + .field:focus-within {
+  box-shadow: inset 0 0 0 2px var(--color-link);
+}
+.field input::placeholder,
+.field textarea::placeholder {
+  color: var(--color-text-muted);
+  opacity: 0.7;
 }
 .hint {
+  padding-inline: 16px;
   color: var(--color-text-muted);
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.4;
 }
+
+/* A group or a row inside a card stands out from the card by being a shade darker. */
+.card .fields,
+.card .check {
+  background: var(--color-chip);
+}
+/* A switch that closes a group of fields is its last row. */
+.fields > .check {
+  border-radius: 0;
+  background: none;
+}
+.fields > * + .check {
+  box-shadow: inset 0 1px 0 var(--color-line);
+}
+.card > .hint,
+.card > form > .hint {
+  padding-inline: 0;
+}
+
+/* A group of switches under its legend. */
 .group {
   display: grid;
-  gap: 4px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -209,68 +282,149 @@
 }
 .groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-  gap: 16px 24px;
+  gap: 20px;
 }
+.legend {
+  padding: 0 16px 6px;
+}
+/* A yes-or-no row: the question on the left, a switch on the right. */
 .check {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  min-height: 44px;
+  min-height: 50px;
+  padding: 8px 16px;
+  background: var(--color-surface);
   color: var(--color-text);
-  font-size: 14.5px;
-  line-height: 1.3;
+  font-size: 17px;
+  line-height: 1.25;
   cursor: pointer;
 }
+.check:first-of-type {
+  border-top-left-radius: var(--radius-card);
+  border-top-right-radius: var(--radius-card);
+}
+.check:last-of-type {
+  border-bottom-right-radius: var(--radius-card);
+  border-bottom-left-radius: var(--radius-card);
+}
+.check + .check {
+  box-shadow: inset 0 1px 0 var(--color-line);
+}
 .check input {
+  position: relative;
   flex: none;
-  width: 22px;
-  height: 22px;
+  order: 2;
+  width: 51px;
+  height: 31px;
   margin: 0;
-  accent-color: var(--color-accent);
+  border-radius: 999px;
+  background: var(--color-chip);
+  cursor: pointer;
+  transition: background-color 0.2s;
+  -webkit-appearance: none;
+  appearance: none;
 }
-.warning {
-  padding: 12px 14px;
-  border: 1px solid var(--color-accent);
-  border-radius: 14px;
-  color: var(--color-text);
-  font-size: 14px;
-  line-height: 1.45;
+.check input::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: var(--color-knob);
+  box-shadow: var(--shadow-raised);
+  content: '';
+  transition: transform 0.2s;
 }
-.error {
-  padding: 12px 14px;
-  border: 1px solid var(--color-danger);
-  border-radius: 14px;
-  color: var(--color-danger);
-  font-size: 14px;
-  line-height: 1.45;
+.check input:checked {
+  background: var(--color-success);
 }
-.search {
+.check input:checked::after {
+  transform: translateX(20px);
+}
+.check input:disabled {
+  opacity: 0.5;
+}
+
+/*
+ * The end of a long form: what saves it stays in reach above the bottom edge while the form
+ * scrolls, on the page's own background.
+ */
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: flex;
   gap: 8px;
+  margin-inline: -4px;
+  padding: 12px 4px calc(12px + env(safe-area-inset-bottom));
+  background: var(--color-bg);
+  box-shadow: 0 -1px 0 var(--color-line);
+}
+/* One line on the narrowest phone too: saving takes the room that cancelling leaves. */
+.bar .primary {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.bar .secondary {
+  flex: none;
+  min-height: 50px;
+  font-size: 17px;
+}
+
+/* What went wrong, or what to mind, said where it matters. */
+.warning,
+.error {
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.warning {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+  color: var(--color-text);
+}
+.error {
+  box-shadow: inset 3px 0 0 var(--color-danger);
+  color: var(--color-danger);
+}
+
+.search {
+  display: flex;
+  gap: 4px;
   min-width: 0;
 }
 .search input {
   flex: 1;
+  width: 100%;
   min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-chip);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 17px;
 }
 .search input::placeholder {
   color: var(--color-text-muted);
 }
-.search button,
-.pagination button {
-  min-height: 52px;
-  padding: 0 18px;
-  border: 1px solid var(--color-glass-border);
-  border-radius: 16px;
-  background: var(--color-glass);
-  color: var(--color-text);
-  font-size: 14.5px;
-  font-weight: 600;
+.search button {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  font-size: 17px;
 }
 .count {
+  padding-inline: 16px;
   color: var(--color-text-muted);
-  font-size: 13.5px;
+  font-size: 13px;
 }
 .loading {
   display: block;
@@ -279,23 +433,31 @@
 .pagination {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 14px;
-  padding-top: 8px;
-  color: var(--color-text-soft);
-  font-weight: 600;
+  color: var(--color-text-muted);
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
+.pagination button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-chip);
+  color: var(--color-link);
+  font-size: 15px;
+  font-weight: 600;
+}
 .pagination button:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
 }
 .link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   color: var(--color-link);
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 15px;
 }
 
 /* The record of changes */
@@ -313,8 +475,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 2px 10px;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.4;
 }
 .facts dt {
   color: var(--color-text-muted);
@@ -330,12 +492,7 @@
 }
 .reason {
   color: var(--color-text-soft);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
-}
-
-/* A fieldset's legend lines up with the fields below it. */
-.legend {
-  padding: 0;
 }

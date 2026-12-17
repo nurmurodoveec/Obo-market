@@ -1,64 +1,94 @@
-.page {
-  display: grid;
-  /* Never wider than the screen, whatever a child would like. */
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  max-width: 860px;
+/* Who is signed in: the first thing on the page, as on a phone's settings. */
+.account {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
-.page h1 {
-  margin-bottom: 4px;
+
+.initial {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--color-chip);
+  color: var(--color-link);
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.account h1 {
   color: var(--color-heading);
-  font-family: var(--font-display);
-  font-size: clamp(22px, 3.4vw, 32px);
+  font-size: 22px;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.2;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
-.card {
+
+.account p {
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+/* A group under its quiet heading. */
+.section {
   display: grid;
   gap: 8px;
-  padding: clamp(18px, 3vw, 26px);
-  border: 1px solid var(--color-glass-border);
-  border-radius: var(--radius-card);
-  background: var(--color-glass);
-  color: var(--color-text-soft);
-  font-size: 14.5px;
-  line-height: 1.5;
+  min-width: 0;
 }
-a.card:hover,
-a.card:focus-visible {
-  border-color: var(--color-accent);
+
+.section h2 {
+  padding-inline: 16px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 400;
 }
-.card h2 {
-  color: var(--color-heading);
-  font-family: var(--font-display);
+
+.said,
+.permission {
+  padding: 13px 16px;
+  color: var(--color-text);
   font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  line-height: 1.3;
 }
+
+.said {
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.permission + .permission {
+  box-shadow: inset 0 1px 0 var(--color-line);
+}
+
 .loading {
   display: block;
-  height: 48px;
+  height: 50px;
 }
-.permissions {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
-  gap: 8px;
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
+
+/* The way out: a row of its own, in the colour of things that end something. */
+.signOut {
+  min-height: 50px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-danger);
+  font-size: 17px;
 }
-.permissions li {
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--color-chip);
-  color: var(--color-text);
-  font-size: 14px;
-  font-weight: 600;
+
+.signOut:active {
+  opacity: 0.7;
 }
+
 .note {
+  padding-inline: 16px;
   color: var(--color-text-muted);
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.4;
 }

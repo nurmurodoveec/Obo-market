@@ -92,13 +92,11 @@ export function CategoryForm({
           </p>
         </div>
       </div>
-      <div className={shared.field}>
-        <label className={shared.check}>
-          <input type="checkbox" name="active" defaultChecked={category?.active ?? true} />
-          <span>{t('admin.categories.active')}</span>
-        </label>
-        <p className={shared.hint}>{t('admin.categories.activeHint')}</p>
-      </div>
+      <label className={shared.check}>
+        <input type="checkbox" name="active" defaultChecked={category?.active ?? true} />
+        <span>{t('admin.categories.active')}</span>
+      </label>
+      <p className={shared.hint}>{t('admin.categories.activeHint')}</p>
 
       {error && (
         <p className={shared.error} role="alert">

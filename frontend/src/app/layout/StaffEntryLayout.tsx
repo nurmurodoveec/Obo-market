@@ -7,7 +7,7 @@ import styles from './StaffEntryLayout.module.css'
 export function StaffEntryLayout() {
   const { t } = useI18n()
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} data-skin="workspace">
       <header className={styles.top}>
         <Link to="/" className={styles.brand} aria-label="obo — obo.markets">
           <img src="/logo.png" alt="obo" height={34} />

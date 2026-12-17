@@ -309,7 +309,7 @@ describe('ProductEditPage — a stored product', () => {
       '300',
     )
     expect(within(tier('Ulgurji')).getByLabelText('Dona narxi, so‘m (ixtiyoriy)')).toHaveValue('')
-    expect(screen.getByRole('link', { name: 'Mahsulotlar ro‘yxatiga' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Mahsulotlar' })).toHaveAttribute(
       'href',
       '/admin/products?q=vaf&page=2',
     )
@@ -458,7 +458,7 @@ describe('ProductEditPage — a stored product', () => {
       'Bunday mahsulot yo‘q yoki o‘chirilgan.',
     )
     expect(screen.queryByRole('form')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Mahsulotlar ro‘yxatiga' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Mahsulotlar' })).toHaveAttribute(
       'href',
       '/admin/products',
     )

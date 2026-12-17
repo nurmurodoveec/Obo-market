@@ -6,6 +6,7 @@ import { useI18n } from '@/shared/i18n/I18nProvider'
 import type { MessageKey } from '@/shared/i18n/messages'
 import { ErrorState, Skeleton } from '@/shared/ui/states'
 import { catalogErrorMessage, isCatalogOutOfDate } from '../../errors'
+import { BackLink } from '../../ui/BackLink'
 import shared from '../../Workspace.module.css'
 import { useWorkspace } from '../../workspace'
 import styles from '../Catalog.module.css'
@@ -73,9 +74,7 @@ export function ProductEditPage() {
   const title = t(id === undefined ? 'admin.product.new' : 'admin.product.editTitle')
   const head = (
     <>
-      <Link to={back} className={shared.link}>
-        {t('admin.product.back')}
-      </Link>
+      <BackLink to={back} label={t('admin.nav.products')} />
       <div className={shared.head}>
         <h1 id={PRODUCT_TITLE_ID}>{title}</h1>
       </div>
@@ -137,30 +136,28 @@ export function ProductEditPage() {
           {t(notice)}
         </p>
       )}
-      <div className={shared.card}>
-        <ProductForm
-          key={opened ? `${opened.id}-${round}` : 'new'}
-          stored={opened}
-          categories={categories.data}
-          pending={save.isPending}
-          error={save.isError ? catalogErrorMessage(save.error) : null}
-          cancelTo={back}
-          onSubmit={(draft) => {
-            setNotice(null)
-            save.mutate(
-              { draft, stored: opened },
-              {
-                onSuccess: (saved) => void leave('saved', localizedName(saved, lang)),
-                onError: startOver,
-              },
-            )
-          }}
-        />
-      </div>
+      <ProductForm
+        key={opened ? `form-${opened.id}-${round}` : 'new'}
+        stored={opened}
+        categories={categories.data}
+        pending={save.isPending}
+        error={save.isError ? catalogErrorMessage(save.error) : null}
+        cancelTo={back}
+        onSubmit={(draft) => {
+          setNotice(null)
+          save.mutate(
+            { draft, stored: opened },
+            {
+              onSuccess: (saved) => void leave('saved', localizedName(saved, lang)),
+              onError: startOver,
+            },
+          )
+        }}
+      />
 
       {opened && (
         <ProductImage
-          key={`${opened.id}-${round}`}
+          key={`picture-${opened.id}-${round}`}
           product={opened}
           session={session}
           // The picture has its own version step; what is typed in the form stays as it is.

@@ -45,6 +45,7 @@ describe('CategoriesPage', () => {
     open()
 
     const shown = await screen.findByRole('listitem', { name: 'Shokolad' })
+    expect(screen.getByRole('link', { name: 'Boshqaruv' })).toHaveAttribute('href', '/admin')
     expect(within(shown).getByText('Tartib: 10 · mahsulotlar: 2')).toBeInTheDocument()
     expect(within(shown).queryByText('Yashirin')).toBeNull()
     expect(within(shown).getByRole('link', { name: 'Mahsulotlarini ko‘rish' })).toHaveAttribute(

@@ -1,65 +1,75 @@
 /* What the products and categories pages add to the shared workspace styles. */
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
   gap: 10px;
-  align-items: start;
 }
 
+/* A choice from a list, as a row of its own. */
 .select {
   width: 100%;
-  min-height: 52px;
-  padding: 0 16px;
-  border: 1px solid transparent;
-  border-radius: 16px;
-  background: var(--color-chip);
+  min-height: 50px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 16px;
+  font-size: 17px;
 }
 
-.select:focus-visible {
-  border-color: var(--color-accent);
-  outline: none;
-}
-
+/* Something went well. */
 .status {
-  padding: 12px 14px;
-  border: 1px solid var(--color-glass-border);
-  border-radius: 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: inset 3px 0 0 var(--color-success);
   color: var(--color-text);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.4;
 }
 
-/* One product in the list: its photo when it has one, what it is, and the way in. */
+/* One product in the list: the whole row leads to it. */
+.item + .item {
+  box-shadow: inset 0 1px 0 var(--color-line);
+}
+
 .product {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 12px 10px 16px;
+  color: var(--color-text);
+}
+
+.product:hover {
+  background: var(--color-chip);
+}
+
+.product:focus-visible {
+  outline-offset: -3px;
 }
 
 .thumb {
   flex: none;
-  width: 64px;
-  height: 64px;
-  border-radius: 14px;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
   background: var(--color-photo);
   object-fit: cover;
 }
 
 .about {
   display: grid;
-  flex: 1 1 260px;
-  gap: 4px;
+  flex: 1;
+  gap: 3px;
   min-width: 0;
 }
 
 .about b {
   color: var(--color-heading);
-  font-size: 15.5px;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -67,64 +77,62 @@
   color: var(--color-text-muted);
 }
 
-.about span {
+.facts {
+  display: grid;
+  gap: 1px;
   color: var(--color-text-muted);
-  font-size: 13.5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
-.prices {
+/* The two price lists, one under the other, their prices starting at the same place. */
+.tiers {
   display: grid;
-  gap: 2px;
-  margin: 0;
-  color: var(--color-text-soft);
-  font-size: 13.5px;
-  font-variant-numeric: tabular-nums;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1px 8px;
 }
 
-.prices div {
+/* Each price stays whole; a list too long for the row goes on below, under its first price. */
+.amounts {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 8px;
+  gap: 0 10px;
 }
 
-.prices dt {
-  color: var(--color-text-muted);
-}
-
-.prices dd {
-  margin: 0;
-  overflow-wrap: anywhere;
+.amounts span {
+  white-space: nowrap;
 }
 
 .archived {
-  align-self: start;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: var(--color-chip);
   color: var(--color-danger);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
-/* A part of the product form. */
+.chevron {
+  display: grid;
+  flex: none;
+  color: var(--color-text-muted);
+  opacity: 0.7;
+}
+
+/* A part of the product form: a title, then its groups. */
 .section {
   display: grid;
-  gap: 14px;
+  gap: 8px;
   min-width: 0;
   margin: 0;
-  padding: 16px 0 0;
+  padding: 0;
   border: 0;
-  border-top: 1px solid var(--color-line);
 }
 
 /* Only the section's own title; the smaller groups inside keep their quieter legends. */
 .section > legend {
-  padding: 0;
+  padding: 0 4px 8px;
   color: var(--color-heading);
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
@@ -135,41 +143,42 @@
 }
 
 .computed {
-  color: var(--color-text-soft);
-  font-size: 14px;
+  padding-inline: 16px;
+  color: var(--color-text-muted);
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
 .tier {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.tier legend {
-  padding: 0 0 2px;
-  color: var(--color-text);
-  font-size: 14.5px;
-  font-weight: 700;
+.tier + .tier {
+  margin-top: 8px;
 }
 
+.tier legend {
+  padding: 0 16px 6px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+/* Something that cannot be taken back. */
 .danger {
-  border-color: var(--color-danger);
   color: var(--color-danger);
 }
 
 .confirm {
   display: grid;
   gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--color-danger);
-  border-radius: 14px;
   color: var(--color-text);
-  font-size: 14.5px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.4;
 }
 
 /* The product's picture on its form: as large as it is useful to judge it, never a frame. */
@@ -177,7 +186,7 @@
   display: block;
   max-width: min(100%, 320px);
   max-height: 320px;
-  border-radius: 16px;
+  border-radius: 10px;
   background: var(--color-photo);
   object-fit: contain;
 }

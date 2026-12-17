@@ -1,5 +1,8 @@
 .shell {
   min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-text);
 }
 .top {
   display: flex;
