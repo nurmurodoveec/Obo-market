@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import uz.obo.platform.catalog.domain.Packaging;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
+import uz.obo.platform.common.money.Uzs;
 import uz.obo.platform.common.pack.PackType;
 import uz.obo.platform.common.pack.SaleUnit;
 
@@ -75,5 +76,58 @@ class PersonalPriceTest {
         PackType.B,
         TYPE_B,
         TOO_CHEAP);
+  }
+
+  // --- agreeing a price ---
+
+  private static void assertNotAllowed(
+      Packaging packaging, SaleUnit unit, long amount, ErrorCode code, String why) {
+    assertThatThrownBy(() -> PersonalPrice.requireAllowed(packaging, unit, Uzs.of(amount)))
+        .isInstanceOfSatisfying(
+            ApplicationException.class,
+            refused -> {
+              assertThat(refused.code()).isEqualTo(code);
+              assertThat(refused.getMessage()).isEqualTo(why);
+            });
+  }
+
+  private static void assertAllowed(Packaging packaging, SaleUnit unit, long amount) {
+    assertThatCode(() -> PersonalPrice.requireAllowed(packaging, unit, Uzs.of(amount)))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  void onlyAPackageTheProductHasItsOwnPriceForCanHaveAPersonalOne() {
+    String why = "This product does not support this independent price unit";
+
+    assertAllowed(TYPE_A, SaleUnit.BOX, 180_000);
+    assertAllowed(TYPE_A, SaleUnit.BLOCK, 15_000);
+    assertNotAllowed(TYPE_A, SaleUnit.PIECE, 300, ErrorCode.UNSUPPORTED_UNIT, why);
+    assertAllowed(TYPE_B, SaleUnit.BOX, 15_000);
+    assertAllowed(TYPE_B, SaleUnit.PIECE, 300);
+    assertNotAllowed(TYPE_B, SaleUnit.BLOCK, 15_000, ErrorCode.UNSUPPORTED_UNIT, why);
+  }
+
+  @Test
+  void anAgreedPriceMustLeaveAPieceWorthOneSom() {
+    String why = "Derived piece price must remain positive";
+
+    // type A: a piece is worked out from the block of 60; under 30 so'm it rounds to nothing
+    assertAllowed(TYPE_A, SaleUnit.BLOCK, 30);
+    assertNotAllowed(TYPE_A, SaleUnit.BLOCK, 29, ErrorCode.INVALID_MONEY, why);
+    // type B: from the box of 60
+    assertAllowed(TYPE_B, SaleUnit.BOX, 30);
+    assertNotAllowed(TYPE_B, SaleUnit.BOX, 29, ErrorCode.INVALID_MONEY, why);
+    // an odd number of pieces: half of 25 is 12.5, so 13 so'm is the least
+    Packaging oddBox = new Packaging(PackType.B, 25, null, null);
+    assertAllowed(oddBox, SaleUnit.BOX, 13);
+    assertNotAllowed(oddBox, SaleUnit.BOX, 12, ErrorCode.INVALID_MONEY, why);
+  }
+
+  @Test
+  void aPackageNoPieceIsWorkedOutFromMayCostAnything() {
+    // the box of a type-A product, and the piece of a type-B one, lead to no other price
+    assertAllowed(TYPE_A, SaleUnit.BOX, 1);
+    assertAllowed(TYPE_B, SaleUnit.PIECE, 1);
   }
 }

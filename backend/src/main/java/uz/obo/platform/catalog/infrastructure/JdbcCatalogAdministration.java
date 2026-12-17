@@ -3,7 +3,6 @@ package uz.obo.platform.catalog.infrastructure;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.sql.Types;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -20,7 +19,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import tools.jackson.databind.json.JsonMapper;
 import uz.obo.platform.catalog.domain.PriceList;
 import uz.obo.platform.catalog.domain.management.CatalogAdministration;
 import uz.obo.platform.catalog.domain.management.CatalogNames;
@@ -66,11 +64,11 @@ class JdbcCatalogAdministration implements CatalogAdministration {
       """;
 
   private final JdbcClient jdbc;
-  private final JsonMapper json;
+  private final CatalogAuditLog auditLog;
 
-  JdbcCatalogAdministration(JdbcClient jdbc, JsonMapper json) {
+  JdbcCatalogAdministration(JdbcClient jdbc, CatalogAuditLog auditLog) {
     this.jdbc = jdbc;
-    this.json = json;
+    this.auditLog = auditLog;
   }
 
   @Override
@@ -159,7 +157,8 @@ class JdbcCatalogAdministration implements CatalogAdministration {
         .update();
     insertPrices(id, draft, now);
     ManagedProduct saved = product(id).orElseThrow();
-    audit(administratorId, "CATALOG_PRODUCT_CREATED", id, null, describe(saved, true), now);
+    auditLog.record(
+        administratorId, "CATALOG_PRODUCT_CREATED", id, null, describe(saved, true), now);
     return saved;
   }
 
@@ -213,7 +212,7 @@ class JdbcCatalogAdministration implements CatalogAdministration {
     }
     insertPrices(id, draft, now);
     ManagedProduct saved = product(id).orElseThrow();
-    audit(
+    auditLog.record(
         administratorId,
         "CATALOG_PRODUCT_UPDATED",
         id,
@@ -267,7 +266,8 @@ class JdbcCatalogAdministration implements CatalogAdministration {
         .param("now", Timestamp.from(now))
         .update();
     ManagedProduct saved = product(id).orElseThrow();
-    audit(administratorId, "CATALOG_IMAGE_REPLACED", id, pictureOf(before), pictureOf(saved), now);
+    auditLog.record(
+        administratorId, "CATALOG_IMAGE_REPLACED", id, pictureOf(before), pictureOf(saved), now);
     return saved;
   }
 
@@ -315,7 +315,8 @@ class JdbcCatalogAdministration implements CatalogAdministration {
     after.put("deleted", true);
     after.put("sku", before.sku());
     after.put("mediaRetained", true);
-    audit(administratorId, "CATALOG_PRODUCT_DELETED", id, describe(before, false), after, now);
+    auditLog.record(
+        administratorId, "CATALOG_PRODUCT_DELETED", id, describe(before, false), after, now);
   }
 
   @Override
@@ -341,7 +342,7 @@ class JdbcCatalogAdministration implements CatalogAdministration {
         .param("now", Timestamp.from(now))
         .update();
     ManagedCategory saved = category(id).orElseThrow();
-    audit(administratorId, "CATALOG_CATEGORY_CREATED", id, null, describe(saved), now);
+    auditLog.record(administratorId, "CATALOG_CATEGORY_CREATED", id, null, describe(saved), now);
     return saved;
   }
 
@@ -374,7 +375,8 @@ class JdbcCatalogAdministration implements CatalogAdministration {
       throw changed();
     }
     ManagedCategory saved = category(id).orElseThrow();
-    audit(administratorId, "CATALOG_CATEGORY_UPDATED", id, describe(before), describe(saved), now);
+    auditLog.record(
+        administratorId, "CATALOG_CATEGORY_UPDATED", id, describe(before), describe(saved), now);
     return saved;
   }
 
@@ -396,7 +398,7 @@ class JdbcCatalogAdministration implements CatalogAdministration {
         .param("id", id)
         .param("version", expectedVersion)
         .update();
-    audit(
+    auditLog.record(
         administratorId,
         "CATALOG_CATEGORY_DELETED",
         id,
@@ -605,29 +607,6 @@ class JdbcCatalogAdministration implements CatalogAdministration {
 
   private static String array(List<SaleUnit> units) {
     return units.stream().map(SaleUnit::name).collect(Collectors.joining(",", "{", "}"));
-  }
-
-  private void audit(
-      UUID administratorId,
-      String action,
-      UUID entityId,
-      Map<String, Object> before,
-      Map<String, Object> after,
-      Instant now) {
-    jdbc.sql(
-            """
-            INSERT INTO audit_log (actor_id, actor_role, action, entity_type, entity_id, before,
-                after, created_at)
-            VALUES (:actor, 'ADMIN', :action, 'CATALOG', :entity,
-                CAST(:before AS jsonb), CAST(:after AS jsonb), :now)
-            """)
-        .param("actor", administratorId)
-        .param("action", action)
-        .param("entity", entityId.toString())
-        .param("before", before == null ? null : json.writeValueAsString(before), Types.VARCHAR)
-        .param("after", json.writeValueAsString(after))
-        .param("now", Timestamp.from(now))
-        .update();
   }
 
   /** A product in the audit log, in the shape the system being replaced writes. */

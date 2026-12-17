@@ -175,6 +175,26 @@ final class CatalogAdminRequests {
     return token;
   }
 
+  /**
+   * A personal price being agreed or changed.
+   *
+   * @param version the version of the price being changed; empty for a first agreement
+   */
+  record PriceAgreement(Uzs price, Optional<Integer> version) {}
+
+  /** {@code version} must be there: {@code null} says the customer has no such price yet. */
+  static PriceAgreement priceAgreement(Map<String, Object> body) {
+    Fields fields = Fields.exactly(body, "priceUzs", VERSION);
+    Uzs price = money(fields.text("priceUzs"));
+    return new PriceAgreement(
+        price, fields.isNull(VERSION) ? Optional.empty() : Optional.of(version(fields)));
+  }
+
+  /** A package named in an address. */
+  static SaleUnit saleUnit(String name) {
+    return oneOf(SaleUnit.class, name);
+  }
+
   /** The body of a deletion: the version of the record the administrator was looking at. */
   static int deletion(Map<String, Object> body) {
     return version(Fields.exactly(body, VERSION));

@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 import uz.obo.platform.catalog.domain.PriceList;
+import uz.obo.platform.catalog.domain.management.CustomerPrice;
 import uz.obo.platform.catalog.domain.management.ManagedCategory;
 import uz.obo.platform.catalog.domain.management.ManagedProduct;
 import uz.obo.platform.common.money.Uzs;
@@ -125,6 +126,26 @@ final class CatalogAdminResponses {
           category.active(),
           category.version(),
           category.productCount());
+    }
+  }
+
+  /**
+   * A price agreed with one customer.
+   *
+   * @param priceUzs whole so'm as a decimal string
+   * @param version to be sent back with a change
+   */
+  record PersonalPrice(
+      UUID id, UUID customerId, UUID productId, SaleUnit unit, String priceUzs, int version) {
+
+    static PersonalPrice of(CustomerPrice price) {
+      return new PersonalPrice(
+          price.id(),
+          price.customerId(),
+          price.productId(),
+          price.unit(),
+          price.price().toDecimalString(),
+          price.version());
     }
   }
 }

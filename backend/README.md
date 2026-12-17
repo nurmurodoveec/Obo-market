@@ -192,9 +192,53 @@ from 16 were. A client should repeat a read that is answered `CATALOG_BUSY`.
 An archived product may have been stored without prices (the database asks for them only while a
 product is on sale). The API shows it with empty price lists; saving it needs prices like any other.
 
-Not ported yet: the spreadsheet import, personal prices, and the
-customer-priced catalog reads under `/api/catalog`. The running system can also let employees with
+Not ported yet: the customer-priced catalog reads under `/api/catalog`. The running system can also let employees with
 catalog permissions in (its `v5` switch, off in production); here it is the administrator only.
+
+## Personal prices
+
+Three endpoints for the administrator, at the running system's addresses and with its bodies,
+answers and error codes (`catalog.domain.management.PersonalPrices`, `JdbcPersonalPrices`):
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/admin/customers/{customerId}/price-overrides` | One customer's personal prices, by product and package |
+| `PUT /api/admin/customers/{customerId}/price-overrides/{productId}/{unit}` | Agree a price (`version: null`) or change it (`version`: the one it has) |
+| `DELETE /api/admin/customers/{customerId}/price-overrides/{productId}/{unit}` | Withdraw it (`{version}`) |
+
+`customerId` is the customer's profile (`customers.id`), not the account they sign in with. A
+personal price is what that customer pays for that package once they are approved for wholesale
+prices; the checkout already read these prices, this is where they are kept.
+
+- **Which packages.** Only one the product has a price of its own for: the box of any product, the
+  block of a type-A product, the piece of a type-B one (`400 UNSUPPORTED_UNIT` otherwise).
+- **How little.** The price of the package that holds the pieces must leave a piece worth at least
+  one so'm after rounding (`400 INVALID_MONEY`): the same rule the price lists follow
+  (`PersonalPrice.requireAllowed`), and the database checks it again at commit.
+- **Versions.** A first agreement names no version, a change names the one the price has; anything
+  else is `409 VERSION_CONFLICT` and nothing is saved.
+- **Audit.** `CATALOG_OVERRIDE_SET` and `CATALOG_OVERRIDE_DELETED`, with the price before and after,
+  in the shape the running system writes.
+- **Against a change of the product at the same moment.** A product's packaging cannot change
+  while a personal price would no longer fit, and a personal price must fit the packaging. Each
+  transaction sees its own picture of the data, so the two checks could pass each other by. To
+  prevent that, agreeing a price writes to the product's row (nothing in it changes): the database
+  then stops whichever of the two comes second, and `SnapshotTransactions` runs it again on what
+  is true by then. `PersonalPriceOrderingIT` tries both orders with two connections.
+
+Measured on the packaged application with one administrator session: six first agreements of one
+price at once gave one `200` and five `409 VERSION_CONFLICT`; six changes on one version, one `200`
+and five `409 VERSION_CONFLICT`; six withdrawals, one `200` and five `404`. In 40 rounds of a box
+price of 30 so'm being agreed while that product's box grew from 60 to 100 pieces, the two never
+both went through: 37 times the price was agreed and the product was answered
+`409 OVERRIDE_INCOMPATIBLE`, 3 times the box grew and the price was answered `400 INVALID_MONEY`.
+
+Not ported: the customer's profile (`/api/admin/customers/{customerId}/profile`).
+
+A difference from the running system, from reading its code (`db/catalog-management.ts`,
+`setOverride`), not from running the two side by side: it works at the same isolation level and
+only reads the product before storing a price. Whether a price and a change of packaging can pass
+each other by there was not tried; here they cannot.
 
 ## Product photos
 
