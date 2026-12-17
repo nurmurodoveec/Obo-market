@@ -2,6 +2,7 @@ import { useId, useState, type ChangeEvent } from 'react'
 import { localizedName } from '@/features/catalog/pack'
 import type { Session } from '@/features/auth/model'
 import { useI18n } from '@/shared/i18n/I18nProvider'
+import { readBase64 } from '@/shared/lib/file'
 import type { MessageKey } from '@/shared/i18n/messages'
 import { catalogErrorMessage, isCatalogOutOfDate } from '../../errors'
 import shared from '../../Workspace.module.css'
@@ -16,21 +17,6 @@ interface ProductImageProps {
   onUploaded: (product: ManagedProduct) => void
   /** The product had changed or gone; the page decides what to do about it. */
   onOutOfDate: (error: unknown) => void
-}
-
-/** A file's content in base64, read without holding up the page. */
-function readBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(reader.error ?? new Error('The file could not be read'))
-    reader.onload = () => {
-      // "data:<type>;base64,<content>"
-      const content = typeof reader.result === 'string' ? reader.result.split(',')[1] : undefined
-      if (content) resolve(content)
-      else reject(new Error('The file is empty'))
-    }
-    reader.readAsDataURL(file)
-  })
 }
 
 /** A stored product's picture: the one it has, and choosing a new one. */

@@ -97,3 +97,30 @@ export function catalogErrorMessage(error: unknown): MessageKey {
 export function isCatalogOutOfDate(error: unknown): boolean {
   return error instanceof ApiError && ['VERSION_CONFLICT', 'NOT_FOUND'].includes(error.code)
 }
+
+const IMPORT_MESSAGE_BY_CODE: Record<string, MessageKey> = {
+  INVALID_IMPORT_FILE: 'admin.import.error.INVALID_IMPORT_FILE',
+  INVALID_UPLOAD: 'admin.import.error.INVALID_UPLOAD',
+  REQUEST_TOO_LARGE: 'admin.import.error.INVALID_UPLOAD',
+  IMPORT_BUSY: 'admin.import.error.IMPORT_BUSY',
+  IMPORT_EXPIRED: 'admin.import.error.IMPORT_EXPIRED',
+  IMPORT_CONFLICT: 'admin.import.error.IMPORT_CONFLICT',
+  // A review that is someone else's, from before a new sign-in, or no longer readable.
+  NOT_FOUND: 'admin.import.error.IMPORT_GONE',
+  INVALID_IMPORT: 'admin.import.error.IMPORT_GONE',
+}
+
+/** The text for a file that could not be reviewed, or a review that could not be saved. */
+export function importErrorMessage(error: unknown): MessageKey {
+  const known = error instanceof ApiError ? IMPORT_MESSAGE_BY_CODE[error.code] : undefined
+  return known ?? catalogErrorMessage(error)
+}
+
+/**
+ * Whether a refusal to save means the review itself is of no more use: it expired, or what it
+ * relied on has changed. Asking again with it would be refused again; the file must be reviewed
+ * anew. Anything else (the API busy, the network gone) leaves the review as good as it was.
+ */
+export function isImportReviewSpent(error: unknown): boolean {
+  return error instanceof ApiError && [400, 404, 409].includes(error.status)
+}

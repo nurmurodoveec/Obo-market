@@ -18,3 +18,11 @@ export function formatDateTime(iso: string): string {
   )
   return `${parts.day}.${parts.month}.${parts.year}, ${parts.hour}:${parts.minute}`
 }
+
+/** The time of day of a moment, as the shop's clock shows it: `19:06`, Tashkent time. */
+export function formatTime(iso: string): string {
+  const parts = Object.fromEntries(
+    TASHKENT.formatToParts(new Date(iso)).map(({ type, value }) => [type, value]),
+  )
+  return `${parts.hour}:${parts.minute}`
+}

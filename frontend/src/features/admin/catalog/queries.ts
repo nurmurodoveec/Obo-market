@@ -71,7 +71,7 @@ export function useManagedCategories(enabled: boolean) {
  * shop's own, which shows the same products. A refusal re-reads too: its usual reason is a
  * record out of date.
  */
-function useRefreshCatalog() {
+export function useRefreshCatalog() {
   const queryClient = useQueryClient()
   return () =>
     Promise.all([

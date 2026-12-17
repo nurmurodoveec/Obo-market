@@ -385,6 +385,14 @@
   min-height: 50px;
   font-size: 17px;
 }
+/* Two actions with long names: one under the other, each the full width. */
+.bar[data-stacked='true'] {
+  flex-direction: column;
+}
+.bar[data-stacked='true'] .primary,
+.bar[data-stacked='true'] .secondary {
+  flex: none;
+}
 
 /* What went wrong, or what to mind, said where it matters. */
 .warning,

@@ -94,6 +94,11 @@ export function ProductsPage() {
           {t('admin.products.create')}
         </Link>
       </div>
+      <div className={shared.rows}>
+        <Link to="/admin/products/import" state={backTo} className={shared.rowAction}>
+          {t('admin.import.open')}
+        </Link>
+      </div>
 
       {outcome && (
         <p className={styles.status} role="status">
