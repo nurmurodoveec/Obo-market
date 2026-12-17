@@ -5,6 +5,7 @@ import { useI18n } from '@/shared/i18n/I18nProvider'
 import type { MessageKey } from '@/shared/i18n/messages'
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
 import { catalogErrorMessage, isCatalogOutOfDate } from '../../errors'
+import { BackLink } from '../../ui/BackLink'
 import shared from '../../Workspace.module.css'
 import { useWorkspace } from '../../workspace'
 import styles from '../Catalog.module.css'
@@ -66,6 +67,7 @@ export function CategoriesPage() {
 
   return (
     <div className={shared.page}>
+      <BackLink to="/admin" label={t('admin.title')} toTheSections />
       <div className={shared.head}>
         <h1>{t('admin.categories.title')}</h1>
         {open !== 'new' && (

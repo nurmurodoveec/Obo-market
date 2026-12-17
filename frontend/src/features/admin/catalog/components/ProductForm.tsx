@@ -222,17 +222,15 @@ export function ProductForm({
             )}
           </div>
         </div>
-        <div className={shared.field}>
-          <label className={shared.check}>
-            <input
-              type="checkbox"
-              checked={draft.active}
-              onChange={(event) => set('active', event.target.checked)}
-            />
-            <span>{t('admin.product.active')}</span>
-          </label>
-          <p className={shared.hint}>{t('admin.product.activeHint')}</p>
-        </div>
+        <label className={shared.check}>
+          <input
+            type="checkbox"
+            checked={draft.active}
+            onChange={(event) => set('active', event.target.checked)}
+          />
+          <span>{t('admin.product.active')}</span>
+        </label>
+        <p className={shared.hint}>{t('admin.product.activeHint')}</p>
       </fieldset>
 
       <fieldset className={styles.section}>
@@ -339,7 +337,7 @@ export function ProductForm({
           {t(error)}
         </p>
       )}
-      <div className={shared.actions}>
+      <div className={shared.bar}>
         <button type="submit" className={shared.primary} disabled={pending}>
           {pending ? t('auth.submitting') : t('admin.save')}
         </button>

@@ -9,6 +9,7 @@ import {
   show,
   user,
 } from '@/features/admin/testing/workspace'
+import { AdminHomePage } from '@/features/admin/pages/AdminHomePage'
 import { useWorkspace } from '@/features/admin/workspace'
 import { AdminLayout } from './AdminLayout'
 
@@ -53,7 +54,6 @@ describe('AdminLayout', () => {
     show(routes, '/admin')
 
     expect(await screen.findByText('inside for Obo Admin')).toBeInTheDocument()
-    expect(screen.getByText('Administrator')).toBeInTheDocument()
     const sections = screen.getByRole('navigation', { name: 'Boshqaruv bo‘limlari' })
     expect(
       [...sections.querySelectorAll('a')].map((link) => [link.textContent, link.pathname]),
@@ -67,6 +67,43 @@ describe('AdminLayout', () => {
       ['Do‘konga o‘tish', '/'],
     ])
     expect(screen.getByRole('link', { name: 'Umumiy' })).toHaveAttribute('aria-current', 'page')
+    // Three groups: the first page, the administrator's sections, the way to the shop.
+    expect(
+      [...sections.querySelectorAll('ul')].map((group) => group.querySelectorAll('a').length),
+    ).toEqual([1, 5, 1])
+  })
+
+  it('marks the open section, and says when the page is the list of sections itself', async () => {
+    api({ 'GET /api/auth/session': [200, sessionOf(administrator)] })
+    show(
+      [
+        {
+          path: '/admin',
+          element: <AdminLayout />,
+          children: [
+            { index: true, element: <p>first page</p> },
+            { path: 'products/:id', element: <p>one product</p> },
+          ],
+        },
+      ],
+      '/admin/products/7',
+    )
+
+    expect(await screen.findByText('one product')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mahsulotlar' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('link', { name: 'Umumiy' })).not.toHaveAttribute('aria-current')
+    // A phone shows the sections only on the first page; the frame says which page this is.
+    const frame = screen.getByRole('main').parentElement
+    expect(frame).toHaveAttribute('data-list', 'false')
+    expect(frame).toHaveAttribute('data-skin', 'workspace')
+
+    screen.getByRole('link', { name: 'obo Boshqaruv' }).click()
+
+    expect(await screen.findByText('first page')).toBeInTheDocument()
+    expect(frame).toHaveAttribute('data-list', 'true')
   })
 
   it('does not offer an employee the accounts', async () => {
@@ -74,18 +111,38 @@ describe('AdminLayout', () => {
     show(routes, '/admin')
 
     expect(await screen.findByText('inside for Dilnoza')).toBeInTheDocument()
-    expect(screen.getByText('Xodim')).toBeInTheDocument()
     for (const section of ['Mahsulotlar', 'Kategoriyalar', 'Hisoblar', 'Xodimlar', 'Rollar']) {
       expect(screen.queryByRole('link', { name: section })).toBeNull()
     }
+    // No empty group is left where the administrator's sections would be.
+    const sections = screen.getByRole('navigation', { name: 'Boshqaruv bo‘limlari' })
+    expect([...sections.querySelectorAll('a')].map((link) => link.textContent)).toEqual([
+      'Umumiy',
+      'Do‘konga o‘tish',
+    ])
+    expect(sections.querySelectorAll('ul')).toHaveLength(2)
   })
 
-  it('signs out with the session’s CSRF token and leaves the workspace', async () => {
+  it('lets the first page sign out, and then lets nobody in', async () => {
     const calls = api({
       'GET /api/auth/session': [200, sessionOf(administrator)],
+      'GET /api/admin/access': [
+        200,
+        { headAdministrator: true, employeeId: null, permissions: [] },
+      ],
       'POST /api/auth/logout': [200, { ok: true }],
     })
-    show(routes, '/admin')
+    show(
+      [
+        { path: '/admin/login', element: <p>staff sign-in</p> },
+        {
+          path: '/admin',
+          element: <AdminLayout />,
+          children: [{ index: true, element: <AdminHomePage /> }],
+        },
+      ],
+      '/admin',
+    )
 
     ;(await screen.findByRole('button', { name: 'Chiqish' })).click()
 

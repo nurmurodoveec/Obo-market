@@ -95,6 +95,17 @@ describe('EmployeesPage: the list', () => {
       'href',
       `/admin/history/${dilnoza.id}`,
     )
+    expect(screen.getByRole('link', { name: 'Boshqaruv' })).toHaveAttribute('href', '/admin')
+  })
+
+  it('tells the history which list it was opened from', async () => {
+    api({ [EMPLOYEES]: [200, pageOf([dilnoza])], [ROLES]: [200, { items: [] }] })
+    const router = open()
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Tarix' }))
+
+    expect(await screen.findByText('history')).toBeInTheDocument()
+    expect(router.state.location.state).toBe('employees')
   })
 
   it('searches and pages through the address bar', async () => {

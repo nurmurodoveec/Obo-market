@@ -121,4 +121,41 @@ describe('HistoryPage', () => {
     expect(await screen.findAllByText('workspace home')).toHaveLength(2)
     expect(calls).toHaveLength(0)
   })
+
+  it.each([
+    ['employees', 'Xodimlar', '/admin/employees'],
+    ['roles', 'Rollar', '/admin/roles'],
+  ])('leads back to the %s it was opened from, on every page of it', async (source, label, to) => {
+    api({ [HISTORY]: [200, pageOf([entry({})], 60)] })
+    const router = open(`/admin/history/${ID}`)
+    await router.navigate(`/admin/history/${ID}`, { state: source, replace: true })
+
+    expect(await screen.findByRole('link', { name: label })).toHaveAttribute('href', to)
+    fireEvent.click(screen.getByRole('button', { name: 'Keyingi' }))
+    await screen.findByText('2 / 3')
+
+    expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', to)
+    fireEvent.click(screen.getByRole('button', { name: 'Oldingi' }))
+    await screen.findByText('1 / 3')
+
+    expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', to)
+    expect(router.state.location.state).toBe(source)
+  })
+
+  it.each([undefined, 'products', { from: 'employees' }])(
+    'leads back to the sections when it does not know its list (state %j)',
+    async (state) => {
+      api({ [HISTORY]: [200, pageOf([entry({})])] })
+      const router = open(`/admin/history/${ID}`)
+      if (state !== undefined) {
+        await router.navigate(`/admin/history/${ID}`, { state, replace: true })
+      }
+
+      expect(await screen.findByRole('link', { name: 'Boshqaruv' })).toHaveAttribute(
+        'href',
+        '/admin',
+      )
+      expect(screen.getAllByRole('link')).toHaveLength(1)
+    },
+  )
 })

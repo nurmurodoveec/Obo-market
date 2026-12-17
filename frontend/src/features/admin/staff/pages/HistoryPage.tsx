@@ -1,7 +1,8 @@
-import { Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/shared/i18n/I18nProvider'
 import { formatDateTime } from '@/shared/lib/date'
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
+import { BackLink } from '../../ui/BackLink'
 import { useWorkspace } from '../../workspace'
 import { actionLabel, factsOf, signedOut, type ChangeFact } from '../history'
 import { useHistory } from '../queries'
@@ -9,12 +10,22 @@ import styles from '../../Workspace.module.css'
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+/** The lists a history is opened from; each says which one it is in the link's state. */
+const SOURCES = ['employees', 'roles'] as const
+type Source = (typeof SOURCES)[number]
+
+function sourceOf(state: unknown): Source | null {
+  return SOURCES.find((source) => source === state) ?? null
+}
+
 /** The record of changes to one employee or one role, newest first. */
 export function HistoryPage() {
   const { t } = useI18n()
   const { session } = useWorkspace()
   const { id = '' } = useParams()
   const [params, setParams] = useSearchParams()
+  // Opened by its address alone, a history does not know its list: the way back is the sections.
+  const source = sourceOf(useLocation().state)
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
   const allowed = session.user.role === 'ADMIN' && ID.test(id)
   const history = useHistory(id, page, allowed)
@@ -39,6 +50,10 @@ export function HistoryPage() {
   const list = history.data
   return (
     <div className={styles.page}>
+      <BackLink
+        to={source ? `/admin/${source}` : '/admin'}
+        label={t(source ? `admin.nav.${source}` : 'admin.title')}
+      />
       <div className={styles.head}>
         <h1>{t('admin.history.title')}</h1>
       </div>
@@ -90,7 +105,7 @@ export function HistoryPage() {
           <button
             type="button"
             disabled={page <= 1}
-            onClick={() => setParams(page > 2 ? { page: String(page - 1) } : {})}
+            onClick={() => setParams(page > 2 ? { page: String(page - 1) } : {}, { state: source })}
           >
             {t('catalog.previous')}
           </button>
@@ -100,7 +115,7 @@ export function HistoryPage() {
           <button
             type="button"
             disabled={page >= list.pagination.totalPages}
-            onClick={() => setParams({ page: String(page + 1) })}
+            onClick={() => setParams({ page: String(page + 1) }, { state: source })}
           >
             {t('catalog.next')}
           </button>

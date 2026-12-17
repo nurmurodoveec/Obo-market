@@ -62,6 +62,61 @@
   --gradient-shine: linear-gradient(90deg, #c2410c, #ea580c, #d9530a, #ea580c, #c2410c);
 }
 
+/*
+ * The staff workspace wears the look of the phone it is mostly used on: grouped lists on a quiet
+ * background, the system's own typeface, one tint. `data-skin="workspace"` on the workspace's frame
+ * gives the same tokens these values, so its components read tokens like everything else.
+ */
+[data-skin='workspace'] {
+  --color-bg: #000000;
+  --color-surface: #1c1c1e;
+  --color-segment: #636366;
+  /* Under what is raised from its track: a switch's knob, the chosen segment. */
+  --shadow-raised: 0 3px 8px rgba(0, 0, 0, 0.14), 0 1px 1px rgba(0, 0, 0, 0.12);
+  --color-text: #ffffff;
+  --color-text-soft: #ebebf5;
+  --color-text-muted: #9c9ca4;
+  --color-heading: #ffffff;
+  --color-line: #38383a;
+  --color-glass: #1c1c1e;
+  --color-glass-border: transparent;
+  --color-chip: rgba(118, 118, 128, 0.24);
+  --color-solid: #ff7900;
+  --color-on-solid: #1b1206;
+  --color-accent: #ff8a1f;
+  --color-link: #ff9230;
+  --color-danger: #ff453a;
+  --color-success: #30d158;
+  --color-bar: rgba(28, 28, 30, 0.82);
+  --color-knob: #ffffff;
+  --shadow-card: none;
+  --font-text:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Onest', system-ui,
+    sans-serif;
+  --font-display: var(--font-text);
+  --radius-control: 12px;
+  --radius-card: 12px;
+}
+:root[data-theme='day'] [data-skin='workspace'] {
+  --color-bg: #f2f2f7;
+  --color-surface: #ffffff;
+  --color-segment: #ffffff;
+  --color-text: #000000;
+  --color-text-soft: #1c1c1e;
+  --color-text-muted: #6d6d72;
+  --color-heading: #000000;
+  --color-line: #c6c6c8;
+  --color-glass: #ffffff;
+  --color-chip: rgba(118, 118, 128, 0.12);
+  --color-solid: #c2410c;
+  --color-on-solid: #ffffff;
+  --color-accent: #c2410c;
+  --color-link: #c2410c;
+  --color-danger: #d70015;
+  --color-success: #34c759;
+  --color-bar: rgba(249, 249, 249, 0.86);
+}
+
 *,
 *::before,
 *::after {

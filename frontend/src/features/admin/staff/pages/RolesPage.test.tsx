@@ -72,6 +72,17 @@ describe('RolesPage', () => {
       'href',
       `/admin/history/${picker.id}`,
     )
+    expect(screen.getByRole('link', { name: 'Boshqaruv' })).toHaveAttribute('href', '/admin')
+  })
+
+  it('tells the history which list it was opened from', async () => {
+    api({ [ROLES]: [200, { items: [picker] }] })
+    const router = open()
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Tarix' }))
+
+    expect(await screen.findByText('history')).toBeInTheDocument()
+    expect(router.state.location.state).toBe('roles')
   })
 
   it('creates a role with a reason and an explicit confirmation', async () => {

@@ -18,6 +18,7 @@ import {
 } from '../model'
 import { useAccounts, useChangeAccount, useCreateAccount, type AccountChange } from '../queries'
 import { useWorkspace } from '../workspace'
+import { BackLink } from '../ui/BackLink'
 import styles from './AccountsPage.module.css'
 
 const oneOf = <T extends string>(values: readonly T[], value: string | null): T | null =>
@@ -88,6 +89,7 @@ export function AccountsPage() {
   const page = accounts.data
   return (
     <div className={styles.page}>
+      <BackLink to="/admin" label={t('admin.title')} toTheSections />
       <div className={styles.head}>
         <h1>{t('admin.accounts.title')}</h1>
         {!creating && (

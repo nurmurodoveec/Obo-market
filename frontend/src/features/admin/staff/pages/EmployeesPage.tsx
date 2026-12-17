@@ -5,6 +5,7 @@ import type { MessageKey } from '@/shared/i18n/messages'
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
 import { TemporaryPassword } from '../../components/TemporaryPassword'
 import { isOutOfDate, staffErrorMessage } from '../../errors'
+import { BackLink } from '../../ui/BackLink'
 import { useWorkspace } from '../../workspace'
 import { EmployeePanel, type PanelKind } from '../components/EmployeePanel'
 import { readReview, ReviewFields } from '../components/ReviewFields'
@@ -80,6 +81,7 @@ export function EmployeesPage() {
   const list = employees.data
   return (
     <div className={styles.page}>
+      <BackLink to="/admin" label={t('admin.title')} toTheSections />
       <div className={styles.head}>
         <h1>{t('admin.employees.title')}</h1>
         {!creating && (
@@ -196,7 +198,11 @@ export function EmployeesPage() {
                       <b id={`employee-${employee.id}-name`}>{employee.displayName}</b>
                       <span>{employee.login}</span>
                     </div>
-                    <Link to={`/admin/history/${employee.id}`} className={styles.link}>
+                    <Link
+                      to={`/admin/history/${employee.id}`}
+                      state="employees"
+                      className={styles.link}
+                    >
                       {t('admin.history')}
                     </Link>
                   </div>

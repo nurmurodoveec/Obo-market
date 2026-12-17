@@ -4,6 +4,7 @@ import { useI18n } from '@/shared/i18n/I18nProvider'
 import type { MessageKey } from '@/shared/i18n/messages'
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
 import { isOutOfDate, staffErrorMessage } from '../../errors'
+import { BackLink } from '../../ui/BackLink'
 import { useWorkspace } from '../../workspace'
 import { RoleForm } from '../components/RoleForm'
 import type { Role } from '../model'
@@ -54,6 +55,7 @@ export function RolesPage() {
 
   return (
     <div className={styles.page}>
+      <BackLink to="/admin" label={t('admin.title')} toTheSections />
       <div className={styles.head}>
         <h1>{t('admin.roles.title')}</h1>
         {open !== 'new' && (
@@ -93,7 +95,7 @@ export function RolesPage() {
                       {!role.active && <span>{t('admin.roles.inactive')}</span>}
                     </div>
                     <div className={styles.actions}>
-                      <Link to={`/admin/history/${role.id}`} className={styles.link}>
+                      <Link to={`/admin/history/${role.id}`} state="roles" className={styles.link}>
                         {t('admin.history')}
                       </Link>
                       <button

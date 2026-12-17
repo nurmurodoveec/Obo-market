@@ -5,7 +5,6 @@
 export const adminCatalogUz = {
   'admin.nav.products': 'Mahsulotlar',
   'admin.nav.categories': 'Kategoriyalar',
-  'admin.home.catalog': 'Mahsulotlar va kategoriyalar: qo‘shish, narxlar, qadoq, arxiv.',
   'admin.products.title': 'Mahsulotlar',
   'admin.products.create': 'Mahsulot qo‘shish',
   'admin.products.search': 'Nomi, SKU yoki shtrix-kod',
@@ -28,7 +27,6 @@ export const adminCatalogUz = {
   'admin.products.outcome.gone': 'Bu mahsulot allaqachon o‘chirilgan.',
   'admin.product.new': 'Yangi mahsulot',
   'admin.product.editTitle': 'Mahsulotni tahrirlash',
-  'admin.product.back': 'Mahsulotlar ro‘yxatiga',
   'admin.product.missing': 'Bunday mahsulot yo‘q yoki o‘chirilgan.',
   'admin.product.noCategories': 'Mahsulot qo‘shishdan oldin kamida bitta kategoriya yarating.',
   'admin.product.section.main': 'Asosiy',
@@ -143,7 +141,6 @@ type AdminCatalogMessages = Record<keyof typeof adminCatalogUz, string>
 export const adminCatalogUzc: AdminCatalogMessages = {
   'admin.nav.products': 'Маҳсулотлар',
   'admin.nav.categories': 'Категориялар',
-  'admin.home.catalog': 'Маҳсулотлар ва категориялар: қўшиш, нархлар, қадоқ, архив.',
   'admin.products.title': 'Маҳсулотлар',
   'admin.products.create': 'Маҳсулот қўшиш',
   'admin.products.search': 'Номи, SKU ёки штрих-код',
@@ -166,7 +163,6 @@ export const adminCatalogUzc: AdminCatalogMessages = {
   'admin.products.outcome.gone': 'Бу маҳсулот аллақачон ўчирилган.',
   'admin.product.new': 'Янги маҳсулот',
   'admin.product.editTitle': 'Маҳсулотни таҳрирлаш',
-  'admin.product.back': 'Маҳсулотлар рўйхатига',
   'admin.product.missing': 'Бундай маҳсулот йўқ ёки ўчирилган.',
   'admin.product.noCategories': 'Маҳсулот қўшишдан олдин камида битта категория яратинг.',
   'admin.product.section.main': 'Асосий',
@@ -277,7 +273,6 @@ export const adminCatalogUzc: AdminCatalogMessages = {
 export const adminCatalogRu: AdminCatalogMessages = {
   'admin.nav.products': 'Товары',
   'admin.nav.categories': 'Категории',
-  'admin.home.catalog': 'Товары и категории: добавление, цены, упаковка, архив.',
   'admin.products.title': 'Товары',
   'admin.products.create': 'Добавить товар',
   'admin.products.search': 'Название, SKU или штрихкод',
@@ -300,7 +295,6 @@ export const adminCatalogRu: AdminCatalogMessages = {
   'admin.products.outcome.gone': 'Этот товар уже удалён.',
   'admin.product.new': 'Новый товар',
   'admin.product.editTitle': 'Редактирование товара',
-  'admin.product.back': 'К списку товаров',
   'admin.product.missing': 'Такого товара нет или он удалён.',
   'admin.product.noCategories': 'Прежде чем добавлять товар, создайте хотя бы одну категорию.',
   'admin.product.section.main': 'Основное',
@@ -412,7 +406,6 @@ export const adminCatalogRu: AdminCatalogMessages = {
 export const adminCatalogEn: AdminCatalogMessages = {
   'admin.nav.products': 'Products',
   'admin.nav.categories': 'Categories',
-  'admin.home.catalog': 'Products and categories: adding, prices, packaging, archive.',
   'admin.products.title': 'Products',
   'admin.products.create': 'Add a product',
   'admin.products.search': 'Name, SKU or barcode',
@@ -435,7 +428,6 @@ export const adminCatalogEn: AdminCatalogMessages = {
   'admin.products.outcome.gone': 'This product has already been deleted.',
   'admin.product.new': 'New product',
   'admin.product.editTitle': 'Edit product',
-  'admin.product.back': 'Back to products',
   'admin.product.missing': 'There is no such product, or it has been deleted.',
   'admin.product.noCategories': 'Create at least one category before adding a product.',
   'admin.product.section.main': 'Basics',

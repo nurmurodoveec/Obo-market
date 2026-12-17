@@ -1,10 +1,12 @@
-import type { FormEvent } from 'react'
+import { Fragment, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { localizedName } from '@/features/catalog/pack'
 import { useI18n } from '@/shared/i18n/I18nProvider'
 import { formatUzs } from '@/shared/lib/money'
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
 import { Segmented } from '../../components/Segmented'
+import { BackLink } from '../../ui/BackLink'
+import { Chevron } from '../../ui/icons'
 import shared from '../../Workspace.module.css'
 import { useWorkspace } from '../../workspace'
 import styles from '../Catalog.module.css'
@@ -70,13 +72,14 @@ export function ProductsPage() {
           pieces: product.piecesPerBlock ?? 0,
         })
       : t('admin.products.pack.B', { pieces: product.piecesPerBox })
-  const priceList = (product: ManagedProduct, tier: 'retail' | 'wholesale') =>
-    UNITS_OF[product.packType]
-      .flatMap((unit) => {
-        const price = product.prices[tier][unit]
-        return price ? [`${formatUzs(price)} ${t('currency')} / ${t(`unit.${unit}`)}`] : []
-      })
-      .join(' · ') || t('admin.products.noPrice')
+  /** Each price with its package, to be kept on one line however narrow the row is. */
+  const priceList = (product: ManagedProduct, tier: 'retail' | 'wholesale') => {
+    const prices = UNITS_OF[product.packType].flatMap((unit) => {
+      const price = product.prices[tier][unit]
+      return price ? [`${formatUzs(price)} ${t('currency')} / ${t(`unit.${unit}`)}`] : []
+    })
+    return prices.length > 0 ? prices : [t('admin.products.noPrice')]
+  }
 
   const list = products.data
   const page = filter.page
@@ -84,6 +87,7 @@ export function ProductsPage() {
   const backTo = { from: location.search }
   return (
     <div className={shared.page}>
+      <BackLink to="/admin" label={t('admin.title')} toTheSections />
       <div className={shared.head}>
         <h1>{t('admin.products.title')}</h1>
         <Link to="/admin/products/new" state={backTo} className={shared.primary}>
@@ -148,49 +152,57 @@ export function ProductsPage() {
           {list.items.length > 0 && (
             <ul className={shared.list}>
               {list.items.map((product) => (
-                <li
-                  key={product.id}
-                  className={shared.card}
-                  aria-labelledby={`product-${product.id}`}
-                >
-                  <div className={styles.product} data-muted={!product.active}>
+                <li key={product.id} className={styles.item}>
+                  <Link
+                    to={`/admin/products/${product.id}`}
+                    state={backTo}
+                    className={styles.product}
+                    data-muted={!product.active}
+                    aria-labelledby={`product-${product.id}`}
+                    aria-describedby={`product-${product.id}-facts`}
+                  >
                     {product.imageUrl && (
                       <img
                         className={styles.thumb}
                         src={product.imageUrl}
                         alt=""
-                        width={64}
-                        height={64}
+                        width={56}
+                        height={56}
                         loading="lazy"
                       />
                     )}
-                    <div className={styles.about}>
+                    <span className={styles.about}>
                       <b id={`product-${product.id}`}>{localizedName(product, lang)}</b>
-                      <span>
-                        {[product.sku, categoryName(product.categoryId), packaging(product)]
-                          .filter(Boolean)
-                          .join(' · ')}
+                      <span id={`product-${product.id}-facts`} className={styles.facts}>
+                        {/* The spaces between the parts keep them words when read as one description. */}
+                        {!product.active && (
+                          <span className={styles.archived}>{t('admin.products.archived')}</span>
+                        )}{' '}
+                        <span>
+                          {[product.sku, categoryName(product.categoryId), packaging(product)]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>{' '}
+                        <span className={styles.tiers}>
+                          {(['retail', 'wholesale'] as const).map((tier) => (
+                            <Fragment key={tier}>
+                              <span>{t(`admin.products.${tier}`)}:</span>{' '}
+                              <span className={styles.amounts}>
+                                {priceList(product, tier).map((price) => (
+                                  <Fragment key={price}>
+                                    <span>{price}</span>{' '}
+                                  </Fragment>
+                                ))}
+                              </span>{' '}
+                            </Fragment>
+                          ))}
+                        </span>
                       </span>
-                      <dl className={styles.prices}>
-                        {(['retail', 'wholesale'] as const).map((tier) => (
-                          <div key={tier}>
-                            <dt>{t(`admin.products.${tier}`)}</dt>
-                            <dd>{priceList(product, tier)}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                    {!product.active && (
-                      <span className={styles.archived}>{t('admin.products.archived')}</span>
-                    )}
-                    <Link
-                      to={`/admin/products/${product.id}`}
-                      state={backTo}
-                      className={shared.secondary}
-                    >
-                      {t('admin.edit')}
-                    </Link>
-                  </div>
+                    </span>
+                    <span className={styles.chevron}>
+                      <Chevron />
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>

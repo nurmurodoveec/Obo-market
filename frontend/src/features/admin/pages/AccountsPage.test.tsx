@@ -55,6 +55,7 @@ describe('AccountsPage: the list', () => {
     open('/admin/accounts')
 
     expect(await screen.findByText('Hisoblar: 3')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Boshqaruv' })).toHaveAttribute('href', '/admin')
     expect(within(row('Aziz Karimov')).getByText('+998901234567')).toBeInTheDocument()
     expect(
       [...row('Aziz Karimov').querySelectorAll('ul li')].map((badge) => badge.textContent),

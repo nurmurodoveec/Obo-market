@@ -1,30 +1,25 @@
-import { useEffect, useRef } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Chevron, SECTION_ICONS, type SectionIcon } from '@/features/admin/ui/icons'
 import type { Workspace } from '@/features/admin/workspace'
-import { useSession, useSignOut } from '@/features/auth/session'
+import { useSession } from '@/features/auth/session'
 import { useI18n } from '@/shared/i18n/I18nProvider'
-import { SignOutIcon } from '@/shared/ui/icons'
-import { Preferences } from '@/shared/ui/Preferences'
 import { Skeleton } from '@/shared/ui/states'
 import styles from './AdminLayout.module.css'
 
+/** The administrator's own sections; the API refuses them to anyone else. */
+const ADMINISTRATOR_SECTIONS = ['products', 'categories', 'accounts', 'employees', 'roles'] as const
+
 /**
- * The staff workspace: who is signed in, the sections they may open, and the page itself.
- * Nobody gets past it without a staff session whose password is their own.
+ * The staff workspace: the list of its sections and the page that is open. Nobody gets past it
+ * without a staff session whose password is their own.
+ *
+ * It works the way a phone's settings do. On a wide screen the sections stay beside the page. On a
+ * phone the first page is the list itself, a section opens over it, and its back link returns.
  */
 export function AdminLayout() {
   const { t } = useI18n()
   const session = useSession()
-  const signOut = useSignOut()
   const { pathname } = useLocation()
-  const sections = useRef<HTMLElement>(null)
-
-  // On a phone the sections scroll sideways: keep the one that is open in sight.
-  useEffect(() => {
-    sections.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
-  }, [pathname])
 
   if (session.data === undefined) return <Skeleton className={styles.loading} />
   if (session.data === null || session.data.user.role === 'CUSTOMER') {
@@ -33,49 +28,51 @@ export function AdminLayout() {
   if (session.data.user.mustChangePassword) return <Navigate to="/admin/password" replace />
   const current = session.data
   const workspace: Workspace = { session: current }
-  const section = ({ isActive }: { isActive: boolean }) =>
-    isActive ? `${styles.section} ${styles.current}` : styles.section
+  const atTheList = pathname === '/admin' || pathname === '/admin/'
+  const row = (icon: SectionIcon, label: string) => (
+    <>
+      <span className={styles.icon}>{SECTION_ICONS[icon]}</span>
+      <span className={styles.label}>{label}</span>
+      <span className={styles.chevron}>
+        <Chevron />
+      </span>
+    </>
+  )
 
   return (
-    <div className={styles.shell}>
-      <header className={styles.top}>
+    <div className={styles.shell} data-skin="workspace" data-list={atTheList}>
+      <aside className={styles.side}>
         <Link to="/admin" className={styles.brand}>
-          <img src="/logo.png" alt="obo" height={30} />
-          <span>{t('admin.title')}</span>
+          <img src="/logo.png" alt="obo" height={28} /> <span>{t('admin.title')}</span>
         </Link>
-        <Preferences id="admin-language" />
-        <p className={styles.who}>
-          <b>{current.user.displayName}</b>
-          <span>{t(`admin.role.${current.user.role}`)}</span>
-        </p>
-        <button
-          type="button"
-          className={styles.signOut}
-          disabled={signOut.isPending}
-          aria-label={t('auth.signOut')}
-          title={t('auth.signOut')}
-          onClick={() => signOut.mutate(current)}
-        >
-          <SignOutIcon />
-          <span>{t('auth.signOut')}</span>
-        </button>
-      </header>
-
-      <nav ref={sections} className={styles.sections} aria-label={t('admin.nav.label')}>
-        <NavLink to="/admin" end className={section}>
-          {t('admin.nav.home')}
-        </NavLink>
-        {/* The administrator's own sections; the API refuses them to anyone else. */}
-        {current.user.role === 'ADMIN' &&
-          (['products', 'categories', 'accounts', 'employees', 'roles'] as const).map((name) => (
-            <NavLink key={name} to={`/admin/${name}`} className={section}>
-              {t(`admin.nav.${name}`)}
-            </NavLink>
-          ))}
-        <Link to="/" className={`${styles.section} ${styles.away}`}>
-          {t('admin.nav.shop')}
-        </Link>
-      </nav>
+        <nav className={styles.sections} aria-label={t('admin.nav.label')}>
+          <ul className={`${styles.group} ${styles.home}`}>
+            <li>
+              <NavLink to="/admin" end className={styles.row}>
+                {row('home', t('admin.nav.home'))}
+              </NavLink>
+            </li>
+          </ul>
+          {current.user.role === 'ADMIN' && (
+            <ul className={styles.group}>
+              {ADMINISTRATOR_SECTIONS.map((name) => (
+                <li key={name}>
+                  <NavLink to={`/admin/${name}`} className={styles.row}>
+                    {row(name, t(`admin.nav.${name}`))}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          )}
+          <ul className={styles.group}>
+            <li>
+              <Link to="/" className={styles.row}>
+                {row('shop', t('admin.nav.shop'))}
+              </Link>
+            </li>
+          </ul>
+        </nav>
+      </aside>
 
       <main id="main-content" className={styles.main}>
         <Outlet context={workspace} />
