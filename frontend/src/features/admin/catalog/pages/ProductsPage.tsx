@@ -101,7 +101,7 @@ export function ProductsPage() {
         </p>
       )}
 
-      <div className={styles.filters}>
+      <div className={shared.filters}>
         <form className={shared.search} role="search" onSubmit={search}>
           <input
             key={filter.query}

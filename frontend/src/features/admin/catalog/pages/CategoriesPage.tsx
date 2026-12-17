@@ -6,6 +6,7 @@ import type { MessageKey } from '@/shared/i18n/messages'
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
 import { catalogErrorMessage, isCatalogOutOfDate } from '../../errors'
 import { BackLink } from '../../ui/BackLink'
+import { Badge, DisclosureRow } from '../../ui/DisclosureRow'
 import shared from '../../Workspace.module.css'
 import { useWorkspace } from '../../workspace'
 import styles from '../Catalog.module.css'
@@ -24,6 +25,8 @@ export function CategoriesPage() {
   const categories = useManagedCategories(administrator)
   const save = useSaveCategory(session)
   const remove = useDeleteCategory(session)
+  /** The category whose row is unfolded; one at a time. */
+  const [unfolded, setUnfolded] = useState<string | null>(null)
   /** The category whose form is open: its id, 'new', or nothing. */
   const [open, setOpen] = useState<string | null>(null)
   /** The category the administrator is being asked about deleting. */
@@ -36,6 +39,13 @@ export function CategoriesPage() {
   const close = () => {
     save.reset()
     setOpen(null)
+  }
+  /** Unfolds a row, or folds it; whatever was begun in a row ends when it is folded. */
+  const toggle = (id: string) => {
+    save.reset()
+    setAsking(null)
+    setOpen((current) => (current === 'new' ? current : null))
+    setUnfolded((current) => (current === id ? null : id))
   }
   const list = categories.data
   const nextSortOrder =
@@ -99,103 +109,97 @@ export function CategoriesPage() {
       {list && list.length > 0 && (
         <ul className={shared.list}>
           {list.map((category) => (
-            <li
+            <DisclosureRow
               key={category.id}
-              className={shared.card}
-              aria-labelledby={`category-${category.id}-${open === category.id ? 'title' : 'name'}`}
-              data-muted={!category.active}
+              id={`category-row-${category.id}`}
+              name={localizedName(category, lang)}
+              muted={!category.active}
+              open={unfolded === category.id}
+              onToggle={() => toggle(category.id)}
+              about={
+                <>
+                  <span>
+                    {t('admin.categories.facts', {
+                      sortOrder: category.sortOrder,
+                      count: category.productCount,
+                    })}
+                  </span>{' '}
+                  {!category.active && <Badge kind="danger">{t('admin.categories.hidden')}</Badge>}
+                </>
+              }
             >
               {open === category.id ? (
                 form(category)
-              ) : (
-                <>
-                  <div className={shared.cardHead}>
-                    <div className={shared.who}>
-                      <b id={`category-${category.id}-name`}>{localizedName(category, lang)}</b>
-                      <span>
-                        {t('admin.categories.facts', {
-                          sortOrder: category.sortOrder,
-                          count: category.productCount,
-                        })}
-                      </span>
-                    </div>
-                    {!category.active && (
-                      <span className={styles.archived}>{t('admin.categories.hidden')}</span>
-                    )}
-                  </div>
-                  {asking === category.id ? (
-                    <div
-                      className={styles.confirm}
-                      role="group"
-                      aria-labelledby={`category-${category.id}-ask`}
+              ) : asking === category.id ? (
+                <div
+                  className={shared.confirm}
+                  role="group"
+                  aria-labelledby={`category-${category.id}-ask`}
+                >
+                  <p id={`category-${category.id}-ask`}>
+                    {t('admin.categories.deleteAsk', { name: localizedName(category, lang) })}
+                  </p>
+                  <div className={shared.actions}>
+                    <button
+                      type="button"
+                      className={`${shared.secondary} ${styles.danger}`}
+                      disabled={remove.isPending}
+                      onClick={() =>
+                        remove.mutate(category, {
+                          onError: (error) => setNotice(catalogErrorMessage(error)),
+                          onSettled: () => setAsking(null),
+                        })
+                      }
                     >
-                      <p id={`category-${category.id}-ask`}>
-                        {t('admin.categories.deleteAsk', { name: localizedName(category, lang) })}
-                      </p>
-                      <div className={shared.actions}>
-                        <button
-                          type="button"
-                          className={`${shared.secondary} ${styles.danger}`}
-                          disabled={remove.isPending}
-                          onClick={() =>
-                            remove.mutate(category, {
-                              onError: (error) => setNotice(catalogErrorMessage(error)),
-                              onSettled: () => setAsking(null),
-                            })
-                          }
-                        >
-                          {t('admin.catalog.deleteYes')}
-                        </button>
-                        <button
-                          type="button"
-                          className={shared.secondary}
-                          onClick={() => setAsking(null)}
-                        >
-                          {t('admin.cancel')}
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className={shared.actions}>
-                      {category.productCount > 0 && (
-                        <Link
-                          to={`/admin/products?category=${category.id}`}
-                          className={shared.link}
-                        >
-                          {t('admin.categories.showProducts')}
-                        </Link>
-                      )}
-                      <button
-                        type="button"
-                        className={shared.secondary}
-                        onClick={() => {
-                          save.reset()
-                          setNotice(null)
-                          setAsking(null)
-                          setOpen(category.id)
-                        }}
-                      >
-                        {t('admin.edit')}
-                      </button>
-                      {/* A category with products can only be hidden; the form does that. */}
-                      {category.productCount === 0 && (
-                        <button
-                          type="button"
-                          className={`${shared.secondary} ${styles.danger}`}
-                          onClick={() => {
-                            setNotice(null)
-                            setOpen(null)
-                            setAsking(category.id)
-                          }}
-                        >
-                          {t('admin.categories.delete')}
-                        </button>
-                      )}
-                    </div>
+                      {t('admin.catalog.deleteYes')}
+                    </button>
+                    <button
+                      type="button"
+                      className={shared.secondary}
+                      onClick={() => setAsking(null)}
+                    >
+                      {t('admin.cancel')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className={shared.rows}>
+                  <button
+                    type="button"
+                    className={shared.rowAction}
+                    onClick={() => {
+                      save.reset()
+                      setNotice(null)
+                      setOpen(category.id)
+                    }}
+                  >
+                    {t('admin.edit')}
+                  </button>
+                  {category.productCount > 0 && (
+                    <Link
+                      to={`/admin/products?category=${category.id}`}
+                      className={shared.rowAction}
+                    >
+                      {t('admin.categories.showProducts')}
+                    </Link>
                   )}
-                </>
+                  {/* A category with products can only be hidden; the form does that. */}
+                  {category.productCount === 0 && (
+                    <button
+                      type="button"
+                      className={shared.rowAction}
+                      data-danger="true"
+                      onClick={() => {
+                        setNotice(null)
+                        setAsking(category.id)
+                      }}
+                    >
+                      {t('admin.categories.delete')}
+                    </button>
+                  )}
+                </div>
               )}
-            </li>
+            </DisclosureRow>
           ))}
         </ul>
       )}

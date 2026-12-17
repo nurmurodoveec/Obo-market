@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '@/shared/i18n/I18nProvider'
+import shared from '../Workspace.module.css'
 import styles from './TemporaryPassword.module.css'
 
 interface TemporaryPasswordProps {
@@ -58,11 +59,11 @@ export function TemporaryPassword({ name, password, onClose }: TemporaryPassword
         onFocus={(event) => event.currentTarget.select()}
       />
       <p className={styles.note}>{t('admin.temporary.note')}</p>
-      <div className={styles.actions}>
-        <button type="button" className={styles.copy} onClick={() => void copy()}>
+      <div className={shared.actions}>
+        <button type="button" className={shared.primary} onClick={() => void copy()}>
           {t('admin.temporary.copy')}
         </button>
-        <button type="button" className={styles.close} onClick={onClose}>
+        <button type="button" className={shared.secondary} onClick={onClose}>
           {t('admin.close')}
         </button>
         <span role="status" className={styles.copied}>

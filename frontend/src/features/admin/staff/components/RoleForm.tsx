@@ -40,9 +40,11 @@ export function RoleForm({ role, pending, error, onSubmit, onCancel }: RoleFormP
   return (
     <form className={styles.form} onSubmit={submit} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{t(role ? 'admin.roles.editTitle' : 'admin.roles.new')}</h2>
-      <div className={styles.field}>
-        <label htmlFor={`${id}-name`}>{t('admin.roles.name')}</label>
-        <input id={`${id}-name`} name="name" maxLength={120} defaultValue={role?.name} required />
+      <div className={styles.fields}>
+        <div className={styles.field}>
+          <label htmlFor={`${id}-name`}>{t('admin.roles.name')}</label>
+          <input id={`${id}-name`} name="name" maxLength={120} defaultValue={role?.name} required />
+        </div>
       </div>
 
       <div className={styles.groups} role="group" aria-label={t('admin.roles.permissions')}>
@@ -65,7 +67,7 @@ export function RoleForm({ role, pending, error, onSubmit, onCancel }: RoleFormP
       </div>
 
       {role && (
-        <div className={styles.field}>
+        <div className={styles.group}>
           <label className={styles.check}>
             <input type="checkbox" name="active" defaultChecked={role.active} />
             <span>{t('admin.roles.active')}</span>

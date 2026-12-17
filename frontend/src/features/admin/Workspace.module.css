@@ -111,50 +111,11 @@
   justify-content: space-between;
   gap: 10px 16px;
 }
-.who {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.who b,
 .card h2 {
   color: var(--color-heading);
   font-size: 17px;
   font-weight: 600;
   overflow-wrap: anywhere;
-}
-.card[data-muted='true'] .who b {
-  color: var(--color-text-muted);
-}
-.who span {
-  color: var(--color-text-muted);
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.badges li {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--color-chip);
-  color: var(--color-text-soft);
-  font-size: 13px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-.badges li[data-kind='off'] {
-  color: var(--color-danger);
-}
-.badges li[data-kind='none'] {
-  padding-inline: 0;
-  background: transparent;
-  color: var(--color-text-muted);
 }
 .actions {
   display: flex;
@@ -162,16 +123,61 @@
   align-items: center;
   gap: 8px;
 }
+/* Side by side, the two answers are the same height. */
+.actions .primary,
+.actions .secondary {
+  min-height: 48px;
+  font-size: 17px;
+}
+
+/*
+ * What can be done with an open row: each action a row of its own, in the colour of things that
+ * can be tapped. One that switches something off, or cannot be undone, is red.
+ */
+.rows {
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--color-chip);
+}
+.rowAction {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  font: inherit;
+  font-size: 17px;
+  text-align: start;
+}
+.rowAction + .rowAction {
+  box-shadow: inset 0 1px 0 var(--color-line);
+}
+.rowAction:hover {
+  background: var(--color-chip);
+}
+.rowAction:focus-visible {
+  outline-offset: -3px;
+}
+.rowAction[data-danger='true'] {
+  color: var(--color-danger);
+}
+/* A question before a change is made, and its two answers. */
+.confirm {
+  display: grid;
+  gap: 12px;
+  color: var(--color-text);
+  font-size: 15px;
+  line-height: 1.4;
+}
 
 /* A form: groups of fields under quiet headings, and what to do with them at the end. */
 .form {
   display: grid;
   gap: 20px;
   min-width: 0;
-}
-.panel {
-  padding-top: 14px;
-  box-shadow: inset 0 1px 0 var(--color-line);
 }
 .form h2,
 .form h3 {
@@ -254,10 +260,16 @@
   line-height: 1.4;
 }
 
-/* A group or a row inside a card stands out from the card by being a shade darker. */
+/* A group or a row inside a card or a list stands out from it by being a shade darker. */
 .card .fields,
-.card .check {
-  background: var(--color-chip);
+.card .check,
+.card .warning,
+.card .error,
+.list .fields,
+.list .check,
+.list .warning,
+.list .error {
+  background-color: var(--color-chip);
 }
 /* A switch that closes a group of fields is its last row. */
 .fields > .check {
@@ -392,6 +404,12 @@
   color: var(--color-danger);
 }
 
+/* What narrows a list: the search, then the choices, one under the other. */
+.filters {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
 .search {
   display: flex;
   gap: 4px;
@@ -451,13 +469,6 @@
 }
 .pagination button:disabled {
   opacity: 0.4;
-}
-.link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--color-link);
-  font-size: 15px;
 }
 
 /* The record of changes */

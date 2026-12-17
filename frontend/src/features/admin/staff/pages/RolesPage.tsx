@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useI18n } from '@/shared/i18n/I18nProvider'
 import type { MessageKey } from '@/shared/i18n/messages'
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
 import { isOutOfDate, staffErrorMessage } from '../../errors'
 import { BackLink } from '../../ui/BackLink'
+import { Badge, DisclosureRow } from '../../ui/DisclosureRow'
 import { useWorkspace } from '../../workspace'
 import { RoleForm } from '../components/RoleForm'
 import type { Role } from '../model'
@@ -18,6 +19,8 @@ export function RolesPage() {
   const administrator = session.user.role === 'ADMIN'
   const roles = useRoles(administrator)
   const save = useSaveRole(session)
+  /** The role whose row is unfolded; one at a time. */
+  const [unfolded, setUnfolded] = useState<string | null>(null)
   /** The role whose form is open: its id, 'new', or nothing. */
   const [open, setOpen] = useState<string | null>(null)
   /** Said above the list when a form had to be closed because its role changed meanwhile. */
@@ -28,6 +31,12 @@ export function RolesPage() {
   const close = () => {
     save.reset()
     setOpen(null)
+  }
+  /** Unfolds a row, or folds it; a form begun in a row ends when it is folded. */
+  const toggle = (id: string) => {
+    save.reset()
+    setOpen((current) => (current === 'new' ? current : null))
+    setUnfolded((current) => (current === id ? null : id))
   }
   const form = (role: Role | null) => (
     <RoleForm
@@ -79,48 +88,49 @@ export function RolesPage() {
       {roles.data && roles.data.length > 0 && (
         <ul className={styles.list}>
           {roles.data.map((role) => (
-            <li
+            <DisclosureRow
               key={role.id}
-              className={styles.card}
-              aria-labelledby={`role-${role.id}-${open === role.id ? 'title' : 'name'}`}
-              data-muted={!role.active}
+              id={`role-row-${role.id}`}
+              name={role.name}
+              muted={!role.active}
+              open={unfolded === role.id}
+              onToggle={() => toggle(role.id)}
+              about={
+                <>
+                  {!role.active && (
+                    <>
+                      <Badge kind="danger">{t('admin.roles.inactive')}</Badge>{' '}
+                    </>
+                  )}
+                  {role.permissions.length === 0 && <span>{t('admin.roles.none')}</span>}
+                  {role.permissions.map((permission) => (
+                    <Fragment key={permission}>
+                      <Badge>{t(`admin.permission.${permission}`)}</Badge>{' '}
+                    </Fragment>
+                  ))}
+                </>
+              }
             >
               {open === role.id ? (
                 form(role)
               ) : (
-                <>
-                  <div className={styles.cardHead}>
-                    <div className={styles.who}>
-                      <b id={`role-${role.id}-name`}>{role.name}</b>
-                      {!role.active && <span>{t('admin.roles.inactive')}</span>}
-                    </div>
-                    <div className={styles.actions}>
-                      <Link to={`/admin/history/${role.id}`} state="roles" className={styles.link}>
-                        {t('admin.history')}
-                      </Link>
-                      <button
-                        type="button"
-                        className={styles.secondary}
-                        onClick={() => {
-                          save.reset()
-                          setOpen(role.id)
-                        }}
-                      >
-                        {t('admin.edit')}
-                      </button>
-                    </div>
-                  </div>
-                  <ul className={styles.badges}>
-                    {role.permissions.length === 0 && (
-                      <li data-kind="none">{t('admin.roles.none')}</li>
-                    )}
-                    {role.permissions.map((permission) => (
-                      <li key={permission}>{t(`admin.permission.${permission}`)}</li>
-                    ))}
-                  </ul>
-                </>
+                <div className={styles.rows}>
+                  <button
+                    type="button"
+                    className={styles.rowAction}
+                    onClick={() => {
+                      save.reset()
+                      setOpen(role.id)
+                    }}
+                  >
+                    {t('admin.edit')}
+                  </button>
+                  <Link to={`/admin/history/${role.id}`} state="roles" className={styles.rowAction}>
+                    {t('admin.history')}
+                  </Link>
+                </div>
               )}
-            </li>
+            </DisclosureRow>
           ))}
         </ul>
       )}

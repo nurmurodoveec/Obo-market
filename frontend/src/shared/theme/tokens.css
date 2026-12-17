@@ -122,6 +122,16 @@
 *::after {
   box-sizing: border-box;
 }
+/*
+ * What shows around the workspace (the scrollbar's gutter, the page behind an overscroll) wears
+ * its background too, for as long as the workspace is what is open.
+ */
+:root:has([data-skin='workspace']) {
+  --color-bg: #000000;
+}
+:root[data-theme='day']:has([data-skin='workspace']) {
+  --color-bg: #f2f2f7;
+}
 html {
   scrollbar-gutter: stable;
 }

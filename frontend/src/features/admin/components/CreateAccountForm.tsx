@@ -3,7 +3,7 @@ import { useI18n } from '@/shared/i18n/I18nProvider'
 import type { MessageKey } from '@/shared/i18n/messages'
 import type { AccountRole, NewAccount } from '../model'
 import { Segmented } from './Segmented'
-import styles from './CreateAccountForm.module.css'
+import shared from '../Workspace.module.css'
 
 interface CreateAccountFormProps {
   pending: boolean
@@ -33,7 +33,11 @@ export function CreateAccountForm({ pending, error, onSubmit, onCancel }: Create
   }
 
   return (
-    <form className={styles.form} onSubmit={submit} aria-labelledby="create-account-title">
+    <form
+      className={`${shared.card} ${shared.form}`}
+      onSubmit={submit}
+      aria-labelledby="create-account-title"
+    >
       <h2 id="create-account-title">{t('admin.create.title')}</h2>
       <Segmented
         legend={t('admin.create.kind')}
@@ -45,13 +49,13 @@ export function CreateAccountForm({ pending, error, onSubmit, onCancel }: Create
           { value: 'CUSTOMER', label: t('admin.role.CUSTOMER') },
         ]}
       />
-      <div className={styles.fields}>
-        <div className={styles.field}>
+      <div className={shared.fields}>
+        <div className={shared.field}>
           <label htmlFor="new-account-name">{t('auth.name')}</label>
           <input id="new-account-name" name="displayName" maxLength={160} required />
         </div>
         {role === 'EMPLOYEE' ? (
-          <div className={styles.field}>
+          <div className={shared.field}>
             <label htmlFor="new-account-login">{t('admin.login.login')}</label>
             <input
               id="new-account-login"
@@ -64,10 +68,12 @@ export function CreateAccountForm({ pending, error, onSubmit, onCancel }: Create
               aria-describedby="new-account-login-hint"
               required
             />
-            <p id="new-account-login-hint">{t('admin.create.loginHint')}</p>
+            <p id="new-account-login-hint" className={shared.hint}>
+              {t('admin.create.loginHint')}
+            </p>
           </div>
         ) : (
-          <div className={styles.field}>
+          <div className={shared.field}>
             <label htmlFor="new-account-phone">{t('auth.phone')}</label>
             <input
               id="new-account-phone"
@@ -79,22 +85,22 @@ export function CreateAccountForm({ pending, error, onSubmit, onCancel }: Create
               aria-describedby="new-account-phone-hint"
               required
             />
-            <p id="new-account-phone-hint">
+            <p id="new-account-phone-hint" className={shared.hint}>
               {t('auth.phoneHint')} {t('admin.create.customerNote')}
             </p>
           </div>
         )}
       </div>
       {error && (
-        <p className={styles.error} role="alert">
+        <p className={shared.error} role="alert">
           {t(error)}
         </p>
       )}
-      <div className={styles.actions}>
-        <button type="submit" className={styles.submit} disabled={pending}>
+      <div className={shared.actions}>
+        <button type="submit" className={shared.primary} disabled={pending}>
           {pending ? t('auth.submitting') : t('admin.create.submit')}
         </button>
-        <button type="button" className={styles.cancel} onClick={onCancel}>
+        <button type="button" className={shared.secondary} onClick={onCancel}>
           {t('admin.cancel')}
         </button>
       </div>
