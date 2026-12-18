@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/shared/i18n/I18nProvider'
 import type { MessageKey } from '@/shared/i18n/messages'
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
@@ -51,6 +51,7 @@ export function AccountsPage() {
   const { t } = useI18n()
   const { session } = useWorkspace()
   const [params, setParams] = useSearchParams()
+  const { search: place } = useLocation()
   const filter = readFilter(params)
   const administrator = session.user.role === 'ADMIN'
   const accounts = useAccounts(filter, administrator)
@@ -230,6 +231,7 @@ export function AccountsPage() {
                   asking={asking?.id === account.id ? asking.change : null}
                   pending={change.isPending && change.variables.account.id === account.id}
                   error={failure?.id === account.id ? failure.message : null}
+                  from={place}
                   onToggle={() => toggle(account.id)}
                   onAsk={(wanted) => {
                     setFailure(null)

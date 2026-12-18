@@ -19,5 +19,6 @@ describe('authErrorMessage', () => {
   it('falls back to one general text for anything else', () => {
     expect(authErrorMessage(new ApiError(500, 'INTERNAL_ERROR'))).toBe('auth.error.unknown')
     expect(authErrorMessage(new TypeError('Failed to fetch'))).toBe('auth.error.unknown')
+    expect(authErrorMessage(new ApiError(500, 'constructor'))).toBe('auth.error.unknown')
   })
 })

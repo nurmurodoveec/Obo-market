@@ -211,16 +211,17 @@ describe('ProductImportPage — choosing a file', () => {
   it('says it is checking, and takes no second file meanwhile', async () => {
     api({})
     let finish: (response: Response) => void = () => undefined
-    vi.stubGlobal(
-      'fetch',
-      vi.fn<typeof fetch>(() => new Promise<Response>((resolve) => (finish = resolve))),
-    )
+    const sent = vi.fn<typeof fetch>(() => new Promise<Response>((resolve) => (finish = resolve)))
+    vi.stubGlobal('fetch', sent)
     open()
 
     choose(csv())
 
     const picker = await screen.findByLabelText('Tekshirilmoqda…')
     expect(picker).toBeDisabled()
+    // The page says so from the moment the file is being read; the answer can only be given
+    // once the question has been sent.
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1))
     finish(new Response(JSON.stringify(ready), { status: 200 }))
     expect(await screen.findByRole('heading', { name: 'Ko‘rik' })).toBeInTheDocument()
     expect(screen.getByLabelText('Boshqa fayl tanlash')).toBeEnabled()

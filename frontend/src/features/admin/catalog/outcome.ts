@@ -1,6 +1,7 @@
 /**
  * What the product form did before it sent the administrator back to the list, so the list can
- * say it. It travels in the navigation state: gone on reload, never in the address.
+ * say it. It travels in the navigation state, never in the address: the browser keeps it with
+ * that one history entry (a reload shows it again), and the next navigation leaves it behind.
  */
 export interface Outcome {
   kind: 'saved' | 'deleted' | 'gone'

@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   administrator,
@@ -26,6 +26,11 @@ const wholesaler = user({
 })
 const blocked = { ...employee, enabled: false, mustChangePassword: true }
 
+/** Stands in for the page of a customer's prices: shows what the link brought along. */
+function Prices() {
+  return <p>prices {JSON.stringify(useLocation().state)}</p>
+}
+
 /** The page inside a workspace, as the layout provides it. */
 function open(path: string, signedIn = administrator) {
   const workspace: Workspace = { session: sessionOf(signedIn) as Workspace['session'] }
@@ -37,6 +42,7 @@ function open(path: string, signedIn = administrator) {
         children: [
           { index: true, element: <p>workspace home</p> },
           { path: 'accounts', element: <AccountsPage /> },
+          { path: 'accounts/:customerId/prices', element: <Prices /> },
         ],
       },
     ],
@@ -104,6 +110,46 @@ describe('AccountsPage: the list', () => {
       'Parolni tiklash',
     ])
     expect(offered('Dilnoza').map((button) => button.dataset.danger)).toEqual(['false', 'false'])
+  })
+
+  it('leads from a customer to the prices agreed with them, saying who they are and where the list was', async () => {
+    api({ [ACCOUNTS]: [200, pageOf([wholesaler])] })
+    open('/admin/accounts?q=Baraka&kind=customers')
+
+    await unfold('Baraka savdo')
+    const link = within(row('Baraka savdo')).getByRole('link', { name: 'Shaxsiy narxlar' })
+    // The address names the customer's profile, not the account.
+    expect(link).toHaveAttribute('href', `/admin/accounts/${wholesaler.customerId}/prices`)
+    fireEvent.click(link)
+
+    expect(
+      await screen.findByText(
+        'prices {"from":"?q=Baraka&kind=customers","name":"Baraka savdo","wholesale":true}',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('offers prices only where there is a customer to agree them with', async () => {
+    const noProfile = user({
+      id: '5c000000-0000-4000-8000-000000000003',
+      displayName: 'Profilsiz mijoz',
+      customerId: null,
+    })
+    // An account of the staff that was once given a profile is still not a customer.
+    const cashier = { ...employee, customerId: aziz.customerId }
+    api({ [ACCOUNTS]: [200, pageOf([aziz, noProfile, cashier])] })
+    open('/admin/accounts')
+
+    await unfold('Aziz Karimov')
+    expect(within(row('Aziz Karimov')).getByRole('link', { name: 'Shaxsiy narxlar' })).toBeVisible()
+    // The link comes first: it changes nothing.
+    expect(row('Aziz Karimov').querySelector('a, button[class*="rowAction"]')?.textContent).toBe(
+      'Shaxsiy narxlar',
+    )
+    await unfold('Profilsiz mijoz')
+    expect(screen.queryByRole('link', { name: 'Shaxsiy narxlar' })).toBeNull()
+    await unfold('Dilnoza')
+    expect(screen.queryByRole('link', { name: 'Shaxsiy narxlar' })).toBeNull()
   })
 
   it('keeps one account open at a time, and folds it on a second tap', async () => {

@@ -1,7 +1,14 @@
 import { ApiError } from '@/shared/api/http'
 import type { MessageKey } from '@/shared/i18n/messages'
+import { own } from '@/shared/lib/own'
 
-const MESSAGE_BY_CODE: Record<string, MessageKey> = {
+type Messages = Readonly<Record<string, MessageKey>>
+
+/** The text a table has for a refusal, if it has one. */
+const known = (table: Messages, error: unknown): MessageKey | undefined =>
+  error instanceof ApiError ? own(table, error.code) : undefined
+
+const MESSAGE_BY_CODE: Messages = {
   ACCOUNT_CONFLICT: 'admin.error.ACCOUNT_CONFLICT',
   INVALID_REQUEST: 'admin.error.INVALID_REQUEST',
   ACCOUNT_STALE: 'admin.error.ACCOUNT_STALE',
@@ -12,8 +19,7 @@ const MESSAGE_BY_CODE: Record<string, MessageKey> = {
 
 /** The text to show for a failed change in the staff workspace. */
 export function adminErrorMessage(error: unknown): MessageKey {
-  const known = error instanceof ApiError ? MESSAGE_BY_CODE[error.code] : undefined
-  return known ?? 'auth.error.unknown'
+  return known(MESSAGE_BY_CODE, error) ?? 'auth.error.unknown'
 }
 
 /** The text for a failed staff sign-in: there the name is a login, not a phone number. */
@@ -35,7 +41,7 @@ export function staffPasswordErrorMessage(error: unknown): MessageKey {
   return 'auth.error.unknown'
 }
 
-const STAFF_MESSAGE_BY_CODE: Record<string, MessageKey> = {
+const STAFF_MESSAGE_BY_CODE: Messages = {
   RBAC_STALE: 'admin.staff.error.RBAC_STALE',
   ACCOUNT_CONFLICT: 'admin.staff.error.ACCOUNT_CONFLICT',
   ROLE_UNAVAILABLE: 'admin.staff.error.ROLE_UNAVAILABLE',
@@ -48,8 +54,7 @@ const STAFF_MESSAGE_BY_CODE: Record<string, MessageKey> = {
 
 /** The text for a failed change to roles or employees. */
 export function staffErrorMessage(error: unknown): MessageKey {
-  const known = error instanceof ApiError ? STAFF_MESSAGE_BY_CODE[error.code] : undefined
-  return known ?? 'auth.error.unknown'
+  return known(STAFF_MESSAGE_BY_CODE, error) ?? 'auth.error.unknown'
 }
 
 /**
@@ -63,7 +68,7 @@ export function isOutOfDate(error: unknown): boolean {
   )
 }
 
-const CATALOG_MESSAGE_BY_CODE: Record<string, MessageKey> = {
+const CATALOG_MESSAGE_BY_CODE: Messages = {
   VERSION_CONFLICT: 'admin.catalog.error.VERSION_CONFLICT',
   NOT_FOUND: 'admin.catalog.error.NOT_FOUND',
   UZ_NAME_REQUIRED: 'admin.catalog.error.UZ_NAME_REQUIRED',
@@ -86,8 +91,7 @@ const CATALOG_MESSAGE_BY_CODE: Record<string, MessageKey> = {
 
 /** The text for a failed change to products or categories. */
 export function catalogErrorMessage(error: unknown): MessageKey {
-  const known = error instanceof ApiError ? CATALOG_MESSAGE_BY_CODE[error.code] : undefined
-  return known ?? 'auth.error.unknown'
+  return known(CATALOG_MESSAGE_BY_CODE, error) ?? 'auth.error.unknown'
 }
 
 /**
@@ -98,7 +102,20 @@ export function isCatalogOutOfDate(error: unknown): boolean {
   return error instanceof ApiError && ['VERSION_CONFLICT', 'NOT_FOUND'].includes(error.code)
 }
 
-const IMPORT_MESSAGE_BY_CODE: Record<string, MessageKey> = {
+const PRICE_MESSAGE_BY_CODE: Messages = {
+  UNSUPPORTED_UNIT: 'admin.prices.error.UNSUPPORTED_UNIT',
+  INVALID_MONEY: 'admin.prices.error.INVALID_MONEY',
+  VERSION_CONFLICT: 'admin.prices.error.VERSION_CONFLICT',
+  // The customer, the product or the price itself: whichever it was, the list is read again.
+  NOT_FOUND: 'admin.prices.error.NOT_FOUND',
+}
+
+/** The text for a refused change to a price agreed with one customer. */
+export function priceErrorMessage(error: unknown): MessageKey {
+  return known(PRICE_MESSAGE_BY_CODE, error) ?? catalogErrorMessage(error)
+}
+
+const IMPORT_MESSAGE_BY_CODE: Messages = {
   INVALID_IMPORT_FILE: 'admin.import.error.INVALID_IMPORT_FILE',
   INVALID_UPLOAD: 'admin.import.error.INVALID_UPLOAD',
   REQUEST_TOO_LARGE: 'admin.import.error.INVALID_UPLOAD',
@@ -112,8 +129,7 @@ const IMPORT_MESSAGE_BY_CODE: Record<string, MessageKey> = {
 
 /** The text for a file that could not be reviewed, or a review that could not be saved. */
 export function importErrorMessage(error: unknown): MessageKey {
-  const known = error instanceof ApiError ? IMPORT_MESSAGE_BY_CODE[error.code] : undefined
-  return known ?? catalogErrorMessage(error)
+  return known(IMPORT_MESSAGE_BY_CODE, error) ?? catalogErrorMessage(error)
 }
 
 /**
