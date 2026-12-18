@@ -128,6 +128,7 @@ describe('problemMessage', () => {
     ]
     expect(codes.map(problemMessage)).toEqual(codes.map((code) => `admin.import.problem.${code}`))
     expect(problemMessage('SOMETHING_NEW')).toBe('admin.import.problem.unknown')
+    expect(problemMessage('toString')).toBe('admin.import.problem.unknown')
   })
 })
 

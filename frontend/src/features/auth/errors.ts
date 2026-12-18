@@ -1,5 +1,6 @@
 import { ApiError } from '@/shared/api/http'
 import type { MessageKey } from '@/shared/i18n/messages'
+import { own } from '@/shared/lib/own'
 
 const MESSAGE_BY_CODE: Record<string, MessageKey> = {
   INVALID_CREDENTIALS: 'auth.error.INVALID_CREDENTIALS',
@@ -12,7 +13,7 @@ const MESSAGE_BY_CODE: Record<string, MessageKey> = {
 
 /** The text to show for a failed sign-in or registration. Unknown failures get one general text. */
 export function authErrorMessage(error: unknown): MessageKey {
-  const known = error instanceof ApiError ? MESSAGE_BY_CODE[error.code] : undefined
+  const known = error instanceof ApiError ? own(MESSAGE_BY_CODE, error.code) : undefined
   return known ?? 'auth.error.unknown'
 }
 

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { MessageKey } from '@/shared/i18n/messages'
+import { own } from '@/shared/lib/own'
 
 /** The largest file the API reads, in bytes. */
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
@@ -87,7 +88,7 @@ const PROBLEM_MESSAGES: Record<string, MessageKey> = {
 
 /** What is wrong, in words. */
 export function problemMessage(code: string): MessageKey {
-  return PROBLEM_MESSAGES[code] ?? 'admin.import.problem.unknown'
+  return own(PROBLEM_MESSAGES, code) ?? 'admin.import.problem.unknown'
 }
 
 /**

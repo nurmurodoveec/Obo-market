@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useI18n } from '@/shared/i18n/I18nProvider'
 import type { MessageKey } from '@/shared/i18n/messages'
 import type { Account } from '../model'
@@ -15,6 +16,8 @@ interface AccountRowProps {
   pending: boolean
   /** Why the last change to this account failed, if it did. */
   error: MessageKey | null
+  /** Where the list is (its filter, as the address has it), for the pages a row leads to. */
+  from: string
   onToggle: () => void
   onAsk: (change: AccountChange) => void
   onConfirm: () => void
@@ -97,6 +100,20 @@ export function AccountRow(props: AccountRowProps) {
         </div>
       ) : (
         <div className={shared.rows}>
+          {/* Prices are agreed with a customer's profile; an account without one has none. */}
+          {account.role === 'CUSTOMER' && account.customerId && (
+            <Link
+              className={shared.rowAction}
+              to={`/admin/accounts/${account.customerId}/prices`}
+              state={{
+                from: props.from,
+                name: account.displayName,
+                wholesale: account.wholesaleApproved,
+              }}
+            >
+              {t('admin.prices.open')}
+            </Link>
+          )}
           {changesFor(account).map((change) => (
             <button
               key={change}

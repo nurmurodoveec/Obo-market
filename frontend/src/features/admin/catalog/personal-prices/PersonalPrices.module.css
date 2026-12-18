@@ -1,0 +1,55 @@
+/* The page's title with who the prices are agreed with under it. */
+.title {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.customer {
+  color: var(--color-text-muted);
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* What tells a product from its namesakes, under its name. */
+.sku {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* The product being priced, with the way to choose another. */
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.what b {
+  color: var(--color-heading);
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The listed price beside the agreed one, to compare. */
+.listed {
+  font-size: 13px;
+}
+
+.panelTitle {
+  color: var(--color-heading);
+  font-size: 15px;
+  font-weight: 600;
+}

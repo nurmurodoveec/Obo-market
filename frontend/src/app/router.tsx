@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom'
 import { AccountPage } from '@/features/account/pages/AccountPage'
 import { PasswordPage } from '@/features/account/pages/PasswordPage'
 import { CategoriesPage } from '@/features/admin/catalog/pages/CategoriesPage'
+import { PersonalPricesPage } from '@/features/admin/catalog/pages/PersonalPricesPage'
 import { ProductEditPage } from '@/features/admin/catalog/pages/ProductEditPage'
 import { ProductImportPage } from '@/features/admin/catalog/pages/ProductImportPage'
 import { ProductsPage } from '@/features/admin/catalog/pages/ProductsPage'
@@ -48,6 +49,7 @@ export const router = createBrowserRouter([
       { path: 'products/:id', element: <ProductEditPage /> },
       { path: 'categories', element: <CategoriesPage /> },
       { path: 'accounts', element: <AccountsPage /> },
+      { path: 'accounts/:customerId/prices', element: <PersonalPricesPage /> },
       { path: 'employees', element: <EmployeesPage /> },
       { path: 'roles', element: <RolesPage /> },
       { path: 'history/:id', element: <HistoryPage /> },
