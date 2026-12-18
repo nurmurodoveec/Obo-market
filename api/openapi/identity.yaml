@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Obo identity API (sign-in, registration, password)
-  version: 1.0.0
+  version: 1.1.0
   description: >
     Signing in, the current session, signing out, customer registration and changing a password.
     A session lives in an HttpOnly cookie
@@ -403,6 +403,56 @@ paths:
         '404': { $ref: '#/components/responses/AccountNotFound' }
         '415': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /api/admin/customers/{customerId}/profile:
+    get:
+      operationId: readCustomerProfile
+      summary: A customer's name and phone number, for the administrator
+      description: >
+        `customerId` is the id of the customer's profile (the `customerId` of an account), not the
+        account's own id. The request takes no query parameters.
+      parameters:
+        - { name: customerId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerProfileResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/CustomerProfileNotFound' }
+        '409': { $ref: '#/components/responses/CustomerProfileConflict' }
+    patch:
+      operationId: updateCustomerProfile
+      summary: Correct a customer's name, phone number or both
+      description: >
+        The phone number is what the customer signs in with: a new one ends every session of the
+        customer, a new name alone does not. It may be written as people write it (nine national
+        digits, or with 998 or +998 in front, with spaces, dots, dashes and brackets); what is no
+        Uzbekistan phone number is refused with `400 INVALID_PHONE`. Orders already placed keep the
+        contact they were placed with. The body may be 8 KiB at most.
+      parameters:
+        - { name: customerId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-CSRF-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerProfileUpdate' }
+      responses:
+        '200':
+          description: The profile as it is now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerProfileResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/CustomerProfileNotFound' }
+        '409': { $ref: '#/components/responses/CustomerProfileConflict' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
   /api/admin/access:
     get:
       operationId: staffAccess
@@ -719,6 +769,23 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    CustomerProfileNotFound:
+      description: >
+        `NOT_FOUND`: "The customer profile was not found". No profile has this id (an account's id
+        is not a profile's).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CustomerProfileConflict:
+      description: >
+        `CUSTOMER_PROFILE_STALE`: the profile changed since the version named, or the system was
+        too busy to finish; read it again. `CUSTOMER_PROFILE_UNCHANGED`: the name and the phone
+        number are what is stored already. `ACCOUNT_CONFLICT`: another account has the phone
+        number. `CUSTOMER_PROFILE_LIMIT`, `CUSTOMER_CREDENTIAL_LIMIT`: the profile, or the
+        account's credentials, cannot be changed any more without an operator.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     AccountNotFound:
       description: >
         `ACCOUNT_NOT_FOUND`: no customer or employee has this id (for wholesale prices: no
@@ -862,6 +929,38 @@ components:
       properties:
         displayName: { type: string, minLength: 1, description: 1 to 160 characters after trimming; no control characters. }
         login: { type: string, description: 'After trimming and lower-casing: `^[a-z0-9][a-z0-9._-]{2,79}$`.' }
+        reason: { $ref: '#/components/schemas/Reason' }
+        confirmed: { $ref: '#/components/schemas/Confirmed' }
+    CustomerProfile:
+      type: object
+      additionalProperties: false
+      required: [customerId, userId, displayName, phone, version]
+      properties:
+        customerId:
+          type: string
+          format: uuid
+          description: The profile's id, which orders and personal prices refer to.
+        userId:
+          type: string
+          format: uuid
+          description: The account the customer signs in with.
+        displayName: { type: string, minLength: 1 }
+        phone: { type: string, pattern: '^\+998[0-9]{9}$' }
+        version: { $ref: '#/components/schemas/Version' }
+    CustomerProfileResult:
+      type: object
+      additionalProperties: false
+      required: [item]
+      properties:
+        item: { $ref: '#/components/schemas/CustomerProfile' }
+    CustomerProfileUpdate:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, displayName, phone, reason, confirmed]
+      properties:
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        displayName: { type: string, minLength: 1, description: '1 to 160 characters after trimming, no control characters.' }
+        phone: { type: string, minLength: 1, description: 'As typed, 64 characters at most after trimming; stored as +998 and nine digits.' }
         reason: { $ref: '#/components/schemas/Reason' }
         confirmed: { $ref: '#/components/schemas/Confirmed' }
     EmployeeProfileUpdate:

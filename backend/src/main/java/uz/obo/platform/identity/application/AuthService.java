@@ -159,6 +159,19 @@ public class AuthService {
     return new AuthenticatedSession(session);
   }
 
+  /**
+   * {@link #lockLiveSession} for a change only the administrator may make.
+   *
+   * @throws ApplicationException also {@code FORBIDDEN}, for anyone else
+   */
+  public AuthenticatedSession lockLiveAdministrator(String tokenHash) {
+    AuthenticatedSession session = lockLiveSession(tokenHash);
+    if (session.account().role() != Role.ADMIN) {
+      throw new ApplicationException(ErrorCode.FORBIDDEN);
+    }
+    return session;
+  }
+
   /** Checks the CSRF token a changing request carries against the session's own. */
   public void requireCsrfToken(AuthenticatedSession session, String supplied) {
     if (!Tokens.isWellFormed(supplied)

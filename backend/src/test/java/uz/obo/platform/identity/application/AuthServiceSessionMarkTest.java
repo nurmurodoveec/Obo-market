@@ -7,20 +7,15 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import uz.obo.platform.common.contact.PhoneNumber;
 import uz.obo.platform.common.error.ApplicationException;
 import uz.obo.platform.common.error.ErrorCode;
 import uz.obo.platform.common.security.Tokens;
 import uz.obo.platform.identity.domain.Account;
 import uz.obo.platform.identity.domain.Role;
 import uz.obo.platform.identity.domain.Session;
-import uz.obo.platform.identity.domain.SessionRepository;
 
 /**
  * When a request marks its session as used. The mark is a write under the account's lock; a request
@@ -33,7 +28,7 @@ class AuthServiceSessionMarkTest {
   private static final Duration IDLE = Duration.ofMinutes(30);
   private static final Duration MINUTE = Duration.ofMinutes(1);
 
-  private final Store store = new Store();
+  private final OneSessionStore store = new OneSessionStore();
   private final AuthService auth =
       new AuthService(
           null,
@@ -59,7 +54,8 @@ class AuthServiceSessionMarkTest {
 
     assertThat(auth.authenticate(TOKEN, Set.of(), false).session()).isSameAs(store.session);
     // The store is told the same span: of requests that ask together, only the first writes.
-    assertThat(store.marks).containsExactly(new Mark(Tokens.sha256(TOKEN), NOW, IDLE, MINUTE));
+    assertThat(store.marks)
+        .containsExactly(new OneSessionStore.Mark(Tokens.sha256(TOKEN), NOW, IDLE, MINUTE));
   }
 
   /** Signed out, disabled or re-credentialed between the look and the lock. */
@@ -99,72 +95,5 @@ class AuthServiceSessionMarkTest {
         moment,
         signedIn.plus(Duration.ofHours(8)),
         null);
-  }
-
-  private record Mark(String tokenHash, Instant now, Duration idleTimeout, Duration unlessWithin) {}
-
-  /** Holds one session and remembers every mark asked of it; nothing else is used here. */
-  private static final class Store implements SessionRepository {
-
-    private final List<Mark> marks = new ArrayList<>();
-    private Session session;
-    private boolean stillLive = true;
-
-    @Override
-    public Optional<Session> find(String tokenHash) {
-      return Optional.of(session).filter(found -> found.tokenHash().equals(tokenHash));
-    }
-
-    @Override
-    public boolean touch(
-        String tokenHash, Instant now, Duration idleTimeout, Duration unlessWithin) {
-      marks.add(new Mark(tokenHash, now, idleTimeout, unlessWithin));
-      return stillLive;
-    }
-
-    @Override
-    public Optional<Session> create(
-        UUID accountId,
-        int expectedCredentialVersion,
-        String tokenHash,
-        String csrfToken,
-        Instant now,
-        Instant expiresAt) {
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Session registerCustomer(
-        String displayName,
-        PhoneNumber phone,
-        String passwordHash,
-        String tokenHash,
-        String csrfToken,
-        Instant now,
-        Instant expiresAt) {
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Optional<Session> changePassword(
-        Session current,
-        String newPasswordHash,
-        String newTokenHash,
-        String newCsrfToken,
-        Instant now,
-        Instant expiresAt,
-        Duration idleTimeout) {
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Optional<Session> lockLive(String tokenHash, Instant now, Duration idleTimeout) {
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public void revoke(String tokenHash, Instant now) {
-      throw new UnsupportedOperationException();
-    }
   }
 }

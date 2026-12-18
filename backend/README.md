@@ -501,6 +501,55 @@ What holds for all of them:
 Known difference: `page` and `limit` must be plain digits here; the system being replaced also
 accepts other ways of writing a number (`1e2`, ` 5`).
 
+### A customer's profile, as the administrator corrects it
+
+`GET` and `PATCH /api/admin/customers/{customerId}/profile`, at the running system's address and
+with its bodies. `customerId` is the profile's id (what orders and personal prices refer to), not
+the account's. The profile is the name the shop knows the customer by and the phone number they
+sign in with; a change names the `expectedVersion` it was decided on and carries a `reason` and
+`confirmed: true`.
+
+What is kept from the running system:
+
+- **A new phone number is a new credential.** It advances the account's credential version, which
+  ends every session of the customer; they sign in with the new number from then on. A new name
+  alone leaves them signed in. Orders already placed keep the contact they were placed with.
+- **Locks and their order.** Inside the transaction the administrator's own session is checked
+  again under lock, then the customer's account row is locked, then the profile row: the order
+  sign-in and every other change to an account take (`CustomerProfileLockIT` shows it with a
+  second connection).
+- **Serializable, retried.** Reading and changing are each one serializable transaction, tried up
+  to five times. If every attempt collides the answer is `409 CUSTOMER_PROFILE_STALE` ("Refresh
+  the customer profile before saving"), the same code as for a profile that has changed since the
+  version named.
+- **The checks, in this order:** `404 NOT_FOUND`; `409 CUSTOMER_PROFILE_STALE`;
+  `409 CUSTOMER_PROFILE_UNCHANGED` when the name and the number are what is stored already,
+  however the number is written; `409 CUSTOMER_PROFILE_LIMIT` and `CUSTOMER_CREDENTIAL_LIMIT` when
+  a version is at the end of its 32 bits. A number another account has: `409 ACCOUNT_CONFLICT`.
+  What is no Uzbekistan phone number: `400 INVALID_PHONE`, before the transaction starts.
+- **The request.** Exactly five fields. Name, number and reason are measured without the space
+  around them (as JavaScript trims: no-break spaces and the byte-order mark count as space, the
+  control characters U+001C to U+001F do not) and may hold no control character; 160, 64 and 2000
+  characters at most. No query string. 8 KiB at most.
+- **Audit.** One line per change: action `CUSTOMER_PROFILE_UPDATED`, entity type `Customer`, the
+  profile's id, the reason, `before` and `after` with `displayName`, `phone` and `version`, and in
+  `after` also `phoneChanged` and `sessionsRevoked`.
+- These endpoints word their `INVALID_REQUEST` as "The customer profile request is invalid" and
+  their `NOT_FOUND` as "The customer profile was not found".
+
+Tried on the packaged application over HTTP, against a throwaway database: six changes of
+one profile on the same version at once gave one `200` and five `409 CUSTOMER_PROFILE_STALE`; six
+customers given the same free phone number at once gave one `200` and five `409 ACCOUNT_CONFLICT`,
+and one account had the number afterwards; a refused number left the profile, the audit log and
+the customer's session as they were.
+
+Known differences:
+
+| Case | Running system | This backend |
+|---|---|---|
+| A body that is no JSON object (`[]`, `null`, a text) | `INVALID_REQUEST`, "The customer profile request is invalid" | `INVALID_REQUEST`, "The request is invalid", as for every endpoint here: such a body is refused before the handler sees it |
+| A profile whose account is not a customer's | Looked for, answered `404` | Not looked for: the database lets no other account have a profile (`customers_user_id_role_fkey`) |
+
 ## Checkout: what is ported and what is not
 
 The running system has two modes. Production runs with its newer mode switched off
