@@ -60,8 +60,13 @@ public interface SessionRepository {
    */
   Optional<Session> lockLive(String tokenHash, Instant now, Duration idleTimeout);
 
-  /** Marks the session as used at {@code now}. {@code false} when it is no longer live. */
-  boolean touch(String tokenHash, Instant now, Duration idleTimeout);
+  /**
+   * Marks the session as used at {@code now}, unless it was marked within the last {@code
+   * unlessWithin}: the mark is then left as it is.
+   *
+   * @return {@code false} when the session is no longer live
+   */
+  boolean touch(String tokenHash, Instant now, Duration idleTimeout, Duration unlessWithin);
 
   /** Ends the session and records the sign-out. Does nothing when it has already ended. */
   void revoke(String tokenHash, Instant now);

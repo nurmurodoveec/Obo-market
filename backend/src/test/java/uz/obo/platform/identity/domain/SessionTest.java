@@ -45,6 +45,17 @@ class SessionTest {
   }
 
   @Test
+  void wasMarkedAsUsedWithinASpanUntilThatSpanHasPassed() {
+    Session session = session(account(true, 3), 3, null);
+    Duration minute = Duration.ofMinutes(1);
+
+    assertThat(session.markedUsedWithin(minute, LAST_SEEN)).isTrue();
+    assertThat(session.markedUsedWithin(minute, LAST_SEEN.plus(minute).minusMillis(1))).isTrue();
+    assertThat(session.markedUsedWithin(minute, LAST_SEEN.plus(minute))).isFalse();
+    assertThat(session.markedUsedWithin(minute, LAST_SEEN.plus(IDLE))).isFalse();
+  }
+
+  @Test
   void isNotLiveBeforeItWasCreated() {
     assertThat(session(account(true, 3), 3, null).isLiveAt(SIGNED_IN.minusMillis(1), IDLE))
         .isFalse();

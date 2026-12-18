@@ -412,6 +412,35 @@ Known differences from the running system:
 |---|---|---|
 | Session cookie | `Expires` only | `Max-Age` and `Expires` (same moment) |
 | Client address behind the proxy | Trusted proxy ranges from its configuration | Tomcat's defaults (private ranges) via `server.forward-headers-strategy` |
+| A session's "last used" time (`auth_sessions.last_seen_at`) | Written by every request that carries the session | Written at most once per thirtieth of the idle timeout (a minute), see below |
+
+**When a session is marked as used.** The mark is a write made under the account's row lock. The
+running system makes it for every authenticated request, and this backend did too. A page that sends
+several requests together (the list of personal prices reads up to twenty products at once) then
+has each request change the session's row while the others' transactions are locking the same row
+under snapshot isolation; PostgreSQL refuses those with `40001` and they start over. Nothing failed,
+but most requests of such a page ran more than once.
+
+Now a request leaves the mark alone while the last one is younger than a thirtieth of the idle
+timeout (`AuthSettings.usedMarkInterval`, one minute by default): `AuthService.authenticate` asks
+without any lock, and `SessionRepository.touch` asks again under the lock, so that of requests which
+arrive together only the first writes. The price is precision: `last_seen_at` can be up to a minute
+behind the last request, so an unused session ends between 29 and 30 minutes after it, by this
+backend's rule and by the running system's (which reads the same column). The idle timeout itself,
+the 8 hours and everything that ends a session at once are unchanged.
+
+Measured on the packaged application against a local PostgreSQL, one administrator's session,
+`GET /api/admin/products/{id}`, ten rounds each, the second run on a warmed-up process (two cores,
+client on the same machine; one run of each, so read the times as an order of size):
+
+| Requests at once | Before: median, refused-and-rerun transactions | After |
+|---|---|---|
+| 20 | 75 ms, 141 per 200 requests | 37 ms, 0 |
+| 40 | 126 ms, 245 per 400 requests | 56 ms, 0 |
+
+The first twenty requests after the minute has passed (the session's mark made 70 seconds older by
+SQL, ten rounds): all 200 answered `200`, the mark written in every round, no transaction refused.
+Every request got `200` before the change as well.
 
 Each kind of user reads their own account at their own address (`/api/account/profile`,
 `/api/employee/profile`, `/api/admin/profile`); a session of another role gets `403`.

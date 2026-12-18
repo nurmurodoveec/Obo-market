@@ -158,12 +158,17 @@ class JpaSessionRepository implements SessionRepository {
 
   @Override
   @Transactional
-  public boolean touch(String tokenHash, Instant now, Duration idleTimeout) {
+  public boolean touch(String tokenHash, Instant now, Duration idleTimeout, Duration unlessWithin) {
     Optional<AuthSessionEntity> session = lockAccountThenSession(tokenHash);
-    if (session.flatMap(this::toSession).filter(s -> s.isLiveAt(now, idleTimeout)).isEmpty()) {
+    Optional<Session> live =
+        session.flatMap(this::toSession).filter(s -> s.isLiveAt(now, idleTimeout));
+    if (live.isEmpty()) {
       return false;
     }
-    session.get().seenAt(now);
+    // Requests that arrived together all ask; under the lock only the first still needs to write.
+    if (!live.get().markedUsedWithin(unlessWithin, now)) {
+      session.get().seenAt(now);
+    }
     return true;
   }
 

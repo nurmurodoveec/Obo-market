@@ -56,4 +56,16 @@ public record AuthSettings(
   public String cookieName(String baseName) {
     return secureCookies ? "__Host-" + baseName : baseName;
   }
+
+  /**
+   * How long a session's "last used" time is left alone once written. Writing it takes the
+   * account's lock and changes the session's row, so writing it for every request makes the
+   * requests one page sends together wait for each other, and makes their transactions start over
+   * when the row changes under them. A thirtieth of the idle timeout (a minute, by default) leaves
+   * that timeout true to within as much: a session nobody uses ends between 29 and 30 thirtieths of
+   * it after its last request.
+   */
+  public Duration usedMarkInterval() {
+    return idleTimeout.dividedBy(30);
+  }
 }

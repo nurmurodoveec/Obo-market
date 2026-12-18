@@ -34,4 +34,9 @@ public record Session(
         && expiresAt.isAfter(now)
         && lastSeenAt.plus(idleTimeout).isAfter(now);
   }
+
+  /** Whether the session was marked as used within the last {@code span}. */
+  public boolean markedUsedWithin(Duration span, Instant now) {
+    return lastSeenAt.plus(span).isAfter(now);
+  }
 }
