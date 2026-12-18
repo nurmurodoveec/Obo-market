@@ -40,6 +40,27 @@ public final class IdentityFixture {
     return user;
   }
 
+  /**
+   * A customer whose profile and credentials have already been changed that many times; for what
+   * happens when a version cannot go up any more.
+   */
+  public UUID customer(
+      String phone, String displayName, int profileVersion, int credentialVersion) {
+    UUID user = UUID.randomUUID();
+    jdbc.sql(
+            """
+            INSERT INTO users (id, role, phone, password_hash, enabled, must_change_password,
+                credential_version)
+            VALUES (?, 'CUSTOMER', ?, ?, true, false, ?)
+            """)
+        .params(user, phone, PASSWORD_HASH, credentialVersion)
+        .update();
+    jdbc.sql("INSERT INTO customers (user_id, display_name, profile_version) VALUES (?, ?, ?)")
+        .params(user, displayName, profileVersion)
+        .update();
+    return user;
+  }
+
   public UUID employee(String login, String displayName) {
     UUID user = user("EMPLOYEE", login, null, true, false);
     jdbc.sql("INSERT INTO employees (user_id, display_name) VALUES (?, ?)")

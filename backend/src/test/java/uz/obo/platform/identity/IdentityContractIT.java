@@ -186,6 +186,65 @@ class IdentityContractIT {
   }
 
   @Test
+  void aCustomersProfileForTheAdministrator() {
+    IdentityFixture fixture = new IdentityFixture(jdbc, entityManager);
+    UUID customer = fixture.customerId(fixture.customer("+998935550011", "Dilshod Rahimov"));
+    String token = "a".repeat(43);
+    fixture.session(fixture.admin("owner"), token, Duration.ofMinutes(5), Duration.ZERO);
+    fixture.sync();
+    String profile = "/api/admin/customers/" + customer + "/profile";
+    String review = "\"reason\":\"Mijoz so‘radi\",\"confirmed\":true";
+    String renamed =
+        "{\"expectedVersion\":1,\"displayName\":\"Dilshod savdo\",\"phone\":\"93 555 00 11\","
+            + review
+            + "}";
+
+    assertThat(asAdministrator(mvc.get().uri(profile), token))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(
+                mvc.get().uri("/api/admin/customers/" + UUID.randomUUID() + "/profile"), token))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+    assertThat(mvc.get().uri(profile).cookie(new Cookie(COOKIE, IdentityFixture.SESSION_TOKEN)))
+        .hasStatus(403)
+        .matches(MATCHES_CONTRACT);
+    assertThat(mvc.get().uri(profile)).hasStatus(401).matches(MATCHES_CONTRACT);
+
+    assertThat(asAdministrator(mvc.patch().uri(profile), token).content(renamed))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    // The same change again was decided on a version that is no longer the profile's.
+    assertThat(asAdministrator(mvc.patch().uri(profile), token).content(renamed))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(mvc.patch().uri(profile), token)
+                .content(
+                    "{\"expectedVersion\":2,\"displayName\":\"Dilshod savdo\",\"phone\":\"12345\","
+                        + review
+                        + "}"))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(
+                    mvc.patch().uri("/api/admin/customers/" + UUID.randomUUID() + "/profile"),
+                    token)
+                .content(renamed))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            asAdministrator(mvc.patch().uri(profile), token)
+                .content(
+                    "{\"expectedVersion\":2,\"displayName\":\"Dilshod\",\"phone\":\"+998 97 111 22 33\","
+                        + review
+                        + "}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+  }
+
+  @Test
   void staffForTheAdministrator() {
     IdentityFixture fixture = new IdentityFixture(jdbc, entityManager);
     String token = "a".repeat(43);

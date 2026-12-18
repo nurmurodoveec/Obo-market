@@ -147,11 +147,7 @@ public class AccountAdminService {
   private Account asAdministrator(
       AuthenticatedSession administrator, Function<Account, Account> change) {
     return transaction.execute(status -> {
-      Account actor = auth.lockLiveSession(administrator.tokenHash()).account();
-      if (actor.role() != Role.ADMIN) {
-        throw new ApplicationException(ErrorCode.FORBIDDEN);
-      }
-      return change.apply(actor);
+      return change.apply(auth.lockLiveAdministrator(administrator.tokenHash()).account());
     });
   }
 
