@@ -49,6 +49,17 @@ class AuthSettingsTest {
             () -> settings("https://obo.markets", Duration.ofMinutes(10), Duration.ofMinutes(20)));
   }
 
+  @Test
+  void leavesASessionsLastUseAloneForAThirtiethOfTheIdleTimeout() {
+    assertThat(settings("https://obo.markets", EIGHT_HOURS, HALF_AN_HOUR).usedMarkInterval())
+        .isEqualTo(Duration.ofMinutes(1));
+    assertThat(
+            settings("https://obo.markets", EIGHT_HOURS, Duration.ofMinutes(1)).usedMarkInterval())
+        .isEqualTo(Duration.ofSeconds(2));
+    assertThat(settings("https://obo.markets", EIGHT_HOURS, Duration.ofHours(1)).usedMarkInterval())
+        .isEqualTo(Duration.ofMinutes(2));
+  }
+
   private static AuthSettings settings(String origin, Duration lifetime, Duration idle) {
     return new AuthSettings(origin, true, lifetime, idle, 4);
   }

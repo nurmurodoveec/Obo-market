@@ -7,7 +7,9 @@ import static uz.obo.platform.testing.ApiResults.body;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
+import java.sql.Timestamp;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -244,6 +246,10 @@ class AuthApiIT {
   @Nested
   class TheSession {
 
+    private Timestamp lastSeen() {
+      return jdbc.sql("SELECT last_seen_at FROM auth_sessions").query(Timestamp.class).single();
+    }
+
     @Test
     void aSessionStartedByTheSystemBeingReplacedIsAcceptedAndMarkedAsUsed() {
       UUID user = fixture.customer(PHONE, "Aziz Karimov");
@@ -261,6 +267,38 @@ class AuthApiIT {
                   .query(Boolean.class)
                   .single())
           .isTrue();
+    }
+
+    /**
+     * Marking a session as used is a write under the account's lock; the requests one page sends
+     * together must not each make it.
+     */
+    @Test
+    void aSessionMarkedAsUsedWithinTheLastMinuteIsNotWrittenAgain() {
+      UUID user = fixture.customer(PHONE, "Aziz Karimov");
+      fixture.session(
+          user, IdentityFixture.SESSION_TOKEN, Duration.ofHours(1), Duration.ofSeconds(50));
+      Timestamp marked = lastSeen();
+
+      assertThat(getSession(IdentityFixture.SESSION_TOKEN)).hasStatusOk();
+      assertThat(getSession(IdentityFixture.SESSION_TOKEN)).hasStatusOk();
+      fixture.sync();
+
+      assertThat(lastSeen()).isEqualTo(marked);
+    }
+
+    @Test
+    void aSessionLastMarkedAsUsedOverAMinuteAgoIsMarkedAgain() {
+      UUID user = fixture.customer(PHONE, "Aziz Karimov");
+      fixture.session(
+          user, IdentityFixture.SESSION_TOKEN, Duration.ofHours(1), Duration.ofSeconds(70));
+      Timestamp marked = lastSeen();
+
+      assertThat(getSession(IdentityFixture.SESSION_TOKEN)).hasStatusOk();
+      fixture.sync();
+
+      assertThat(lastSeen()).isAfter(marked);
+      assertThat(lastSeen().toInstant()).isAfter(Instant.now().minusSeconds(10));
     }
 
     @Test

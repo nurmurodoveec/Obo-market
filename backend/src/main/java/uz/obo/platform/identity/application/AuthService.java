@@ -109,7 +109,8 @@ public class AuthService {
   }
 
   /**
-   * Checks the session token a request carries and marks the session as used.
+   * Checks the session token a request carries and marks the session as used, unless it was marked
+   * a moment ago ({@link AuthSettings#usedMarkInterval}).
    *
    * @param token the cookie value, or {@code null} when there is none
    * @param allowedRoles empty for any role
@@ -133,7 +134,10 @@ public class AuthService {
     if (!allowedRoles.isEmpty() && !allowedRoles.contains(session.account().role())) {
       throw new ApplicationException(ErrorCode.FORBIDDEN);
     }
-    if (!sessions.touch(tokenHash, now, settings.idleTimeout())) {
+    // Asked without the lock first, so that most requests take no lock at all.
+    Duration markEvery = settings.usedMarkInterval();
+    if (!session.markedUsedWithin(markEvery, now)
+        && !sessions.touch(tokenHash, now, settings.idleTimeout(), markEvery)) {
       throw unauthenticated();
     }
     return new AuthenticatedSession(session);
