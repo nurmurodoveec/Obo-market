@@ -82,6 +82,8 @@ try:
                         look('orders, none found', '/admin/orders?q=zzzzzz', 'main h1')
                         look('order', '/admin/orders/' + OPEN, 'main ol li')
                         look('order: cancelling asked about', '/admin/orders/' + OPEN, 'main ol li', lambda: p.locator('main button[data-danger=true]').click())
+                        look('order: correcting', '/admin/orders/' + OPEN, 'main ol li',
+                             lambda: p.locator('main section[aria-labelledby=order-lines] button').first.click())
                         look('order confirmed', '/admin/orders/' + SHEET, 'main ol li')
                         look('packing sheet', '/admin/orders/%s/print' % SHEET, 'main article')
                         def file(name, then):

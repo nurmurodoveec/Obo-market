@@ -146,10 +146,11 @@ def administrator():
     return client
 
 
-def place_order(product, delivery='STORE', name='Buyurtma sinovi', quantity=1):
+def place_order(product, delivery='STORE', name='Buyurtma sinovi', quantity=1, more=()):
     """Places an order the way a guest's browser does and gives it as the API answered: a
-    context, a quote for one box of a product, then the order itself. An order stays in the
-    database for good: its lines and events can never be removed."""
+    context, a quote for boxes of a product, then the order itself. `more` adds lines, each a
+    product, a unit and a quantity. An order stays in the database for good: its lines and events
+    can never be removed."""
     import datetime
     import uuid
     guest = Api()
@@ -163,7 +164,8 @@ def place_order(product, delivery='STORE', name='Buyurtma sinovi', quantity=1):
         fulfillment['deliveryAddress'] = 'Chorsu, 12'
         fulfillment['requestedAt'] = wanted.strftime('%Y-%m-%dT09:30:00Z')
     status, quote = guest.call('POST', '/api/orders/quote', {
-        'items': [{'productId': product, 'unit': 'BOX', 'quantity': quantity}],
+        'items': [{'productId': product, 'unit': 'BOX', 'quantity': quantity}]
+        + [{'productId': other, 'unit': unit, 'quantity': many} for other, unit, many in more],
         'fulfillment': fulfillment})
     assert status == 200, (status, quote)
     status, placed = guest.call(

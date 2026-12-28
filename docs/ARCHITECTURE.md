@@ -55,7 +55,7 @@ Modules, in migration order (endpoint counts are from the current system):
 | `common` | Shared kernel: error model, money, sale units, phone numbers, tokens, pagination | — |
 
 Built so far: `catalog` (read side, the administrator's products with their picture, categories, and the import of products from a file), `identity` (sign-in, registration, own profile, account management by the administrator, staff roles and permissions), `ordering` (context, quote, order
-submission, guest look-up, the customer's payment step and order history, and for the staff the overview, the list of orders, one order, its packing sheet and the change of status), the part of `payment` that knows the
+submission, guest look-up, the customer's payment step and order history, and for the staff the overview, the list of orders, one order, its packing sheet, the change of status and corrections), the part of `payment` that knows the
 active payment QR and serves its verified image, and `media` (product photos: taking an upload in, re-encoding it as WebP, storing and serving it).
 
 ### Signed-in requests
