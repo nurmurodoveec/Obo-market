@@ -73,7 +73,7 @@ const COLUMN_BY_FIELD: Record<string, string> = {
  */
 export function columnOf(field: string): string | null {
   if (field === 'row') return null
-  return COLUMN_BY_FIELD[field] ?? field
+  return own(COLUMN_BY_FIELD, field) ?? field
 }
 
 const PROBLEM_MESSAGES: Record<string, MessageKey> = {
