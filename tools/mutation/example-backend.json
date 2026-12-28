@@ -1,0 +1,9 @@
+[
+  ["rule: any version will do",
+   "src/main/java/uz/obo/platform/identity/domain/customer/CustomerProfile.java",
+   "if (version != expectedVersion) {", "if (false) {", "CustomerProfileTest"],
+  ["store: profile row not locked",
+   "src/main/java/uz/obo/platform/identity/infrastructure/JdbcCustomerProfiles.java",
+   "    jdbc.sql(\"SELECT id FROM customers WHERE id = :id FOR UPDATE\")\n        .param(\"id\", customerId)\n        .query(UUID.class)\n        .list();\n",
+   "", "CustomerProfileLockIT"]
+]

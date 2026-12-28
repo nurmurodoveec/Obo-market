@@ -27,3 +27,7 @@ replay_pid*
 
 # TypeScript incremental build state
 *.tsbuildinfo
+
+# Pictures the checks take
+tools/checks/out/
+__pycache__/
