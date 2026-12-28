@@ -69,6 +69,8 @@ And one consequence to know: the commit of a large import checks every product's
 where the database user may not `ANALYZE` (see "Product import") that took 10 to 23 seconds when
 measured; with the statement limit such an import now fails instead of being slow. The running
 system has the same limit; whether its large imports fail was not tried.
+The owner decided on 28 December 2026 to keep it so: the import gets no longer limit than the
+running system gives.
 
 ## Test
 
