@@ -10,8 +10,9 @@ system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 management for the administrator (10 endpoints: products with their picture, and categories), identity (sign-in, session,
 sign-out, registration, password change, own profile, the administrator's five account
 endpoints, and the twelve endpoints of staff roles and permissions) and the start of ordering
-(checkout context, cart quote, order submission, guest order look-up, and the six endpoints of a
-customer's payment step). Nothing is deployed.
+(checkout context, cart quote, order submission, guest order look-up, the six endpoints of a
+customer's payment step, and five endpoints for the staff who handle orders: reading them and
+moving them from one status to the next). Nothing is deployed.
 
 ## Run
 
@@ -629,4 +630,47 @@ for an order the customer placed themselves that is not cancelled, with the imag
 
 The `page` and `limit` parameters are read by `common.web.PageParams` for every list endpoint.
 
-Not built yet: everything staff do with orders and payments.
+### Orders, as the staff handle them
+
+Five endpoints at the running system's addresses, with its bodies, answers and error codes
+(read from `orders/operations.ts`, `http/order-routes.ts` and `auth/permissions.ts`):
+
+| Endpoint | Who | What it does |
+|---|---|---|
+| `GET /api/admin/overview` | administrator | How many orders wait at each step, how many customers owe, what approved customers owe |
+| `GET /api/admin/orders` | administrator, employee who may see orders | The orders: `status`, `customerId`, `from`, `to`, `search`, `sort`, `page`, `limit` |
+| `GET /api/admin/orders/{id}` | the same | One order: lines of the current revision, every revision, every event |
+| `GET /api/admin/orders/{id}/print` | the same | The same order for its packing sheet; `409 ORDER_NOT_CONFIRMED` while it is new or once cancelled |
+| `POST /api/admin/orders/{id}/transitions` | administrator | `{expectedVersion, status, reason?}`: the next status, or `CANCELLED` |
+
+Kept from the running system:
+
+- An employee sees orders with `orders.read.all`, or only the ones they placed with
+  `orders.read.own`; an order they may not see is answered `404`, like one that does not exist.
+  Only the administrator is told what was paid (`settlementMode`, `paidUzs`, `remainingUzs`);
+  an order paid more than it costs is answered `500 FINANCE_INTEGRITY` instead of being shown.
+- The steps: `NEW` → `CONFIRMED` → `PREPARING` → `READY` → `COMPLETED`, through `DELIVERING`
+  when a driver delivers; `CANCELLED` from any open status, always with a reason (1 to 2000
+  characters, no control characters). Checked in this order: permission for the wanted status
+  (`orders.issue`, `orders.pick` or `orders.update`), the order exists and may be seen, only the
+  administrator moves these orders (`403`), `STOCK_ACTIVATION_REQUIRED` for an order of the stock
+  workflow, `ORDER_STALE`, `ORDER_TERMINAL`, `ORDER_LIMIT`, `INVALID_TRANSITION`,
+  `ORDER_NOT_PREPARED` (ready needs every line fully gathered, with its source).
+- A change takes the order's row lock inside a serializable transaction, raises `version` by one
+  and writes one `order_events` row (`ORDER_STATUS_CHANGED`, `{fromVersion, toVersion}`) and one
+  `audit_log` row. Nobody is notified: the running system sends nothing on a status change either.
+- Every refused request is `400 INVALID_REQUEST` "The checkout request is invalid"; a busy order
+  is `409 ORDER_BUSY`.
+
+Differences, and what follows from them:
+
+- `allocations` in the body of a transition is refused as an unknown field. The running system
+  reads it only for orders of the stock workflow, which production has switched off and which
+  this backend does not move at all.
+- **An order cannot get past `PREPARING` here yet.** Lines are marked gathered by the
+  corrections endpoints (`/corrections`, `/correction-products`), which are the next piece of
+  work. Until then `READY` is answered `ORDER_NOT_PREPARED` for every order placed through
+  this system.
+
+Not built yet: corrections of an order, sales at the counter (`/api/admin/seller/*`), returns,
+and everything staff do with payments.

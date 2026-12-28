@@ -22,8 +22,13 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
 import uz.obo.platform.testing.CatalogFixture;
+import uz.obo.platform.testing.IdentityFixture;
+import uz.obo.platform.testing.OrderFixture;
 
-/** Real checkout responses checked against the published contract, api/openapi/ordering.yaml. */
+/**
+ * Real checkout and order responses checked against the published contract,
+ * api/openapi/ordering.yaml.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -106,6 +111,82 @@ class OrderingContractIT {
         .hasStatusOk()
         .matches(MATCHES_CONTRACT);
     assertThat(lookUp("u".repeat(43))).hasStatus(404).matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void ordersAsTheStaffHandleThem() {
+    IdentityFixture identity = new IdentityFixture(jdbc, entityManager);
+    CatalogFixture catalog = new CatalogFixture(jdbc);
+    OrderFixture orders = new OrderFixture(jdbc);
+    UUID product = catalog.typeA("CH-001", catalog.category("Шоколад", 10)).create();
+    UUID admin = identity.admin("owner");
+    identity.liveSession(admin);
+    UUID customerUser = identity.customer("+998901234567", "Aziz Karimov");
+    UUID customer = identity.customerId(customerUser);
+    UUID placed =
+        orders
+            .order()
+            .byCustomer(customer, customerUser)
+            .withDriver("+998901234567", "Chorsu, 12")
+            .note("Ertalab")
+            .requestedAt("2027-01-05T09:30:00Z")
+            .line(product, "CH-001", "BOX", 2, 190_000)
+            .create();
+    UUID guest = orders.order().line(product, "CH-001", "BLOCK", 1, 16_000).create();
+    orders.payment(placed, 100_000, admin);
+    identity.sync();
+    String one = "/api/admin/orders/" + placed;
+
+    assertThat(staff("/api/admin/overview")).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(staff("/api/admin/orders")).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(staff("/api/admin/orders?status=NEW&sort=total_desc&search=Aziz&limit=1"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    // A stretch of time that ends before it starts: nothing the contract's types can say.
+    assertThat(staff("/api/admin/orders?from=2027-01-02T00:00:00Z&to=2027-01-01T00:00:00Z"))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+    assertThat(staff(one)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(staff("/api/admin/orders/" + guest)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(staff("/api/admin/orders/" + UUID.randomUUID()))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+    assertThat(staff(one + "/print")).hasStatus(409).matches(MATCHES_CONTRACT);
+    assertThat(mvc.get().uri(one)).hasStatus(401).matches(MATCHES_CONTRACT);
+    assertThat(move(placed, "{\"expectedVersion\":1,\"status\":\"CONFIRMED\"}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    identity.sync();
+    assertThat(staff(one + "/print")).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(move(placed, "{\"expectedVersion\":1,\"status\":\"PREPARING\"}"))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            move(
+                placed,
+                "{\"expectedVersion\":2,\"status\":\"CANCELLED\",\"reason\":\"Voz kechdi\"}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    // A cancellation without its reason.
+    assertThat(move(guest, "{\"expectedVersion\":1,\"status\":\"CANCELLED\"}"))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder staff(String path) {
+    return mvc.get()
+        .uri(path)
+        .cookie(new Cookie("__Host-obo_session", IdentityFixture.SESSION_TOKEN));
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder move(UUID order, String body) {
+    return mvc.post()
+        .uri("/api/admin/orders/" + order + "/transitions")
+        .header("Origin", "https://shop.test")
+        .header("X-CSRF-Token", IdentityFixture.CSRF_TOKEN)
+        .cookie(new Cookie("__Host-obo_session", IdentityFixture.SESSION_TOKEN))
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body);
   }
 
   private MockMvcTester.MockMvcRequestBuilder submit(
