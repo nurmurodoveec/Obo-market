@@ -3,7 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   administrator,
-  api,
+  api as standIn,
   CSRF,
   employee,
   failure,
@@ -44,7 +44,21 @@ const both = {
   [product(bar)]: [200, { item: bar }],
   [product(wafers)]: [200, { item: wafers }],
 } as const
+const PROFILE = `GET /api/admin/customers/${CUSTOMER}/profile`
+/** The customer as the profile has them now: renamed since the list of accounts was read. */
+const profile = {
+  customerId: CUSTOMER,
+  userId: '5c000000-0000-4000-8000-000000000001',
+  displayName: 'Aziz Karimov savdo',
+  phone: '+998901234567',
+  version: 2,
+}
+/** What the list of accounts hands over with its link: where it was, and the customer as it knew them. */
 const fromTheList = { from: '?q=Aziz&page=2', name: 'Aziz Karimov', wholesale: true }
+
+/** The stand-in API with the customer's profile, unless a test answers that itself. */
+const api = (routes: Parameters<typeof standIn>[0]) =>
+  standIn({ [PROFILE]: [200, { item: profile }], ...routes })
 
 /** Where the administrator was sent, with what the page said on the way. */
 function Accounts() {
@@ -103,7 +117,9 @@ describe('PersonalPricesPage: the list', () => {
     )
     expect(screen.getByText('Kelishilgan narxlar: 2')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Shaxsiy narxlar' })).toBeInTheDocument()
-    expect(screen.getByText('Aziz Karimov')).toBeInTheDocument()
+    // Who the prices are for is read from the profile, not taken from the link.
+    expect(await screen.findByText('Aziz Karimov savdo')).toBeInTheDocument()
+    expect(screen.queryByText('Aziz Karimov')).toBeNull()
     // The customer is approved for wholesale prices: nothing to warn about.
     expect(screen.queryByText(/hali ulgurji narx berilmagan/)).toBeNull()
     // Back leads to the list of accounts as it was left.
@@ -114,7 +130,12 @@ describe('PersonalPricesPage: the list', () => {
     // Nothing is offered until a row is unfolded.
     expect(screen.queryByRole('button', { name: 'Narxni o‘zgartirish' })).toBeNull()
     expect(calls.map((call) => call.path).sort()).toEqual(
-      [PRICES, `/api/admin/products/${bar.id}`, `/api/admin/products/${wafers.id}`].sort(),
+      [
+        PRICES,
+        `/api/admin/customers/${CUSTOMER}/profile`,
+        `/api/admin/products/${bar.id}`,
+        `/api/admin/products/${wafers.id}`,
+      ].sort(),
     )
   })
 
@@ -134,18 +155,40 @@ describe('PersonalPricesPage: the list', () => {
   it.each([
     ['nothing', null],
     ['a name alone', { name: 'Aziz Karimov' }],
-    ['no name', { name: '', wholesale: false }],
+    ['no name', { name: '', wholesale: true }],
     ['something else', { name: 7, wholesale: 'no' }],
-  ])('shows the prices without who they are for when the link said %s', async (_, state) => {
+  ])('names the customer from the profile when the link said %s', async (_, state) => {
     api({ [LIST]: [200, { items: [forBox] }], ...both })
     open(state)
 
     expect(await screen.findByRole('listitem', { name: 'Vafli' })).toBeInTheDocument()
-    expect(screen.queryByText('Aziz Karimov')).toBeNull()
+    expect(await screen.findByText('Aziz Karimov savdo')).toBeInTheDocument()
+    // Only the list of accounts knows whether the customer has wholesale prices.
     expect(screen.queryByText(/hali ulgurji narx berilmagan/)).toBeNull()
     expect(screen.getByRole('link', { name: 'Hisoblar' })).toHaveAttribute(
       'href',
       '/admin/accounts',
+    )
+  })
+
+  it('shows the name the link brought until the profile is read, and instead of it if it cannot be', async () => {
+    api({ [LIST]: [200, { items: [] }], [PROFILE]: failure(500, 'INTERNAL_ERROR') })
+    open()
+
+    expect(await screen.findByText('Kelishilgan narxlar: 0')).toBeInTheDocument()
+    expect(screen.getByText('Aziz Karimov')).toBeInTheDocument()
+    // The prices are what the page is for: they are shown, and nothing is said about the name.
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Qayta urinish' })).toBeNull()
+  })
+
+  it('shows the prices without a name when neither the link nor the profile gives one', async () => {
+    api({ [LIST]: [200, { items: [] }], [PROFILE]: failure(500, 'INTERNAL_ERROR') })
+    open(null)
+
+    expect(await screen.findByText('Kelishilgan narxlar: 0')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 }).parentElement?.textContent).toBe(
+      'Shaxsiy narxlar',
     )
   })
 
@@ -159,7 +202,7 @@ describe('PersonalPricesPage: the list', () => {
   })
 
   it('says so when there is no such customer', async () => {
-    api({ [LIST]: failure(404, 'NOT_FOUND') })
+    api({ [LIST]: failure(404, 'NOT_FOUND'), [PROFILE]: failure(404, 'NOT_FOUND') })
     open()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Bunday mijoz topilmadi.')
@@ -173,7 +216,7 @@ describe('PersonalPricesPage: the list', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Qayta urinish' }))
     expect(await screen.findByText('Kelishilgan narxlar: 0')).toBeInTheDocument()
-    expect(calls).toHaveLength(2)
+    expect(calls.filter((call) => call.path === PRICES)).toHaveLength(2)
   })
 
   it('asks again by itself when the catalog was busy', async () => {
@@ -181,7 +224,7 @@ describe('PersonalPricesPage: the list', () => {
     open()
 
     expect(await screen.findByText('Kelishilgan narxlar: 0')).toBeInTheDocument()
-    expect(calls).toHaveLength(2)
+    expect(calls.filter((call) => call.path === PRICES)).toHaveLength(2)
   })
 
   it('shows twenty prices at a time', async () => {

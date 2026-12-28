@@ -100,19 +100,28 @@ export function AccountRow(props: AccountRowProps) {
         </div>
       ) : (
         <div className={shared.rows}>
-          {/* Prices are agreed with a customer's profile; an account without one has none. */}
+          {/* A customer's profile, and the prices agreed with it; an account without one has none. */}
           {account.role === 'CUSTOMER' && account.customerId && (
-            <Link
-              className={shared.rowAction}
-              to={`/admin/accounts/${account.customerId}/prices`}
-              state={{
-                from: props.from,
-                name: account.displayName,
-                wholesale: account.wholesaleApproved,
-              }}
-            >
-              {t('admin.prices.open')}
-            </Link>
+            <>
+              <Link
+                className={shared.rowAction}
+                to={`/admin/accounts/${account.customerId}/profile`}
+                state={{ from: props.from }}
+              >
+                {t('admin.customer.open')}
+              </Link>
+              <Link
+                className={shared.rowAction}
+                to={`/admin/accounts/${account.customerId}/prices`}
+                state={{
+                  from: props.from,
+                  name: account.displayName,
+                  wholesale: account.wholesaleApproved,
+                }}
+              >
+                {t('admin.prices.open')}
+              </Link>
+            </>
           )}
           {changesFor(account).map((change) => (
             <button

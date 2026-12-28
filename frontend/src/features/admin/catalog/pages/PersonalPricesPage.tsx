@@ -8,6 +8,7 @@ import { isCatalogOutOfDate, priceErrorMessage } from '../../errors'
 import { BackLink } from '../../ui/BackLink'
 import shared from '../../Workspace.module.css'
 import { useWorkspace } from '../../workspace'
+import { useCustomerProfile } from '../../customers/queries'
 import catalog from '../Catalog.module.css'
 import { readFrom } from '../outcome'
 import { NewPriceForm } from '../personal-prices/NewPriceForm'
@@ -26,20 +27,24 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  */
 const PRICES_AT_A_TIME = 20
 
-/** What the list of accounts says about the customer when it leads here. */
-function readCustomer(state: unknown): { name: string; wholesale: boolean } | null {
-  if (typeof state !== 'object' || state === null) return null
-  const { name, wholesale } = state as Record<string, unknown>
-  return typeof name === 'string' && name !== '' && typeof wholesale === 'boolean'
-    ? { name, wholesale }
-    : null
+/**
+ * What the page that led here said about the customer. The list of accounts knows the name and
+ * whether the customer has wholesale prices; the profile page knows neither is needed here.
+ */
+function readCustomer(state: unknown): { name: string | null; wholesale: boolean | null } {
+  const said = typeof state === 'object' && state !== null ? (state as Record<string, unknown>) : {}
+  return {
+    name: typeof said.name === 'string' ? said.name : null,
+    wholesale: typeof said.wholesale === 'boolean' ? said.wholesale : null,
+  }
 }
 
 /**
  * The prices agreed with one customer: what they pay for a package of a product instead of the
- * listed price. The address names the customer's profile. Who that is comes with the link from
- * the list of accounts (there is no reading a customer by the profile's id yet), so a page opened
- * by its address alone shows the prices without the name.
+ * listed price. The address names the customer's profile. Who that is is read from the profile;
+ * until it is, the name the list of accounts handed over stands in. Whether the customer has
+ * wholesale prices is known only from that list (the profile does not say), so a page opened by
+ * its address alone cannot warn that the prices do not count yet.
  */
 export function PersonalPricesPage() {
   const { t } = useI18n()
@@ -48,6 +53,7 @@ export function PersonalPricesPage() {
   const { state } = useLocation()
   const allowed = session.user.role === 'ADMIN' && ID.test(customerId)
   const prices = usePersonalPrices(customerId, allowed)
+  const profile = useCustomerProfile(customerId, allowed)
   const agree = useAgreePersonalPrice(customerId, session)
   const withdraw = useWithdrawPersonalPrice(customerId, session)
   const [adding, setAdding] = useState(false)
@@ -61,7 +67,8 @@ export function PersonalPricesPage() {
 
   if (!allowed) return <Navigate to="/admin" replace />
 
-  const customer = readCustomer(state)
+  const said = readCustomer(state)
+  const name = profile.data?.displayName ?? said.name
   const begin = () => {
     agree.reset()
     withdraw.reset()
@@ -83,7 +90,7 @@ export function PersonalPricesPage() {
       <div className={shared.head}>
         <div className={styles.title}>
           <h1>{t('admin.prices.title')}</h1>
-          {customer && <p className={styles.customer}>{customer.name}</p>}
+          {name && <p className={styles.customer}>{name}</p>}
         </div>
         {list && !adding && (
           <button
@@ -100,7 +107,7 @@ export function PersonalPricesPage() {
         )}
       </div>
       <p className={shared.lead}>{t('admin.prices.lead')}</p>
-      {customer && !customer.wholesale && (
+      {said.wholesale === false && (
         <p className={shared.warning}>{t('admin.prices.notWholesale')}</p>
       )}
 
@@ -118,7 +125,7 @@ export function PersonalPricesPage() {
         !list &&
         (prices.error instanceof ApiError && prices.error.status === 404 ? (
           <p className={shared.error} role="alert">
-            {t('admin.prices.noCustomer')}
+            {t('admin.customer.none')}
           </p>
         ) : (
           <ErrorState onRetry={() => void prices.refetch()} />

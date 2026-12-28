@@ -31,6 +31,11 @@ function Prices() {
   return <p>prices {JSON.stringify(useLocation().state)}</p>
 }
 
+/** Stands in for the page of a customer's profile: shows what the link brought along. */
+function Profile() {
+  return <p>profile {JSON.stringify(useLocation().state)}</p>
+}
+
 /** The page inside a workspace, as the layout provides it. */
 function open(path: string, signedIn = administrator) {
   const workspace: Workspace = { session: sessionOf(signedIn) as Workspace['session'] }
@@ -43,6 +48,7 @@ function open(path: string, signedIn = administrator) {
           { index: true, element: <p>workspace home</p> },
           { path: 'accounts', element: <AccountsPage /> },
           { path: 'accounts/:customerId/prices', element: <Prices /> },
+          { path: 'accounts/:customerId/profile', element: <Profile /> },
         ],
       },
     ],
@@ -129,7 +135,20 @@ describe('AccountsPage: the list', () => {
     ).toBeInTheDocument()
   })
 
-  it('offers prices only where there is a customer to agree them with', async () => {
+  it('leads from a customer to their profile, saying where the list was', async () => {
+    api({ [ACCOUNTS]: [200, pageOf([wholesaler])] })
+    open('/admin/accounts?q=Baraka')
+
+    await unfold('Baraka savdo')
+    const link = within(row('Baraka savdo')).getByRole('link', { name: 'Profil' })
+    expect(link).toHaveAttribute('href', `/admin/accounts/${wholesaler.customerId}/profile`)
+    fireEvent.click(link)
+
+    // The profile is read from the API: the link carries only the way back.
+    expect(await screen.findByText('profile {"from":"?q=Baraka"}')).toBeInTheDocument()
+  })
+
+  it('offers the profile and the prices only where there is a customer to have them', async () => {
     const noProfile = user({
       id: '5c000000-0000-4000-8000-000000000003',
       displayName: 'Profilsiz mijoz',
@@ -141,15 +160,19 @@ describe('AccountsPage: the list', () => {
     open('/admin/accounts')
 
     await unfold('Aziz Karimov')
-    expect(within(row('Aziz Karimov')).getByRole('link', { name: 'Shaxsiy narxlar' })).toBeVisible()
-    // The link comes first: it changes nothing.
+    // What leads elsewhere comes first, before what changes the account.
+    expect(
+      within(row('Aziz Karimov'))
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Profil', 'Shaxsiy narxlar'])
     expect(row('Aziz Karimov').querySelector('a, button[class*="rowAction"]')?.textContent).toBe(
-      'Shaxsiy narxlar',
+      'Profil',
     )
     await unfold('Profilsiz mijoz')
-    expect(screen.queryByRole('link', { name: 'Shaxsiy narxlar' })).toBeNull()
+    expect(within(row('Profilsiz mijoz')).queryAllByRole('link')).toEqual([])
     await unfold('Dilnoza')
-    expect(screen.queryByRole('link', { name: 'Shaxsiy narxlar' })).toBeNull()
+    expect(within(row('Dilnoza')).queryAllByRole('link')).toEqual([])
   })
 
   it('keeps one account open at a time, and folds it on a second tap', async () => {
