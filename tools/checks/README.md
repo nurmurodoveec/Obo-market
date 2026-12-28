@@ -65,5 +65,7 @@ as an error.
   away at the end; if it is killed they stay until the next run.
 - Timing numbers from `session_mark_measure.py` depend on the machine and on how warm the JVM is:
   run it twice and read the second run.
-- All of this was run on Linux with Chromium only. Safari, Firefox and real phones were never
-  tried.
+- All of this was run with Chromium only, on Linux and once on Windows 11 against the Docker
+  stack. Safari, Firefox and real phones were never tried.
+- On Windows: clone with LF endings (the repository's `.gitattributes` sees to it), use `python`
+  for `python3`, and put a `psql` on `PATH`; one that runs `docker exec <db container> psql` does.
