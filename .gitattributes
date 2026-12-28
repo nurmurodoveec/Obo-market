@@ -1,0 +1,17 @@
+# Every text file is checked out with LF endings on every machine. Without this a Windows clone
+# with Git's default settings gets CRLF, and Prettier (`npm run format:check`) refuses 215 files.
+* text=auto eol=lf
+
+# A Windows command script needs CRLF.
+*.cmd text eol=crlf
+
+# Files the import checks upload: kept byte for byte (they are stored with CRLF on purpose).
+tools/checks/import-files/*.csv -text
+
+*.bin binary
+*.png binary
+*.webp binary
+*.jpg binary
+*.woff2 binary
+*.xlsx binary
+*.jar binary

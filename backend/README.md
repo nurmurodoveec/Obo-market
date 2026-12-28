@@ -6,12 +6,13 @@ One Spring Boot application, split into business modules. The structure and its 
 [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); the order in which modules replace the running
 system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
-**Status:** implemented and tested: the public catalog (4 endpoints) and product photos (1), catalog
-management for the administrator (10 endpoints: products with their picture, and categories), identity (sign-in, session,
-sign-out, registration, password change, own profile, the administrator's five account
-endpoints, and the twelve endpoints of staff roles and permissions) and the start of ordering
-(checkout context, cart quote, order submission, guest order look-up, and the six endpoints of a
-customer's payment step). Nothing is deployed.
+**Status:** 64 endpoints implemented and tested: the public catalog (4) and product photos (1);
+catalog management for the administrator (16: products with their picture 6, categories 4, the
+import of products from a file 3, customers' personal prices 3); identity (sign-in, session,
+sign-out, registration, password change and own profile 9; the administrator's five account
+endpoints and the twelve of staff roles and permissions 17; customers' profiles 2); and ordering
+(checkout context, cart quote, order submission and guest order look-up 4; the customer's payment
+step 6; the customer's order history 5). Nothing is deployed.
 
 ## Run
 
@@ -50,6 +51,9 @@ Health for containers and load balancers: `GET /actuator/health`.
 ./mvnw test      # unit and architecture tests; no database needed
 ./mvnw verify    # everything below; needs PostgreSQL
 ```
+
+`./mvnw` needs a JDK 21 as `JAVA_HOME`. On Windows two tests of `LocalImageStoreTest` are reported
+as skipped: an ordinary account may not create the symbolic links they need.
 
 `verify` compiles with warnings as errors, checks formatting, and runs:
 
@@ -233,7 +237,8 @@ price of 30 so'm being agreed while that product's box grew from 60 to 100 piece
 both went through: 37 times the price was agreed and the product was answered
 `409 OVERRIDE_INCOMPATIBLE`, 3 times the box grew and the price was answered `400 INVALID_MONEY`.
 
-Not ported: the customer's profile (`/api/admin/customers/{customerId}/profile`).
+The customer's profile at the neighbouring address (`/api/admin/customers/{customerId}/profile`)
+is described under "A customer's profile, as the administrator corrects it" below.
 
 A difference from the running system, from reading its code (`db/catalog-management.ts`,
 `setOverride`), not from running the two side by side: it works at the same isolation level and

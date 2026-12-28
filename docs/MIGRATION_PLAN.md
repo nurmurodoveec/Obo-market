@@ -31,7 +31,11 @@ route group at a time and can move back.
 ## What is already known about the current system
 
 - 122 method + URL pairs in 17 route files; 41 tables; 21 SQL migrations.
-- Production serves 303 products in 8 categories; default language is Uzbek (Cyrillic).
+- Production served 303 products in 8 categories when this plan was written. On 28 December 2026
+  its public API listed 248 products on sale in 9 categories (archived products are not listed, so
+  the two numbers may count different things). Default language is Uzbek (Cyrillic).
+- The reference code is the branch `codex/obo-astra` on the owner's computer, not the branch
+  checked out in its main folder (see [HANDOFF.md](HANDOFF.md)).
 - Production runs code that is newer than the newest branch on GitHub (payment checkout pages).
   That code exists on the owner's computer only and must be pushed before work on modules 4–5 starts.
 

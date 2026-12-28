@@ -16,6 +16,14 @@ with the code, the code is right and this file is out of date: correct it.
 Production runs code that is newer than anything on GitHub for the running system (payment
 checkout pages). That code is on the owner's computer only.
 
+**Which copy of the running system to read.** The folder on the owner's computer has many
+branches and worktrees, and the one that is checked out in the main folder
+(`release/obo-v1-production`) is an early version with 9 route files: it is *not* what this
+rebuild was ported from. The numbers in this repository (122 method-and-address pairs, 17 route
+files, 21 migrations) are those of the branch `codex/obo-astra`, which exists only on that
+computer, in a worktree of its own. Read that branch (`git show codex/obo-astra:<path>` changes
+nothing). Whether it is byte for byte what production runs was not checked.
+
 The two systems are meant to share one PostgreSQL database and one HTTP API, so that traffic can
 move one group of routes at a time (see [MIGRATION_PLAN.md](MIGRATION_PLAN.md)). None has moved.
 
@@ -65,8 +73,12 @@ Every merged pull request went through this, and its description says so under "
    checked. A number that was not measured is not written. A claim about the running system
    that was not read in its code is not written.
 
-GitHub Actions is configured ([ci.yml](../.github/workflows/ci.yml)) but has never run: the
-account has no Actions minutes. All checks were run by hand before each merge.
+GitHub Actions is configured ([ci.yml](../.github/workflows/ci.yml)) and is triggered by every
+push, but no job has ever started: GitHub refuses them with "recent account payments have failed
+or your spending limit needs to be increased". Every run (64 by 28 December 2026) is therefore
+shown as failed, and every pull request was merged with a red mark that says nothing about the
+code. All checks were run by hand before each merge, by the same session that wrote the change;
+nobody else reviewed a pull request.
 
 Practical notes:
 
@@ -107,10 +119,7 @@ Practical notes:
 
 Do not describe any of this as working until it has been tried.
 
-- `docker compose up`, the Dockerfiles, and the README's "Run everything" path. The work was
-  done on a machine without Docker: PostgreSQL 16 was run directly, the backend as a packaged
-  jar with the `local` profile, the frontend with the Vite dev server.
-- GitHub Actions.
+- GitHub Actions (see above: no job has ever started).
 - Anything against production data, the production database user's rights (for example whether
   it may `ANALYZE`, which a large import needs), or the running system side by side. No response
   of the two systems has been compared.
@@ -118,6 +127,28 @@ Do not describe any of this as working until it has been tried.
 - Workbooks written by Excel, Google Sheets or Numbers in the product import (only ones written
   by openpyxl).
 - Image storage on S3: not ported; production uses a local directory.
+
+## The audit of 28 December 2026
+
+A second session cloned the repository on Windows 11 and did the first audit below. What it ran:
+
+- Backend `./mvnw verify` on JDK 21 against PostgreSQL 16 in Docker: 502 unit tests (2 could not
+  run on Windows, see backend/README) and 607 integration tests, none failed.
+- Frontend: lint, type check, build; 418 tests, of which one failed in every full run until its
+  helper was corrected (a navigation the test did not wait for).
+- `docker compose up --build`: the three images build, the backend creates the schema in an
+  empty database, the frontend container serves the shop and reaches the API. Tried on Docker
+  Desktop for Windows only.
+- `seed.py` twice and every script in `tools/checks`, against that Docker stack
+  (`OBO_CHECK_APP=http://localhost:8081`): 48 + 23 + 28 + 22 checks, 992 screens with no problem,
+  both smokes, the session measurement with no transaction started over. `psql` was a stand-in
+  that runs the one inside the database container.
+- The 64 endpoints counted from the controllers, the 122 pairs counted in `codex/obo-astra`.
+- Three endpoints read against that branch line by line (`POST /api/auth/login`,
+  `POST /api/orders`, `PUT …/price-overrides/{productId}/{unit}`): requests, checks and their
+  order, SQL, audit lines, money and tokens agree; what differs is listed below.
+
+What it found that this file did not say is in the next section, marked "(audit)".
 
 ## Known debts and things to look at first
 
@@ -138,6 +169,41 @@ Found on the way and not fixed, or decided and worth a second opinion:
 - The id pattern for route parameters is written out in three pages instead of shared.
 - The browser checks for the customer's side of the shop were not kept (tools/checks/README).
 - The frontend bundle is one chunk over Vite's 500 kB warning; no code splitting yet.
+
+Found by reading this code beside the running system's (audit). None was tried with the two
+systems on one database:
+
+- Agreeing a personal price writes to the product's row. While both systems share a database,
+  that makes the running system's open transactions on the same product (checkout, order
+  corrections) start over, and after five attempts answer `ORDER_BUSY`. And the guard only holds
+  for a price written here: a price the running system writes does not touch the product's row,
+  so it and a change of packaging made here can still pass each other by.
+- No transaction here has a time limit. The running system gives up after 10 to 30 seconds
+  (`maxWait`, `timeout`, `requestTimeout`); here a request waiting for a lock waits without end.
+- The session's lifetime and idle time are fixed here (8 hours, 30 minutes) and are environment
+  values there (`SESSION_TTL_SECONDS`, `SESSION_IDLE_SECONDS`). If production sets them, the two
+  systems judge one session row differently. What production sets was not checked.
+- The client's address is found differently (see backend/README, "Known differences"). If the
+  two disagree, the rate limits of sign-in and checkout are not shared, or every client falls
+  into one bucket.
+- When the row of the payment QR's settings is missing, the running system answers
+  `404 PAYMENT_QR_UNAVAILABLE`; here the order is made without the payment step.
+- A request with a broken body from another origin is answered 400 there and 403 here; other
+  methods on a known address 403 `AUTH_NOT_IMPLEMENTED` there and 405 here; text is trimmed with
+  `strip()` in more places than `StaffRequests` (sign-in name, product names in an order's lines).
+- A temporary password is not in the address bar or in storage, but it is the answer of a
+  TanStack mutation and stayed in the mutation cache, in memory, for minutes after its page was
+  left. `fix/admin-small-gaps` drops it with the page; while the page is open it is still there.
+- A customer's profile is saved with `confirmed: true` written in the client; the tick and the
+  reason are required by the browser's form only, and a reason of spaces alone is sent empty.
+- What is only in CSS (44 px targets, the save bar, the navigation from 900 px) is guarded by
+  `layout_sweep.py` alone: the unit tests run without CSS. The sweep accepts 43.5 px and looks at
+  four of the eight pairs of language and theme.
+- The numbers in pull requests that were "measured" cannot be measured again from the repository
+  for the import (#22: no script for its simultaneous requests or its timings), and no list of
+  mutations was kept. The scripts in `tools/checks` entered the repository after #30.
+- This repository is public. Its documents describe security-relevant differences from the
+  running system. Whether that is wanted is the owner's decision.
 
 ## What only the owner can provide
 

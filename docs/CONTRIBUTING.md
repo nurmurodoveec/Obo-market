@@ -2,7 +2,9 @@
 
 ## Branches
 
-- `main` is always releasable. Changes reach it through pull requests that pass CI.
+- `main` is always releasable. Changes reach it through pull requests that pass CI. Until GitHub
+  Actions can start its jobs again (see [HANDOFF.md](HANDOFF.md)), "pass CI" means the same
+  commands run by hand, with their results in the pull request.
 - Work happens on short-lived branches: `feature/<module>-<what>`, `fix/<what>`, `chore/<what>`.
 - One pull request does one thing and is small enough to review in one sitting.
 
