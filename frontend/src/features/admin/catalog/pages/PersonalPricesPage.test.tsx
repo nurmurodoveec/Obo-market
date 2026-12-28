@@ -81,7 +81,8 @@ function open(state: unknown = fromTheList, signedIn = administrator, customerId
       },
     ],
     // The state rides along the way a link's does.
-    { pathname: `/admin/accounts/${customerId}/prices`, state } as unknown as string,
+    `/admin/accounts/${customerId}/prices`,
+    state,
   )
 }
 const changes = (calls: Call[]) => calls.filter((call) => call.method !== 'GET')

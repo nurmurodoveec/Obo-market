@@ -2,9 +2,11 @@ package uz.obo.platform.media;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.abort;
 import static uz.obo.platform.testing.Failures.assertFailsWith;
 
 import java.io.IOException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -61,7 +63,7 @@ class LocalImageStoreTest {
   @Test
   void doesNotFollowLinksOrReadDirectories() throws IOException {
     Path outside = Files.write(root.resolveSibling("secret-" + root.getFileName()), new byte[] {9});
-    Files.createSymbolicLink(root.resolve(KEY), outside);
+    link(root.resolve(KEY), outside);
     String directory = KEY.replace(".png", ".webp");
     Files.createDirectory(root.resolve(directory));
 
@@ -127,7 +129,7 @@ class LocalImageStoreTest {
   void doesNotWriteThroughALinkWaitingUnderTheKey() throws IOException {
     WritableImageStore writable = (WritableImageStore) store;
     Path outside = root.resolveSibling("target-" + root.getFileName());
-    Files.createSymbolicLink(root.resolve(KEY), outside);
+    link(root.resolve(KEY), outside);
 
     assertFailsWith(ErrorCode.MEDIA_UNAVAILABLE, () -> writable.write(KEY, new byte[] {7}));
     assertThat(outside).doesNotExist();
@@ -192,6 +194,19 @@ class LocalImageStoreTest {
       context.scan("uz.obo.platform.media.infrastructure");
       context.refresh();
       return context.getBean(ImageStore.class);
+    }
+  }
+
+  /**
+   * A symbolic link, where this machine lets this user make one. Windows refuses it to an ordinary
+   * account; the test is then reported as skipped rather than as failed, because what it checks
+   * (that a link is never followed) cannot be set up there.
+   */
+  private static void link(Path link, Path target) throws IOException {
+    try {
+      Files.createSymbolicLink(link, target);
+    } catch (FileSystemException | UnsupportedOperationException refused) {
+      abort("this machine does not let this user create symbolic links: " + refused.getMessage());
     }
   }
 }
