@@ -1,8 +1,21 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@/features/auth/model'
 import { ApiError } from '@/shared/api/http'
-import { fetchOrderSheet, fetchOverview, fetchStaffOrder, fetchStaffOrders, moveOrder } from './api'
-import { normalizeFilter, type OrderFilter, type OrderStatus, type StaffOrder } from './model'
+import {
+  correctOrder,
+  fetchOrderSheet,
+  fetchOverview,
+  fetchStaffOrder,
+  fetchStaffOrders,
+  moveOrder,
+} from './api'
+import {
+  normalizeFilter,
+  type LineChange,
+  type OrderFilter,
+  type OrderStatus,
+  type StaffOrder,
+} from './model'
 
 export const orderDeskKeys = {
   all: ['admin', 'orders'] as const,
@@ -64,6 +77,16 @@ export function useMoveOrder(session: Session) {
   return useMutation({
     mutationFn: (step: { order: StaffOrder; status: OrderStatus; reason: string | null }) =>
       moveOrder(step.order, step.status, step.reason, session),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: orderDeskKeys.all }),
+  })
+}
+
+/** One correction of one order; everything about orders is read again afterwards, as for a step. */
+export function useCorrectOrder(session: Session) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (change: { order: StaffOrder; reason: string; lines: readonly LineChange[] }) =>
+      correctOrder(change.order, change.reason, change.lines, session),
     onSettled: () => queryClient.invalidateQueries({ queryKey: orderDeskKeys.all }),
   })
 }

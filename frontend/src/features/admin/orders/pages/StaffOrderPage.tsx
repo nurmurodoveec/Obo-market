@@ -12,16 +12,23 @@ import { BackLink } from '../../ui/BackLink'
 import shared from '../../Workspace.module.css'
 import { useWorkspace } from '../../workspace'
 import {
+  correctionOf,
+  draftOf,
+  gatherAll,
   isClosed,
+  isCorrectable,
   isGathered,
   isPrintable,
   nextStatus,
+  SOURCES,
+  type FulfillmentSource,
+  type LineDraft,
   type OrderStatus,
   type StaffOrder,
   type StaffOrderEvent,
 } from '../model'
 import styles from '../Orders.module.css'
-import { useMoveOrder, useStaffOrder } from '../queries'
+import { useCorrectOrder, useMoveOrder, useStaffOrder } from '../queries'
 
 /** One order: what was ordered, by whom, what happened to it, and its next step. */
 export function StaffOrderPage() {
@@ -69,11 +76,19 @@ const CONTACT_FIELDS = [
 ] as const satisfies ReadonlyArray<readonly [keyof StaffOrder['fulfillment'], MessageKey]>
 
 function Details({ order }: { order: StaffOrder }) {
-  const { t, lang } = useI18n()
+  const { t } = useI18n()
   const { session } = useWorkspace()
   // Kept here, above the next step: a refusal must outlive the step it was given to, which is
   // replaced as soon as the order is read again and turns out to have changed.
   const move = useMoveOrder(session)
+  const correct = useCorrectOrder(session)
+  const [correcting, setCorrecting] = useState(false)
+  const mayCorrect = session.user.role === 'ADMIN' && isCorrectable(order)
+  // One refusal at a time: beginning anything forgets what the last attempt was told.
+  const forget = () => {
+    move.reset()
+    correct.reset()
+  }
   return (
     <>
       <section className={shared.card}>
@@ -129,32 +144,37 @@ function Details({ order }: { order: StaffOrder }) {
       </section>
 
       <section className={shared.card} aria-labelledby="order-lines">
-        <h2 id="order-lines">{t('admin.orders.lines')}</h2>
-        <ul className={styles.lines}>
-          {order.items.map((line) => (
-            <li key={line.position}>
-              <span className={styles.lineName}>
-                {lang === 'ru' ? line.nameRu : line.nameUz} · {line.sku}
-              </span>
-              <strong>
-                {formatUzs(line.lineTotalUzs)} {t('currency')}
-              </strong>
-              <span className={styles.lineMeta}>
-                {line.quantity} × {t(`unit.${line.unit}`)} · {formatUzs(line.unitPriceUzs)}{' '}
-                {t('currency')} ·{' '}
-                {t('admin.orders.gathered', { done: line.fulfilledQuantity, all: line.quantity })}
-                {line.fulfillmentSource &&
-                  ` (${t(`admin.orders.source.${line.fulfillmentSource}`)})`}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className={styles.sum}>
-          <span>{t('cart.total')}</span>
-          <strong>
-            {formatUzs(order.totalUzs)} {t('currency')}
-          </strong>
-        </p>
+        <div className={shared.cardHead}>
+          <h2 id="order-lines">{t('admin.orders.lines')}</h2>
+          {mayCorrect && !correcting && (
+            <button
+              type="button"
+              className={shared.secondary}
+              onClick={() => {
+                forget()
+                setCorrecting(true)
+              }}
+            >
+              {t('admin.orders.correct')}
+            </button>
+          )}
+        </div>
+        {correct.isError && (
+          <p className={shared.error} role="alert">
+            {t(orderDeskErrorMessage(correct.error))}
+          </p>
+        )}
+        {mayCorrect && correcting ? (
+          // Keyed by the version: once the order has changed, what was typed for the old one goes.
+          <CorrectionForm
+            key={order.version}
+            order={order}
+            correct={correct}
+            onClose={() => setCorrecting(false)}
+          />
+        ) : (
+          <Lines order={order} />
+        )}
       </section>
 
       {/* Keyed by the version: once the order has changed, a half-made decision is dropped. */}
@@ -163,7 +183,9 @@ function Details({ order }: { order: StaffOrder }) {
           {t(orderDeskErrorMessage(move.error))}
         </p>
       )}
-      {!isClosed(order) && <NextStep key={order.version} order={order} move={move} />}
+      {!isClosed(order) && !correcting && (
+        <NextStep key={order.version} order={order} move={move} forget={forget} />
+      )}
 
       <section className={shared.card} aria-labelledby="order-history">
         <h2 id="order-history">{t('admin.orders.history')}</h2>
@@ -177,6 +199,210 @@ function Details({ order }: { order: StaffOrder }) {
   )
 }
 
+function Lines({ order }: { order: StaffOrder }) {
+  const { t, lang } = useI18n()
+  return (
+    <>
+      <ul className={styles.lines}>
+        {order.items.map((line) => (
+          <li key={line.position}>
+            <span className={styles.lineName}>
+              {lang === 'ru' ? line.nameRu : line.nameUz} · {line.sku}
+            </span>
+            <strong>
+              {formatUzs(line.lineTotalUzs)} {t('currency')}
+            </strong>
+            <span className={styles.lineMeta}>
+              {line.quantity} × {t(`unit.${line.unit}`)} · {formatUzs(line.unitPriceUzs)}{' '}
+              {t('currency')} ·{' '}
+              {t('admin.orders.gathered', { done: line.fulfilledQuantity, all: line.quantity })}
+              {line.fulfillmentSource && ` (${t(`admin.orders.source.${line.fulfillmentSource}`)})`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className={styles.sum}>
+        <span>{t('cart.total')}</span>
+        <strong>
+          {formatUzs(order.totalUzs)} {t('currency')}
+        </strong>
+      </p>
+    </>
+  )
+}
+
+const PROBLEM_TEXT = {
+  quantity: 'admin.orders.correct.problem.quantity',
+  gathered: 'admin.orders.correct.problem.gathered',
+  source: 'admin.orders.correct.problem.source',
+  ungathered: 'admin.orders.correct.problem.ungathered',
+} as const satisfies Record<string, MessageKey>
+
+/**
+ * The order's lines, open for correcting: how many of each are ordered, how many are gathered and
+ * where from. A line with none left is taken out. What a line costs and is sold as stays.
+ */
+function CorrectionForm({
+  order,
+  correct,
+  onClose,
+}: {
+  order: StaffOrder
+  correct: ReturnType<typeof useCorrectOrder>
+  onClose: () => void
+}) {
+  const { t, lang } = useI18n()
+  const [drafts, setDrafts] = useState(() => draftOf(order))
+  const result = correctionOf(order, drafts)
+  const blocked = result.problems.size > 0 || !result.changed || result.empty
+  const type = (position: number, patch: Partial<LineDraft>) =>
+    setDrafts((typed) =>
+      typed.map((draft) => (draft.position === position ? { ...draft, ...patch } : draft)),
+    )
+  const save = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const reason = new FormData(event.currentTarget).get('reason')
+    // The browser asks for the reason before it lets the form go; this is for one that did not.
+    if (blocked || typeof reason !== 'string' || !reason.trim()) return
+    correct.mutate({ order, reason: reason.trim(), lines: result.lines }, { onSuccess: onClose })
+  }
+
+  return (
+    <form className={styles.correction} onSubmit={save}>
+      <div
+        className={styles.gatherAll}
+        role="group"
+        aria-label={t('admin.orders.correct.gatherAll')}
+      >
+        <span aria-hidden="true">{t('admin.orders.correct.gatherAll')}</span>
+        {SOURCES.map((source) => (
+          <button
+            key={source}
+            type="button"
+            className={shared.secondary}
+            onClick={() => setDrafts((typed) => gatherAll(typed, source))}
+          >
+            {t(`admin.orders.source.${source}`)}
+          </button>
+        ))}
+      </div>
+      {order.items.map((line) => {
+        const draft = drafts.find((typed) => typed.position === line.position)
+        if (!draft) return null
+        const problem = result.problems.get(line.position)
+        const removed = draft.quantity.trim() === '0'
+        const nothingGathered = removed || !Number(draft.gathered)
+        const id = `line-${line.position}`
+        return (
+          <fieldset key={line.position} className={styles.correctedLine}>
+            <legend>
+              {lang === 'ru' ? line.nameRu : line.nameUz} · {line.sku}
+            </legend>
+            <span className={styles.lineMeta}>
+              {t(`unit.${line.unit}`)} · {formatUzs(line.unitPriceUzs)} {t('currency')}
+            </span>
+            <div className={styles.controls}>
+              <div className={styles.control}>
+                <label htmlFor={`${id}-quantity`}>{t('admin.orders.correct.quantity')}</label>
+                <input
+                  id={`${id}-quantity`}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={draft.quantity}
+                  aria-invalid={problem === 'quantity'}
+                  aria-describedby={problem || removed ? `${id}-note` : undefined}
+                  onChange={(event) => type(line.position, { quantity: event.target.value })}
+                />
+              </div>
+              <div className={styles.control}>
+                <label htmlFor={`${id}-gathered`}>{t('admin.orders.correct.gathered')}</label>
+                <input
+                  id={`${id}-gathered`}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={removed ? '0' : draft.gathered}
+                  disabled={removed}
+                  aria-invalid={problem === 'gathered' || problem === 'ungathered'}
+                  aria-describedby={problem ? `${id}-note` : undefined}
+                  onChange={(event) => type(line.position, { gathered: event.target.value })}
+                />
+              </div>
+              <div className={styles.control}>
+                <label htmlFor={`${id}-source`}>{t('admin.orders.correct.source')}</label>
+                <select
+                  id={`${id}-source`}
+                  value={nothingGathered ? '' : draft.source}
+                  disabled={nothingGathered}
+                  aria-invalid={problem === 'source'}
+                  aria-describedby={problem ? `${id}-note` : undefined}
+                  onChange={(event) =>
+                    type(line.position, { source: event.target.value as FulfillmentSource | '' })
+                  }
+                >
+                  <option value="">{t('admin.orders.correct.source.none')}</option>
+                  {SOURCES.map((source) => (
+                    <option key={source} value={source}>
+                      {t(`admin.orders.source.${source}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            {problem ? (
+              <p id={`${id}-note`} className={shared.problem}>
+                {t(PROBLEM_TEXT[problem])}
+              </p>
+            ) : (
+              removed && (
+                <p id={`${id}-note`} className={styles.lineMeta}>
+                  {t('admin.orders.correct.removed')}
+                </p>
+              )
+            )}
+          </fieldset>
+        )
+      })}
+      <p className={styles.sum}>
+        <span>{t('cart.total')}</span>
+        <strong>
+          {result.totalUzs !== order.totalUzs && `${formatUzs(order.totalUzs)} → `}
+          {formatUzs(result.totalUzs)} {t('currency')}
+        </strong>
+      </p>
+      <div className={styles.reasonField}>
+        <label htmlFor="correction-reason">{t('admin.orders.correct.reason')}</label>
+        <textarea
+          id="correction-reason"
+          name="reason"
+          required
+          maxLength={2000}
+          // Spaces alone are no reason: the browser says so instead of the API refusing.
+          onChange={(event) =>
+            event.target.setCustomValidity(
+              event.target.value.trim() ? '' : t('admin.orders.cancel.reasonBlank'),
+            )
+          }
+        />
+      </div>
+      {result.empty && <p className={shared.problem}>{t('admin.orders.correct.empty')}</p>}
+      {!result.changed && <p className={shared.hint}>{t('admin.orders.correct.unchanged')}</p>}
+      <div className={shared.actions}>
+        <button type="submit" className={shared.primary} disabled={blocked || correct.isPending}>
+          {t('admin.orders.correct.save')}
+        </button>
+        <button
+          type="button"
+          className={shared.secondary}
+          disabled={correct.isPending}
+          onClick={onClose}
+        >
+          {t('admin.orders.correct.discard')}
+        </button>
+      </div>
+    </form>
+  )
+}
+
 function Event({ event }: { event: StaffOrderEvent }) {
   const { t } = useI18n()
   const what =
@@ -187,7 +413,12 @@ function Event({ event }: { event: StaffOrderEvent }) {
             from: t(`order.status.${event.fromStatus}`),
             to: t(`order.status.${event.toStatus}`),
           })
-        : t('admin.orders.event.other')
+        : event.action === 'ORDER_CORRECTED'
+          ? t('admin.orders.event.ORDER_CORRECTED')
+          : t('admin.orders.event.other')
+  // A correction records what the order came to before it and after.
+  const before = amount(event.details?.beforeTotalUzs)
+  const after = amount(event.details?.totalUzs)
   return (
     <li>
       <strong>{what}</strong>
@@ -195,13 +426,29 @@ function Event({ event }: { event: StaffOrderEvent }) {
         {formatDateTime(event.createdAt)}
         {event.actor && ` · ${event.actor.label}`}
       </span>
+      {event.action === 'ORDER_CORRECTED' && before && after && (
+        <span>
+          {t('cart.total')}: {formatUzs(before)} → {formatUzs(after)} {t('currency')}
+        </span>
+      )}
       {event.reason && <span>{event.reason}</span>}
     </li>
   )
 }
 
+const amount = (value: unknown) =>
+  typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) ? value : null
+
 /** What can be done with an open order: its next step, or cancelling it. Asked before it is done. */
-function NextStep({ order, move }: { order: StaffOrder; move: ReturnType<typeof useMoveOrder> }) {
+function NextStep({
+  order,
+  move,
+  forget,
+}: {
+  order: StaffOrder
+  move: ReturnType<typeof useMoveOrder>
+  forget: () => void
+}) {
   const { t } = useI18n()
   const { session } = useWorkspace()
   const [asking, setAsking] = useState<OrderStatus | null>(null)
@@ -216,7 +463,7 @@ function NextStep({ order, move }: { order: StaffOrder; move: ReturnType<typeof 
   }
 
   const ask = (status: OrderStatus) => {
-    move.reset()
+    forget()
     setAsking(status)
   }
   const confirm = (event: FormEvent<HTMLFormElement>) => {

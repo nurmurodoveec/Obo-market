@@ -6,6 +6,7 @@ import {
   PAGE_SIZE,
   staffOrderPageSchema,
   staffOrderResultSchema,
+  type LineChange,
   type OrderFilter,
   type OrderStatus,
   type Overview,
@@ -56,5 +57,24 @@ export async function moveOrder(
   const body = { expectedVersion: order.version, status, ...(reason ? { reason } : {}) }
   const options = { csrfToken: session.csrfToken }
   return (await postJson(`${one(order.id)}/transitions`, body, staffOrderResultSchema, options))
+    .item
+}
+
+/**
+ * Changes how many of each line are ordered and gathered. Every line the order has is named, as
+ * the API requires; it refuses with `ORDER_STALE` when the order has changed since this screen
+ * read it.
+ *
+ * @param reason why; the API keeps it with the order's new revision
+ */
+export async function correctOrder(
+  order: StaffOrder,
+  reason: string,
+  lines: readonly LineChange[],
+  session: Session,
+): Promise<StaffOrder> {
+  const body = { expectedVersion: order.version, reason, items: lines }
+  const options = { csrfToken: session.csrfToken }
+  return (await postJson(`${one(order.id)}/corrections`, body, staffOrderResultSchema, options))
     .item
 }
