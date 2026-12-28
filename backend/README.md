@@ -40,9 +40,33 @@ nothing in it.
 | `OBO_SECURE_COOKIES` | `true`; `false` with `local` | `false` only for plain-HTTP local development |
 | `OBO_PAYMENT_QR_APPROVED_SHA256` | empty | SHA-256 (64 hex digits) of the payment QR image the owner approved. Empty keeps the payment step off |
 | `OBO_MEDIA_LOCAL_ROOT` | empty | Absolute directory with the stored images (the running system's `MEDIA_LOCAL_ROOT`). Empty means no image storage: image requests answer 503 |
+| `OBO_DB_STATEMENT_TIMEOUT_MS` | `5000` | The longest one statement may take, a wait for a lock included (see "Time limits") |
+| `OBO_DB_CONNECTION_TIMEOUT_MS` | `3000` | The longest a request waits for a database connection |
 | `PORT` | `8080` | HTTP port |
 
 Health for containers and load balancers: `GET /actuator/health`.
+
+### Time limits
+
+Taken from the running system (`db/client.ts` and each repository's `$transaction` options), so
+that while the two share a database neither waits where the other gives up:
+
+| Limit | Value | When it is passed |
+|---|---|---|
+| One statement, a wait for another transaction's lock included | 5 s (`statement_timeout`, set on each connection; the database's configuration is not touched) | PostgreSQL cancels it; `500 INTERNAL_ERROR` |
+| Waiting for a connection from the pool of ten | 3 s | `503 DATABASE_UNAVAILABLE` |
+| A transaction of sign-in, sessions, accounts | 10 s (`spring.transaction.default-timeout`) | Its next statement is refused; `500 INTERNAL_ERROR` |
+| A transaction of orders, staff, customers' profiles | 20 s (`SerializableTransactions`) | The same |
+| A transaction of the catalog and the import | 30 s (`SnapshotTransactions`) | The same |
+
+A transaction that ran out of time is not run again: only a collision is. `TimeLimitsIT` tries the
+first and the transaction limits on PostgreSQL with a second connection holding a lock.
+
+Not ported: the running system also ends a whole request after ten seconds (`requestTimeout`).
+And one consequence to know: the commit of a large import checks every product's prices, and
+where the database user may not `ANALYZE` (see "Product import") that took 10 to 23 seconds when
+measured; with the statement limit such an import now fails instead of being slow. The running
+system has the same limit; whether its large imports fail was not tried.
 
 ## Test
 

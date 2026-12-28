@@ -15,11 +15,19 @@ import uz.obo.platform.common.error.ApplicationException;
 @Component
 public class SnapshotTransactions {
 
+  /**
+   * How long one attempt may take, as in the running system's catalog management (its {@code
+   * timeout: 30_000}). Past it the next statement is refused and the attempt is rolled back; it is
+   * not run again.
+   */
+  static final int TIME_LIMIT_SECONDS = 30;
+
   private final TransactionTemplate transaction;
 
   public SnapshotTransactions(PlatformTransactionManager manager) {
     this.transaction = new TransactionTemplate(manager);
     this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+    this.transaction.setTimeout(TIME_LIMIT_SECONDS);
   }
 
   /**

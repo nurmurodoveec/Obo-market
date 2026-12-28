@@ -5,6 +5,19 @@ spring:
     url: ${OBO_DB_URL:jdbc:postgresql://localhost:5432/obo}
     username: ${OBO_DB_USER:obo}
     password: ${OBO_DB_PASSWORD:}
+    hikari:
+      # The running system's limits, so that neither system waits where the other gives up.
+      # A request that gets no connection within three seconds is answered 503.
+      connection-timeout: ${OBO_DB_CONNECTION_TIMEOUT_MS:3000}
+      # No single statement, a wait for another transaction's lock included, takes longer than
+      # five seconds: PostgreSQL cancels it and the request is answered 500. Set per connection;
+      # the database's own configuration is not touched.
+      connection-init-sql: SET statement_timeout = ${OBO_DB_STATEMENT_TIMEOUT_MS:5000}
+  transaction:
+    # A transaction that names no limit of its own (sign-in, sessions, accounts) has ten seconds,
+    # as in the running system. Orders, staff and profiles have twenty, the catalog thirty
+    # (common.transaction).
+    default-timeout: 10s
   jpa:
     open-in-view: false
     hibernate:
