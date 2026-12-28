@@ -1,6 +1,7 @@
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Chevron, SECTION_ICONS, type SectionIcon } from '@/features/admin/ui/icons'
 import type { Workspace } from '@/features/admin/workspace'
+import { useStaffAccess } from '@/features/admin/queries'
 import { useSession } from '@/features/auth/session'
 import { useI18n } from '@/shared/i18n/I18nProvider'
 import { Skeleton } from '@/shared/ui/states'
@@ -20,6 +21,9 @@ export function AdminLayout() {
   const { t } = useI18n()
   const session = useSession()
   const { pathname } = useLocation()
+  // An employee is shown the orders once it is known that their roles let them see any.
+  const role = session.data?.user.mustChangePassword ? undefined : session.data?.user.role
+  const access = useStaffAccess(role === 'EMPLOYEE')
 
   if (session.data === undefined) return <Skeleton className={styles.loading} />
   if (session.data === null || session.data.user.role === 'CUSTOMER') {
@@ -29,6 +33,9 @@ export function AdminLayout() {
   const current = session.data
   const workspace: Workspace = { session: current }
   const atTheList = pathname === '/admin' || pathname === '/admin/'
+  const seesOrders =
+    current.user.role === 'ADMIN' ||
+    (access.data?.permissions.some((permission) => permission.startsWith('orders.read.')) ?? false)
   const row = (icon: SectionIcon, label: string) => (
     <>
       <span className={styles.icon}>{SECTION_ICONS[icon]}</span>
@@ -53,6 +60,15 @@ export function AdminLayout() {
               </NavLink>
             </li>
           </ul>
+          {seesOrders && (
+            <ul className={styles.group}>
+              <li>
+                <NavLink to="/admin/orders" className={styles.row}>
+                  {row('orders', t('admin.nav.orders'))}
+                </NavLink>
+              </li>
+            </ul>
+          )}
           {current.user.role === 'ADMIN' && (
             <ul className={styles.group}>
               {ADMINISTRATOR_SECTIONS.map((name) => (

@@ -7,6 +7,9 @@ import { ProductEditPage } from '@/features/admin/catalog/pages/ProductEditPage'
 import { ProductImportPage } from '@/features/admin/catalog/pages/ProductImportPage'
 import { ProductsPage } from '@/features/admin/catalog/pages/ProductsPage'
 import { CustomerProfilePage } from '@/features/admin/customers/pages/CustomerProfilePage'
+import { OrderSheetPage } from '@/features/admin/orders/pages/OrderSheetPage'
+import { StaffOrderPage } from '@/features/admin/orders/pages/StaffOrderPage'
+import { StaffOrdersPage } from '@/features/admin/orders/pages/StaffOrdersPage'
 import { AccountsPage } from '@/features/admin/pages/AccountsPage'
 import { AdminHomePage } from '@/features/admin/pages/AdminHomePage'
 import { AdminLoginPage } from '@/features/admin/pages/AdminLoginPage'
@@ -44,6 +47,9 @@ export const router = createBrowserRouter([
     element: <AdminLayout />,
     children: [
       { index: true, element: <AdminHomePage /> },
+      { path: 'orders', element: <StaffOrdersPage /> },
+      { path: 'orders/:id', element: <StaffOrderPage /> },
+      { path: 'orders/:id/print', element: <OrderSheetPage /> },
       { path: 'products', element: <ProductsPage /> },
       { path: 'products/new', element: <ProductEditPage /> },
       { path: 'products/import', element: <ProductImportPage /> },

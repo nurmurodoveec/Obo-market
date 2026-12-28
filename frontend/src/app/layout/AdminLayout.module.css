@@ -170,3 +170,15 @@
     padding-top: calc(8px + env(safe-area-inset-top));
   }
 }
+
+/* On paper there is only the page. */
+@media print {
+  .side {
+    display: none;
+  }
+  .shell {
+    display: block;
+    /* Whatever the theme, paper is white. */
+    background: #fff;
+  }
+}
