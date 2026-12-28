@@ -192,7 +192,8 @@ systems on one database:
   methods on a known address 403 `AUTH_NOT_IMPLEMENTED` there and 405 here; text is trimmed with
   `strip()` in more places than `StaffRequests` (sign-in name, product names in an order's lines).
 - A temporary password is not in the address bar or in storage, but it is the answer of a
-  TanStack mutation and stays in the mutation cache, in memory, until that is collected.
+  TanStack mutation and stayed in the mutation cache, in memory, for minutes after its page was
+  left. `fix/admin-small-gaps` drops it with the page; while the page is open it is still there.
 - A customer's profile is saved with `confirmed: true` written in the client; the tick and the
   reason are required by the browser's form only, and a reason of spaces alone is sent empty.
 - What is only in CSS (44 px targets, the save bar, the navigation from 900 px) is guarded by
