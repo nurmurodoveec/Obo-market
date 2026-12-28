@@ -61,6 +61,9 @@ export function useAccounts(filter: AccountFilter, enabled: boolean) {
 export function useCreateAccount(session: Session) {
   const queryClient = useQueryClient()
   return useMutation({
+    // The answer may hold a temporary password: it is dropped from the cache of answers as soon
+    // as the page that asked is gone, instead of staying in memory for minutes.
+    gcTime: 0,
     mutationFn: (account: NewAccount) => createAccount(account, session),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: adminKeys.accounts }),
   })
@@ -75,6 +78,9 @@ export type AccountChange = 'grant' | 'withdraw' | 'disable' | 'enable' | 'reset
 export function useChangeAccount(session: Session) {
   const queryClient = useQueryClient()
   return useMutation({
+    // The answer may hold a temporary password: it is dropped from the cache of answers as soon
+    // as the page that asked is gone, instead of staying in memory for minutes.
+    gcTime: 0,
     mutationFn: async ({ account, change }: { account: Account; change: AccountChange }) => {
       switch (change) {
         case 'grant':

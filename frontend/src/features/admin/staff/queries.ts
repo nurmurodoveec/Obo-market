@@ -91,6 +91,9 @@ export function useSaveRole(session: Session) {
 export function useCreateEmployee(session: Session) {
   const refresh = useRefreshStaff()
   return useMutation({
+    // The answer may hold a temporary password: it is dropped from the cache of answers as soon
+    // as the page that asked is gone, instead of staying in memory for minutes.
+    gcTime: 0,
     mutationFn: ({
       employee,
       review,
@@ -105,6 +108,9 @@ export function useCreateEmployee(session: Session) {
 export function useChangeEmployee(session: Session) {
   const refresh = useRefreshStaff()
   return useMutation({
+    // The answer may hold a temporary password: it is dropped from the cache of answers as soon
+    // as the page that asked is gone, instead of staying in memory for minutes.
+    gcTime: 0,
     mutationFn: ({
       employee,
       change,

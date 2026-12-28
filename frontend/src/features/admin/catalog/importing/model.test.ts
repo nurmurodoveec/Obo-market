@@ -109,6 +109,11 @@ describe('columnOf', () => {
     expect(columnOf('allowedUnits')).toBe('allowed_units')
   })
 
+  it('shows a field that only looks like an entry as the API names it', () => {
+    expect(columnOf('constructor')).toBe('constructor')
+    expect(columnOf('toString')).toBe('toString')
+  })
+
   it('has no column for the row as a whole, and shows an unknown field as it came', () => {
     expect(columnOf('row')).toBeNull()
     expect(columnOf('shelfLife')).toBe('shelfLife')
