@@ -146,6 +146,64 @@ def administrator():
     return client
 
 
+def place_order(product, delivery='STORE', name='Buyurtma sinovi', quantity=1):
+    """Places an order the way a guest's browser does and gives it as the API answered: a
+    context, a quote for one box of a product, then the order itself. An order stays in the
+    database for good: its lines and events can never be removed."""
+    import datetime
+    import uuid
+    guest = Api()
+    status, context = guest.call('GET', '/api/orders/context')
+    assert status == 200, (status, context)
+    guest.csrf = context['csrfToken']
+    fulfillment = {'deliveryMethod': delivery, 'contactName': name, 'contactPhone': '901234567',
+                   'carNumber': None, 'deliveryAddress': None, 'deliveryDetails': None, 'note': None}
+    if delivery == 'DRIVER':
+        wanted = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=3)
+        fulfillment['deliveryAddress'] = 'Chorsu, 12'
+        fulfillment['requestedAt'] = wanted.strftime('%Y-%m-%dT09:30:00Z')
+    status, quote = guest.call('POST', '/api/orders/quote', {
+        'items': [{'productId': product, 'unit': 'BOX', 'quantity': quantity}],
+        'fulfillment': fulfillment})
+    assert status == 200, (status, quote)
+    status, placed = guest.call(
+        'POST', '/api/orders', {'quoteToken': quote['quoteToken'], 'requestKey': str(uuid.uuid4())})
+    assert status == 201 and placed['outcome'] == 'ORDER', (status, placed)
+    return placed['order']
+
+
+def employee(tag, permissions):
+    """Makes an employee whose one role carries these permissions, gives them a password of
+    their own and signs them in. Gives the API client, the login and the password, which is made
+    up here and written down nowhere. The employee and the role stay: both are in the audit log.
+    """
+    import secrets
+    review = {'reason': 'Tekshiruvlar uchun', 'confirmed': True}
+    admin = administrator()
+    login = 'sinov.%s' % tag
+    status, made = admin.call(
+        'POST', '/api/admin/employees', {'displayName': 'Sinov %s' % tag, 'login': login, **review})
+    assert status == 201, (status, made)
+    if permissions:
+        status, role = admin.call(
+            'POST', '/api/admin/roles', {'name': 'Sinov %s' % tag, 'permissions': permissions, **review})
+        assert status == 201, (status, role)
+        status, assigned = admin.call(
+            'PUT', '/api/admin/employees/%s/roles' % made['item']['id'],
+            {'roleIds': [role['item']['id']], 'expectedVersion': made['item']['version'], **review})
+        assert status == 200, (status, assigned)
+    password = secrets.token_urlsafe(24) + '-7aA'
+    client = Api()
+    status, session = client.login('EMPLOYEE', login, made['temporaryPassword'])
+    assert status == 200, (status, session)
+    status, session = client.call(
+        'POST', '/api/auth/change-password',
+        {'currentPassword': made['temporaryPassword'], 'newPassword': password})
+    assert status == 200, (status, session)
+    client.csrf = session['csrfToken']
+    return client, login, password
+
+
 def why(result):
     """The error code of an answer, or 'ok'."""
     return result[1]['error']['code'] if result[0] >= 400 else 'ok'

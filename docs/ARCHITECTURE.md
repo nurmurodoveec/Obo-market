@@ -55,13 +55,14 @@ Modules, in migration order (endpoint counts are from the current system):
 | `common` | Shared kernel: error model, money, sale units, phone numbers, tokens, pagination | — |
 
 Built so far: `catalog` (read side, the administrator's products with their picture, categories, and the import of products from a file), `identity` (sign-in, registration, own profile, account management by the administrator, staff roles and permissions), `ordering` (context, quote, order
-submission, guest look-up, the customer's payment step and order history), the part of `payment` that knows the
+submission, guest look-up, the customer's payment step and order history, and for the staff the overview, the list of orders, one order, its packing sheet and the change of status), the part of `payment` that knows the
 active payment QR and serves its verified image, and `media` (product photos: taking an upload in, re-encoding it as WebP, storing and serving it).
 
 ### Signed-in requests
 
 `identity` owns accounts and sessions. A controller method that needs a signed-in user is marked
-`@RequireSession` (optionally with roles) and takes an `AuthenticatedSession` parameter. One
+`@RequireSession` (optionally with roles; `@RequireStaff` is the administrator or an employee, whose
+permissions the service then checks) and takes an `AuthenticatedSession` parameter. One
 interceptor guards every `/api` call in a fixed order: a request that changes something must come
 from the shop's own origin as JSON; a marked method needs a live session; a changing request with a
 session must repeat that session's CSRF token. Controllers never read cookies or check tokens
