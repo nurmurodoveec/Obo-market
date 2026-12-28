@@ -39,11 +39,39 @@ nothing in it.
 | `OBO_DB_PASSWORD` | empty | Database password |
 | `OBO_APP_ORIGIN` | none; `http://localhost:5173` with `local` | The shop's browser origin, e.g. `https://obo.markets`. Required: the application does not start without it |
 | `OBO_SECURE_COOKIES` | `true`; `false` with `local` | `false` only for plain-HTTP local development |
+| `OBO_SESSION_TTL_SECONDS` | `28800` | A session ends this long after sign-in (300 to 86400). Must equal the running system's `SESSION_TTL_SECONDS` |
+| `OBO_SESSION_IDLE_SECONDS` | `1800` | A session ends when unused this long (60 to 3600, not above the lifetime). Must equal the running system's `SESSION_IDLE_SECONDS` |
 | `OBO_PAYMENT_QR_APPROVED_SHA256` | empty | SHA-256 (64 hex digits) of the payment QR image the owner approved. Empty keeps the payment step off |
 | `OBO_MEDIA_LOCAL_ROOT` | empty | Absolute directory with the stored images (the running system's `MEDIA_LOCAL_ROOT`). Empty means no image storage: image requests answer 503 |
+| `OBO_DB_STATEMENT_TIMEOUT_MS` | `5000` | The longest one statement may take, a wait for a lock included (see "Time limits") |
+| `OBO_DB_CONNECTION_TIMEOUT_MS` | `3000` | The longest a request waits for a database connection |
 | `PORT` | `8080` | HTTP port |
 
 Health for containers and load balancers: `GET /actuator/health`.
+
+### Time limits
+
+Taken from the running system (`db/client.ts` and each repository's `$transaction` options), so
+that while the two share a database neither waits where the other gives up:
+
+| Limit | Value | When it is passed |
+|---|---|---|
+| One statement, a wait for another transaction's lock included | 5 s (`statement_timeout`, set on each connection; the database's configuration is not touched) | PostgreSQL cancels it; `500 INTERNAL_ERROR` |
+| Waiting for a connection from the pool of ten | 3 s | `503 DATABASE_UNAVAILABLE` |
+| A transaction of sign-in, sessions, accounts | 10 s (`spring.transaction.default-timeout`) | Its next statement is refused; `500 INTERNAL_ERROR` |
+| A transaction of orders, staff, customers' profiles | 20 s (`SerializableTransactions`) | The same |
+| A transaction of the catalog and the import | 30 s (`SnapshotTransactions`) | The same |
+
+A transaction that ran out of time is not run again: only a collision is. `TimeLimitsIT` tries the
+first and the transaction limits on PostgreSQL with a second connection holding a lock.
+
+Not ported: the running system also ends a whole request after ten seconds (`requestTimeout`).
+And one consequence to know: the commit of a large import checks every product's prices, and
+where the database user may not `ANALYZE` (see "Product import") that took 10 to 23 seconds when
+measured; with the statement limit such an import now fails instead of being slow. The running
+system has the same limit; whether its large imports fail was not tried.
+The owner decided on 28 December 2026 to keep it so: the import gets no longer limit than the
+running system gives.
 
 ## Test
 
@@ -399,7 +427,9 @@ across both. What makes that work, and must not change before cut-over:
 - the session token is 32 random bytes as 43 URL-safe characters; only its SHA-256 is stored;
 - the cookie is `__Host-obo_session` (HttpOnly, Secure, SameSite=Lax, Path=/);
 - a session ends 8 hours after sign-in, after 30 idle minutes, when revoked, and when the account is
-  disabled or its credentials change;
+  disabled or its credentials change. The two times are the running system's defaults; where it
+  is given others (`SESSION_TTL_SECONDS`, `SESSION_IDLE_SECONDS`), give this backend the same
+  (`OBO_SESSION_TTL_SECONDS`, `OBO_SESSION_IDLE_SECONDS`), or the two judge one session differently;
 - passwords are Argon2id with 64 MiB, 3 passes, 1 lane; a stored hash with other parameters is refused;
 - sign-in allows 5 attempts per account and 30 per client address in 15 minutes; registration
   3 per phone number and 6 per address; password change 5 per account;
@@ -594,7 +624,11 @@ SHA-256 is stored.
 writes a `payment_checkouts` row instead of an order and answers `outcome: PAYMENT`. The payment QR
 counts as on only when it is enabled *and* the stored image's SHA-256 equals
 `OBO_PAYMENT_QR_APPROVED_SHA256`, so replacing the image cannot put an unapproved QR in front of
-customers.
+customers. The setting is one row of `payment_qr_configuration` that the migrations insert. A
+database without that row is damaged, not "payment off": wherever the setting is read (the
+availability answer, submitting an order as a customer, the payment step, an order's payment QR)
+the answer is `404 PAYMENT_QR_UNAVAILABLE`, as in the running system, and no order is made
+without the payment step. With `OBO_PAYMENT_QR_APPROVED_SHA256` empty the setting is not read.
 
 A customer's payment step lives under `/api/account/payment-checkouts` (customers only,
 `@RequireCustomer`):

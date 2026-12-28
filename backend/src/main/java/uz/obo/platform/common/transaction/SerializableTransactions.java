@@ -17,11 +17,18 @@ import uz.obo.platform.common.error.ErrorCode;
 @Component
 public class SerializableTransactions {
 
+  /**
+   * How long one attempt may take, as in the running system (its {@code timeout: 20_000}). Past it
+   * the next statement is refused and the attempt is rolled back; it is not run again.
+   */
+  static final int TIME_LIMIT_SECONDS = 20;
+
   private final TransactionTemplate transaction;
 
   public SerializableTransactions(PlatformTransactionManager manager) {
     this.transaction = new TransactionTemplate(manager);
     this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_SERIALIZABLE);
+    this.transaction.setTimeout(TIME_LIMIT_SECONDS);
   }
 
   /**

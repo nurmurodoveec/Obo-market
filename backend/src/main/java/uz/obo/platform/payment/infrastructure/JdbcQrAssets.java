@@ -20,7 +20,7 @@ class JdbcQrAssets implements QrAssets {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public Setting lock() {
+  public Optional<Setting> lock() {
     jdbc.sql("SELECT id FROM payment_qr_configuration WHERE id = 'obo' FOR SHARE")
         .query(String.class)
         .list();
@@ -46,7 +46,6 @@ class JdbcQrAssets implements QrAssets {
                             row.getInt("height"),
                             row.getTimestamp("created_at").toInstant())),
                 row.getBoolean("enabled")))
-        .optional()
-        .orElseGet(() -> new Setting(Optional.empty(), false));
+        .optional();
   }
 }

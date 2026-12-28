@@ -61,6 +61,36 @@ class PaymentQrTest {
   }
 
   @Test
+  void aSettingWithNoRowAtAllIsRefusedAndNeverReadAsSwitchedOff() {
+    PaymentQr withoutARow =
+        new PaymentQr(Optional::empty, new PaymentSettings(APPROVED), key -> Optional.of(PNG));
+
+    assertThatThrownBy(withoutARow::status)
+        .isInstanceOfSatisfying(
+            ApplicationException.class,
+            refused -> {
+              assertThat(refused.code()).isEqualTo(ErrorCode.PAYMENT_QR_NOT_FOUND);
+              assertThat(refused.getMessage()).isEqualTo("The payment QR is not available");
+            });
+    assertThatThrownBy(withoutARow::active).isInstanceOf(ApplicationException.class);
+    assertThatThrownBy(withoutARow::isOn).isInstanceOf(ApplicationException.class);
+  }
+
+  @Test
+  void withNoApprovedImageThePaymentStepIsOffWhateverTheDatabaseHolds() {
+    PaymentQr switchedOff =
+        new PaymentQr(
+            () -> {
+              throw new AssertionError("the setting is not read");
+            },
+            new PaymentSettings(""),
+            key -> Optional.of(PNG));
+
+    assertThat(switchedOff.active()).isEmpty();
+    assertThat(switchedOff.isOn()).isFalse();
+  }
+
+  @Test
   void theImageIsHandedOutOnlyWhenItIsByteForByteTheRecordedOne() {
     ActiveQr active = qr(APPROVED, Optional.of(STORED), true, PNG).active().orElseThrow();
 
@@ -92,7 +122,7 @@ class PaymentQrTest {
   private static PaymentQr qr(
       String approvedHash, Optional<QrAsset> stored, boolean enabled, byte[] file) {
     return new PaymentQr(
-        () -> new QrAssets.Setting(stored, enabled),
+        () -> Optional.of(new QrAssets.Setting(stored, enabled)),
         new PaymentSettings(approvedHash),
         key -> Optional.ofNullable(file));
   }

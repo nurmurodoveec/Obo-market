@@ -10,7 +10,9 @@ export function readReview(data: FormData): Review {
 
 /**
  * The two things every change to who may do what needs: why, and a deliberate yes. The browser
- * does not submit the form without both.
+ * does not submit the form without both. `required` alone lets a reason of nothing but spaces
+ * through, which the API then refuses; the field is marked invalid for that too, so the browser
+ * stops at it and says why.
  */
 export function ReviewFields({ id }: { id: string }) {
   const { t } = useI18n()
@@ -24,6 +26,11 @@ export function ReviewFields({ id }: { id: string }) {
           maxLength={2000}
           aria-describedby={`${id}-reason-hint`}
           required
+          onChange={(event) => {
+            const { value } = event.currentTarget
+            const blank = value !== '' && value.trim() === ''
+            event.currentTarget.setCustomValidity(blank ? t('admin.review.reasonBlank') : '')
+          }}
         />
         <p id={`${id}-reason-hint`} className={styles.hint}>
           {t('admin.review.reasonHint')}

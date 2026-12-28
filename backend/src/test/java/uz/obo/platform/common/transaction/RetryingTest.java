@@ -44,6 +44,16 @@ class RetryingTest {
   }
 
   @Test
+  void givesAnAttemptTheTimeTheRunningSystemGivesIt() {
+    snapshots.run(() -> "catalog", BUSY);
+    assertThat(manager.timeout).isEqualTo(30);
+
+    new SerializableTransactions(manager).run(() -> "order");
+    assertThat(manager.isolation).isEqualTo(TransactionDefinition.ISOLATION_SERIALIZABLE);
+    assertThat(manager.timeout).isEqualTo(20);
+  }
+
+  @Test
   void startsOverWhenTheDatabaseRefusedTheTransactionForCollidingWithAnother() {
     String result =
         snapshots.run(
@@ -149,6 +159,7 @@ class RetryingTest {
   /** A transaction manager that only counts what it is asked to do. */
   private static final class RecordingManager implements PlatformTransactionManager {
     int isolation;
+    int timeout;
     int commits;
     int rollbacks;
     int failCommits;
@@ -156,6 +167,7 @@ class RetryingTest {
     @Override
     public TransactionStatus getTransaction(TransactionDefinition definition) {
       isolation = definition.getIsolationLevel();
+      timeout = definition.getTimeout();
       return new SimpleTransactionStatus();
     }
 
