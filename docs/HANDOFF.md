@@ -50,12 +50,12 @@ returns; QR upload and activation, recording payments,
 settlements, the customer ledger; inventory (switched off in
 production); settings, exports, notifications; their screens; the cut-over itself.
 
-Last full runs, on 28 December 2026 (on Windows): backend `mvn clean verify` with 525 unit and
-799 integration tests (two unit tests of `LocalImageStoreTest` need the right to make symbolic
-links and error without it); frontend 544 tests, lint, type check and build (one test,
-`ProductEditPage.test.tsx` "opens on what is stored…", navigates after it renders and fails on a
-loaded machine; it does so on `main` too); every script in `tools/checks` on a seeded database
-(48 + 23 + 28 + 22 + 27 + 25 browser checks, 1216 screens, the four smokes).
+Last full runs, on 28 December 2026 (on Windows): backend `mvn clean verify` with 534 unit tests
+(two of `LocalImageStoreTest` are skipped where symbolic links may not be made) and 833
+integration tests; frontend 562 tests, lint, type check and build; every script in `tools/checks`
+on a seeded database (48 + 23 + 28 + 22 + 9 + 27 + 25 browser checks, 1216 screens, the five
+smokes). Run the backend's tests with the application's own containers stopped: together they
+ask the database for more connections than it gives.
 
 ## How a piece of work is done here
 
