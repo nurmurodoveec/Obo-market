@@ -16,7 +16,6 @@ import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,15 +25,14 @@ import uz.obo.platform.common.error.ErrorCode;
 /**
  * The time limits taken over from the running system, tried on PostgreSQL: a statement that waits
  * for another transaction's lock is cancelled instead of waiting without end, and a transaction
- * past its time is refused its next statement. The statement limit is one second here so that the
- * test does not wait five.
+ * past its time is refused its next statement. The lock test lowers the statement limit to one
+ * second for its own transaction so that it does not wait five; the application's configuration is
+ * used as it is (a context of its own would also take ten more connections).
  *
  * <p>Not transactional on purpose: the lock is held by a second connection. Nothing is written.
  */
 @SpringBootTest
 @ActiveProfiles("test")
-@TestPropertySource(
-    properties = "spring.datasource.hikari.connection-init-sql=SET statement_timeout = 1000")
 class TimeLimitsIT {
 
   /** A row every database of this application has: the single row of the shop's settings. */
@@ -47,7 +45,7 @@ class TimeLimitsIT {
 
   @Test
   void everyConnectionCancelsAStatementThatTakesTooLong() {
-    assertThat(jdbc.sql("SHOW statement_timeout").query(String.class).single()).isEqualTo("1s");
+    assertThat(jdbc.sql("SHOW statement_timeout").query(String.class).single()).isEqualTo("5s");
   }
 
   @Test
@@ -64,6 +62,7 @@ class TimeLimitsIT {
                 serializable.run(
                     () -> {
                       attempts[0]++;
+                      jdbc.sql("SET LOCAL statement_timeout = 1000").update();
                       return jdbc.sql(LOCK_A_ROW).query(Object.class).list();
                     },
                     () -> new ApplicationException(ErrorCode.ORDER_BUSY)));
