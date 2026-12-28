@@ -58,7 +58,8 @@ function open(state: unknown = { from: '?q=Aziz' }, signedIn = administrator, id
       },
     ],
     // The state rides along the way a link's does.
-    { pathname: `/admin/accounts/${id}/profile`, state } as unknown as string,
+    `/admin/accounts/${id}/profile`,
+    state,
   )
 }
 const changes = (calls: Call[]) => calls.filter((call) => call.method !== 'GET')

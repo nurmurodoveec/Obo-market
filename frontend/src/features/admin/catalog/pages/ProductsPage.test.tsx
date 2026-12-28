@@ -33,8 +33,8 @@ function open(path = '/admin/products', signedIn = administrator, state?: unknow
       },
     ],
     path,
+    state,
   )
-  if (state !== undefined) void router.navigate(path, { state, replace: true })
   return router
 }
 

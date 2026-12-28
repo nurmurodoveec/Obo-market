@@ -101,9 +101,14 @@ function next(sequence: Answer[]): Answer {
   return answer
 }
 
-/** Renders routes the way the app does, starting at `path`. Texts are in Uzbek. */
-export function show(routes: RouteObject[], path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
+/**
+ * Renders routes the way the app does, starting at `path`. Texts are in Uzbek. `state` is what
+ * the link that led here handed over: it is there from the first render, as after a real click.
+ */
+export function show(routes: RouteObject[], path: string, state?: unknown) {
+  const [pathname = path, search = ''] = path.split('?')
+  const entry = { pathname, search: search && `?${search}`, state }
+  const router = createMemoryRouter(routes, { initialEntries: [entry] })
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider
       // A question that asks again by its own rule does so at once, not after a second.

@@ -79,8 +79,8 @@ function open(signedIn = administrator, state?: unknown) {
       },
     ],
     '/admin/products/import',
+    state,
   )
-  if (state !== undefined) void router.navigate('/admin/products/import', { state, replace: true })
   return router
 }
 const csv = (name = 'narxlar.csv', content = 'sku,name_uz\nWF-001,Vafli\n') =>
