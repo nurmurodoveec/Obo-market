@@ -1,0 +1,9 @@
+[
+  ["phone: 998 taken off nine digits too", "src/shared/lib/phone.ts",
+   "else if (digits.length === 12 && digits.startsWith('998')) digits = digits.slice(3)",
+   "else if (digits.startsWith('998')) digits = digits.slice(3)",
+   "src/shared/lib/phone.test.ts"],
+  ["phone: stored without the plus", "src/shared/lib/phone.ts",
+   "? `+998${digits}` : null", "? `998${digits}` : null",
+   "src/shared/lib/phone.test.ts"]
+]

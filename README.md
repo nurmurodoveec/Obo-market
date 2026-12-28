@@ -12,7 +12,8 @@ module, while the current system keeps serving customers.
 | [`backend/`](backend) | Java 21, Spring Boot 4, PostgreSQL, Spring Data JPA, Flyway, JUnit | Catalog (4 endpoints); sign-in, registration, password change, own profile (9); checkout context, cart quote, order submission, guest order look-up (4); the customer's payment step with its QR image (6); the customer's order history (5); the administrator's accounts, staff roles and permissions (17), customers' profiles (2), and products with their picture, categories, the import of products from a file and customers' personal prices (16); product photos (1) |
 | [`api/`](api) | OpenAPI contracts | Catalog, identity and ordering contracts, checked by the backend's tests |
 | [`infra/`](infra) | Local infrastructure | Database init script for `docker compose` |
-| [`docs/`](docs) | Architecture, migration plan, decisions | — |
+| [`docs/`](docs) | Architecture, migration plan, decisions, and [where the work stands](docs/HANDOFF.md) | — |
+| [`tools/`](tools) | Checks against a running application (browser flows, layout sweep, HTTP smokes) and mutation checks | Run by hand before a merge; see [tools/checks](tools/checks/README.md) |
 
 Nothing in this repository is deployed yet. https://obo.markets is still served by the
 first-generation system.

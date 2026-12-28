@@ -1,0 +1,4 @@
+﻿sku,name_uz,name_ru,name_uzc,name_en,category_id,pack_type,pieces_per_box,blocks_per_box,pieces_per_block,retail_box_price_uzs,retail_block_price_uzs,wholesale_box_price_uzs,wholesale_block_price_uzs,barcode
+SAMPLE-A01,,,,,5a000000-0000-4000-8000-000000000001,A,288,12,24,1152000,98000,1094000,93000,
+IMP-UI-001,Import vafli 1,Импорт вафли 1,,,5a000000-0000-4000-8000-000000000001,B,60,,,16000,,15000,,
+IMP-UI-002,Import shokolad 2,,,,5a000000-0000-4000-8000-000000000001,A,720,12,60,190000,16000,180000,15000,
