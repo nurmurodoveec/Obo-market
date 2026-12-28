@@ -115,6 +115,27 @@ export function priceErrorMessage(error: unknown): MessageKey {
   return known(PRICE_MESSAGE_BY_CODE, error) ?? catalogErrorMessage(error)
 }
 
+const PROFILE_MESSAGE_BY_CODE: Messages = {
+  INVALID_PHONE: 'admin.customer.problem.phone',
+  ACCOUNT_CONFLICT: 'admin.customer.error.ACCOUNT_CONFLICT',
+  // The profile changed, or the API could not fit the change in: either way it is read again.
+  CUSTOMER_PROFILE_STALE: 'admin.customer.error.STALE',
+  CUSTOMER_PROFILE_UNCHANGED: 'admin.customer.error.UNCHANGED',
+  CUSTOMER_PROFILE_LIMIT: 'admin.customer.error.LIMIT',
+  CUSTOMER_CREDENTIAL_LIMIT: 'admin.customer.error.LIMIT',
+  NOT_FOUND: 'admin.customer.none',
+}
+
+/** The text for a refused change to a customer's profile. */
+export function profileErrorMessage(error: unknown): MessageKey {
+  return known(PROFILE_MESSAGE_BY_CODE, error) ?? adminErrorMessage(error)
+}
+
+/** Whether a refusal is about the phone number that was typed, and belongs beside it. */
+export function isAboutThePhone(error: unknown): boolean {
+  return error instanceof ApiError && ['INVALID_PHONE', 'ACCOUNT_CONFLICT'].includes(error.code)
+}
+
 const IMPORT_MESSAGE_BY_CODE: Messages = {
   INVALID_IMPORT_FILE: 'admin.import.error.INVALID_IMPORT_FILE',
   INVALID_UPLOAD: 'admin.import.error.INVALID_UPLOAD',

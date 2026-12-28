@@ -6,6 +6,12 @@ import {
   adminImportUzc,
 } from './messages.admin.import'
 import {
+  adminCustomersEn,
+  adminCustomersRu,
+  adminCustomersUz,
+  adminCustomersUzc,
+} from './messages.admin.customers'
+import {
   adminPricesEn,
   adminPricesRu,
   adminPricesUz,
@@ -33,6 +39,7 @@ const uz = {
   ...adminUz,
   ...adminCatalogUz,
   ...adminImportUz,
+  ...adminCustomersUz,
   ...adminPricesUz,
   'nav.home': 'Bosh sahifa',
   'nav.catalog': 'Katalog',
@@ -277,6 +284,7 @@ const uzc: Messages = {
   ...adminUzc,
   ...adminCatalogUzc,
   ...adminImportUzc,
+  ...adminCustomersUzc,
   ...adminPricesUzc,
   'nav.home': 'Бош саҳифа',
   'nav.catalog': 'Каталог',
@@ -517,6 +525,7 @@ const ru: Messages = {
   ...adminRu,
   ...adminCatalogRu,
   ...adminImportRu,
+  ...adminCustomersRu,
   ...adminPricesRu,
   'nav.home': 'Главная',
   'nav.catalog': 'Каталог',
@@ -756,6 +765,7 @@ const en: Messages = {
   ...adminEn,
   ...adminCatalogEn,
   ...adminImportEn,
+  ...adminCustomersEn,
   ...adminPricesEn,
   'nav.home': 'Home',
   'nav.catalog': 'Catalog',

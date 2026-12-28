@@ -6,6 +6,7 @@ import { PersonalPricesPage } from '@/features/admin/catalog/pages/PersonalPrice
 import { ProductEditPage } from '@/features/admin/catalog/pages/ProductEditPage'
 import { ProductImportPage } from '@/features/admin/catalog/pages/ProductImportPage'
 import { ProductsPage } from '@/features/admin/catalog/pages/ProductsPage'
+import { CustomerProfilePage } from '@/features/admin/customers/pages/CustomerProfilePage'
 import { AccountsPage } from '@/features/admin/pages/AccountsPage'
 import { AdminHomePage } from '@/features/admin/pages/AdminHomePage'
 import { AdminLoginPage } from '@/features/admin/pages/AdminLoginPage'
@@ -50,6 +51,7 @@ export const router = createBrowserRouter([
       { path: 'categories', element: <CategoriesPage /> },
       { path: 'accounts', element: <AccountsPage /> },
       { path: 'accounts/:customerId/prices', element: <PersonalPricesPage /> },
+      { path: 'accounts/:customerId/profile', element: <CustomerProfilePage /> },
       { path: 'employees', element: <EmployeesPage /> },
       { path: 'roles', element: <RolesPage /> },
       { path: 'history/:id', element: <HistoryPage /> },
