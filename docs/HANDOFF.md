@@ -33,7 +33,8 @@ move one group of routes at a time (see [MIGRATION_PLAN.md](MIGRATION_PLAN.md)).
 the [README](../README.md); the order and status of the modules in
 [MIGRATION_PLAN.md](MIGRATION_PLAN.md)):
 
-- the public catalog; sign-in, registration, sessions, passwords;
+- the public catalog, and the same catalog at the prices of whoever is signed in; sign-in,
+  registration, sessions, passwords;
 - the customer's side of ordering and payment: quote, order, payment step with its QR, history;
 - for the administrator: accounts, employees, roles and permissions, the record of changes,
   products with pictures, categories, product import from CSV/XLSX, customers' profiles and
@@ -41,7 +42,7 @@ the [README](../README.md); the order and status of the modules in
 - the frontend for all of the above: the shop for customers and the staff workspace at `/admin`.
 
 Not built: everything staff do with orders; QR upload and activation, recording payments,
-settlements, the customer ledger; customer-priced catalog reads; inventory (switched off in
+settlements, the customer ledger; inventory (switched off in
 production); settings, exports, notifications; their screens; the cut-over itself.
 
 Last full runs, on 28 December 2026: backend `mvn clean verify` with 502 unit and 607 integration
@@ -217,8 +218,8 @@ systems on one database:
 To be agreed with the owner before starting:
 
 1. Audit this repository against this file (below).
-2. Customer-priced catalog reads (`/api/catalog/...` for a signed-in wholesale customer): small,
-   and it makes the personal prices visible to the customer they are for.
+2. Done on 28 December 2026: the catalog at the viewer's prices (`/api/catalog/...`), which shows
+   a customer the personal prices agreed with them.
 3. Staff order handling, then its screens: the largest missing piece of daily work.
 4. Payment for the administrator: QR upload and activation, recording payments; then finance.
 5. Settings, exports, notifications.

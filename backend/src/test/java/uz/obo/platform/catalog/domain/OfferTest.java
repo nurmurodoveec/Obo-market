@@ -54,4 +54,19 @@ class OfferTest {
         .extracting(UnitPrice::unit)
         .containsExactly(SaleUnit.BOX, SaleUnit.PIECE);
   }
+
+  @Test
+  void canBeListedInTheOrderTheShopUsedWithTheSamePrices() {
+    Offer offer =
+        Offer.of(Packaging.typeB(60), List.of(SaleUnit.PIECE, SaleUnit.BOX), Prices.box(16_000));
+
+    Offer listed = offer.inOrderOf(List.of(SaleUnit.PIECE, SaleUnit.BOX));
+
+    assertThat(listed.prices())
+        .containsExactly(
+            new UnitPrice(SaleUnit.PIECE, Uzs.of(267)),
+            new UnitPrice(SaleUnit.BOX, Uzs.of(16_000)));
+    assertThat(listed.informationalPiecePrice()).isEqualTo(offer.informationalPiecePrice());
+    assertThat(offer.inOrderOf(List.of(SaleUnit.BOX, SaleUnit.PIECE))).isEqualTo(offer);
+  }
 }

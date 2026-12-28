@@ -3,6 +3,7 @@ package uz.obo.platform.catalog;
 import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -89,6 +90,55 @@ class CatalogContractIT {
     assertThat(quote(typeB, "PIECE", "5")).hasStatusOk().matches(MATCHES_CONTRACT);
     assertThat(quote(typeA, "PIECE", "1")).hasStatus(400).matches(MATCHES_CONTRACT);
     assertThat(quote(UUID.randomUUID(), "BOX", "1")).hasStatus(404).matches(MATCHES_CONTRACT);
+  }
+
+  @Test
+  void theCatalogAtTheViewersPrices() {
+    String priced = "/api/catalog/products";
+    assertThat(mvc.get().uri(priced)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(
+            mvc.get()
+                .uri(priced)
+                .param("page", "2")
+                .param("limit", "1")
+                .param("query", "товар")
+                .param("category", category.toString())
+                .param("active", "true"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(mvc.get().uri(priced + "/{id}", typeA)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(mvc.get().uri(priced + "/{id}", typeB)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(mvc.get().uri(priced + "/{id}", UUID.randomUUID()))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            mvc.get()
+                .uri(priced + "/{id}/price", typeB)
+                .param("unit", "PIECE")
+                .param("quantity", "5"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            mvc.get()
+                .uri(priced + "/{id}/price", typeA)
+                .param("unit", "PIECE")
+                .param("quantity", "1"))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+    // A session cookie no session has.
+    Cookie stale = new Cookie("__Host-obo_session", "u".repeat(43));
+    assertThat(mvc.get().uri(priced).cookie(stale)).hasStatus(401).matches(MATCHES_CONTRACT);
+    assertThat(mvc.get().uri(priced + "/{id}", typeA).cookie(stale))
+        .hasStatus(401)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            mvc.get()
+                .uri(priced + "/{id}/price", typeA)
+                .param("unit", "BOX")
+                .param("quantity", "1")
+                .cookie(stale))
+        .hasStatus(401)
+        .matches(MATCHES_CONTRACT);
   }
 
   private MockMvcTester.MockMvcRequestBuilder quote(UUID product, String unit, String quantity) {

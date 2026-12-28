@@ -15,6 +15,7 @@ import uz.obo.platform.identity.application.AuthenticatedSession;
 import uz.obo.platform.identity.application.RequireAdministrator;
 import uz.obo.platform.identity.application.RequireCustomer;
 import uz.obo.platform.identity.application.RequireSession;
+import uz.obo.platform.identity.application.SessionIfPresent;
 import uz.obo.platform.identity.domain.Role;
 
 /**
@@ -27,6 +28,9 @@ import uz.obo.platform.identity.domain.Role;
  *       RequireAdministrator} needs a live session of a role it allows;
  *   <li>a changing request with a session must repeat that session's CSRF token.
  * </ol>
+ *
+ * <p>A method marked {@link SessionIfPresent} is open to everyone; a session cookie, when the
+ * request carries one, is checked the same way.
  */
 @Component
 class SessionInterceptor implements HandlerInterceptor {
@@ -71,6 +75,11 @@ class SessionInterceptor implements HandlerInterceptor {
         auth.requireCsrfToken(session, request.getHeader("X-CSRF-Token"));
       }
       request.setAttribute(SESSION_ATTRIBUTE, session);
+    } else if (method.hasMethodAnnotation(SessionIfPresent.class)
+        && cookies.hasSessionCookie(request)) {
+      // Sent twice, the token reads as null and is refused like any other that is not live.
+      request.setAttribute(
+          SESSION_ATTRIBUTE, auth.authenticate(cookies.sessionToken(request), Set.of(), false));
     }
     return true;
   }

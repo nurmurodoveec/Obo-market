@@ -39,6 +39,11 @@ class AuthCookies {
     return read(request, sessionName);
   }
 
+  /** Whether the request carries a session cookie at all, however many times. */
+  boolean hasSessionCookie(HttpServletRequest request) {
+    return !Cookies.values(request, sessionName).isEmpty();
+  }
+
   String registrationToken(HttpServletRequest request) {
     return read(request, registrationName);
   }
