@@ -44,9 +44,9 @@ function open(path: string, signedIn = administrator, from?: string) {
         ],
       },
     ],
-    path,
+    // The state rides along the way a link's does: there from the first render, not sent after it.
+    from === undefined ? path : ({ pathname: path, state: { from } } as unknown as string),
   )
-  if (from !== undefined) void router.navigate(path, { state: { from }, replace: true })
   return router
 }
 const type = (label: string, value: string, within_: HTMLElement = document.body) =>
