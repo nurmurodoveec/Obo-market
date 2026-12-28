@@ -6,7 +6,8 @@ One Spring Boot application, split into business modules. The structure and its 
 [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); the order in which modules replace the running
 system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
-**Status:** implemented and tested: the public catalog (4 endpoints) and product photos (1), catalog
+**Status:** implemented and tested: the public catalog (4 endpoints), the same catalog at the
+signed-in viewer's prices (3) and product photos (1), catalog
 management for the administrator (10 endpoints: products with their picture, and categories), identity (sign-in, session,
 sign-out, registration, password change, own profile, the administrator's five account
 endpoints, and the twelve endpoints of staff roles and permissions) and the start of ordering
@@ -192,8 +193,48 @@ from 16 were. A client should repeat a read that is answered `CATALOG_BUSY`.
 An archived product may have been stored without prices (the database asks for them only while a
 product is on sale). The API shows it with empty price lists; saving it needs prices like any other.
 
-Not ported yet: the customer-priced catalog reads under `/api/catalog`. The running system can also let employees with
-catalog permissions in (its `v5` switch, off in production); here it is the administrator only.
+The running system can also let employees with catalog permissions in (its `v5` switch, off in
+production); here it is the administrator only.
+
+## The catalog at the viewer's prices
+
+Three reads at the running system's addresses, with the public catalog's answers
+(`PricedCatalogController`, `CatalogService`, `CatalogViewer`):
+
+| Address | Answer |
+|---|---|
+| `GET /api/catalog/products` | A page of the products on sale; the public catalog's parameters |
+| `GET /api/catalog/products/{id}` | One product on sale |
+| `GET /api/catalog/products/{id}/price?unit=&quantity=` | What that quantity of one package costs |
+
+Who sees which prices, as in the running system (`db/catalog-management.ts`, `listCatalog`):
+
+| The request carries | Prices |
+|---|---|
+| No session cookie | Retail |
+| The session of a customer approved for wholesale prices | Wholesale, and for each package the customer has a personal price for, that price. A piece that has no price of its own is worked out from the box price the customer pays |
+| The session of a customer who is not approved, of an employee, of the administrator | Retail. A personal price on record for a customer who is not approved is not used |
+| A session cookie that is not live (ended, signed out, unknown, sent twice) | `401 UNAUTHENTICATED`; never read as a guest |
+| The session of a user who must first change a temporary password | `403 PASSWORD_CHANGE_REQUIRED` |
+| The session of a customer's account that has no customer record | `403 FORBIDDEN` "Customer access is unavailable" |
+
+The public catalog (`/api/products`) ignores the cookie and always answers at retail prices.
+
+Packages are listed in the order the shop lists them for the product (`allowedUnits`), as the
+running system lists them here; the public catalog lists the box first. A product that is not on
+sale is `404 NOT_FOUND` "The catalog record was not found" for all three.
+
+A method that anyone may call and that answers a signed-in user differently is marked
+`@SessionIfPresent` and takes an `Optional<AuthenticatedSession>` (`identity.application`).
+
+One known difference from the running system:
+
+| | Running system | Here |
+|---|---|---|
+| The session during the read | Checked once before the read and again inside its transaction, with the account's and the session's rows locked | Checked once before the read; nothing is locked. An approval or a sign-out that lands between the check and the read is not seen by that one request. Locking for every read is what made one page's parallel requests collide (see "Catalog management") |
+
+`PricedCatalogApiIT` (27 tests) covers every row of the table through HTTP on PostgreSQL. Not
+tried: the two systems answering the same requests on the same data.
 
 ## Personal prices
 

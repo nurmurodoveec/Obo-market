@@ -21,14 +21,17 @@ are kept because each one has caught something the tests did not.
 | `customer_profile_flow.py` | A customer's profile: a new name, a new phone number (the customer's session ends), refusals, the record of changes | 22 |
 | `layout_sweep.py` | 31 screens × 8 widths × 4 language-and-theme pairs: sideways scrolling, parts past the edge, touch targets under 44 px, clipped text, page errors | 992 screens |
 | `personal_prices_smoke.py` | The personal-price endpoints over HTTP, with simultaneous requests | — |
+| `priced_catalog_flow.py` | The shop's product and catalog pages for a guest, for the customer a personal price was agreed with, and after signing out: the prices shown and the address they are read from | 9 |
+| `priced_catalog_smoke.py` | The catalog at the viewer's prices over HTTP: a personal price reaches that customer's catalog and cart and nobody else's; reads around a change of the price; an ended session | — |
 | `customer_profile_smoke.py` | The customer-profile endpoints over HTTP, with simultaneous requests | — |
 | `session_mark_measure.py` | Measures many requests of one session at once: time, refusals, transactions the database made start over | — |
 | `lib.py` | Settings, the database, an API client, signing in, the tally of checks | — |
 | `import-files/` | The files `import_flow.py` and `layout_sweep.py` upload | — |
 
-There are no scripts here for the customer's side of the shop (catalog, cart, checkout, orders,
-payment). Those screens were checked the same way when they were built, with scripts that were
-not kept; write new ones before changing those screens.
+Of the customer's side of the shop only the prices on the product and catalog pages have a script
+(`priced_catalog_flow.py`). The cart, checkout, orders and payment screens were checked the same
+way when they were built, with scripts that were not kept; write new ones before changing those
+screens.
 
 ## Running them
 
