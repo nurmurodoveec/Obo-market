@@ -34,7 +34,8 @@ function open(signedIn = administrator, state: unknown = { from: '?status=NEW' }
         ],
       },
     ],
-    { pathname: `/admin/orders/${id}`, state } as unknown as string,
+    `/admin/orders/${id}`,
+    state,
   )
 }
 const changes = (calls: Call[]) => calls.filter((call) => call.method !== 'GET')
