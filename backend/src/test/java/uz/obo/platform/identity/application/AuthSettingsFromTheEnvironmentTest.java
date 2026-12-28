@@ -10,8 +10,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * The session times as {@code application.yml} reads them from the environment. Both systems judge the
- * same session rows, so this backend must be able to be given the running system's values.
+ * The session times as {@code application.yml} reads them from the environment. Both systems judge
+ * the same session rows, so this backend must be able to be given the running system's values.
  */
 class AuthSettingsFromTheEnvironmentTest {
 

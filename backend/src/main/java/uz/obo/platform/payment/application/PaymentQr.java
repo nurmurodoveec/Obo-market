@@ -83,9 +83,14 @@ public class PaymentQr {
   /**
    * Whether the payment QR can be shown right now and, if not, why. Must be called inside a
    * transaction; the setting cannot change until that transaction ends.
+   *
+   * @throws ApplicationException {@code PAYMENT_QR_UNAVAILABLE} (404) when the database has no row
+   *     for the setting. The running system answers the same, so an order is never made without the
+   *     payment step merely because that row is missing.
    */
   public Status status() {
-    QrAssets.Setting setting = assets.lock();
+    QrAssets.Setting setting =
+        assets.lock().orElseThrow(() -> new ApplicationException(ErrorCode.PAYMENT_QR_NOT_FOUND));
     if (setting.asset().isEmpty()) {
       return new Status(State.NOT_CONFIGURED, Optional.empty());
     }
@@ -101,7 +106,10 @@ public class PaymentQr {
 
   /**
    * The image to pay with, if the payment step is on. Must be called inside a transaction; the
-   * setting cannot change until that transaction ends.
+   * setting cannot change until that transaction ends. With no approved image configured the
+   * payment step is off and the setting is not read at all.
+   *
+   * @throws ApplicationException as {@link #status()}
    */
   public Optional<ActiveQr> active() {
     return settings.approvedQrHash().isEmpty() ? Optional.empty() : status().qr();

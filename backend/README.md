@@ -617,7 +617,11 @@ SHA-256 is stored.
 writes a `payment_checkouts` row instead of an order and answers `outcome: PAYMENT`. The payment QR
 counts as on only when it is enabled *and* the stored image's SHA-256 equals
 `OBO_PAYMENT_QR_APPROVED_SHA256`, so replacing the image cannot put an unapproved QR in front of
-customers.
+customers. The setting is one row of `payment_qr_configuration` that the migrations insert. A
+database without that row is damaged, not "payment off": wherever the setting is read (the
+availability answer, submitting an order as a customer, the payment step, an order's payment QR)
+the answer is `404 PAYMENT_QR_UNAVAILABLE`, as in the running system, and no order is made
+without the payment step. With `OBO_PAYMENT_QR_APPROVED_SHA256` empty the setting is not read.
 
 A customer's payment step lives under `/api/account/payment-checkouts` (customers only,
 `@RequireCustomer`):
