@@ -38,6 +38,8 @@ nothing in it.
 | `OBO_DB_PASSWORD` | empty | Database password |
 | `OBO_APP_ORIGIN` | none; `http://localhost:5173` with `local` | The shop's browser origin, e.g. `https://obo.markets`. Required: the application does not start without it |
 | `OBO_SECURE_COOKIES` | `true`; `false` with `local` | `false` only for plain-HTTP local development |
+| `OBO_SESSION_TTL_SECONDS` | `28800` | A session ends this long after sign-in (300 to 86400). Must equal the running system's `SESSION_TTL_SECONDS` |
+| `OBO_SESSION_IDLE_SECONDS` | `1800` | A session ends when unused this long (60 to 3600, not above the lifetime). Must equal the running system's `SESSION_IDLE_SECONDS` |
 | `OBO_PAYMENT_QR_APPROVED_SHA256` | empty | SHA-256 (64 hex digits) of the payment QR image the owner approved. Empty keeps the payment step off |
 | `OBO_MEDIA_LOCAL_ROOT` | empty | Absolute directory with the stored images (the running system's `MEDIA_LOCAL_ROOT`). Empty means no image storage: image requests answer 503 |
 | `OBO_DB_STATEMENT_TIMEOUT_MS` | `5000` | The longest one statement may take, a wait for a lock included (see "Time limits") |
@@ -418,7 +420,9 @@ across both. What makes that work, and must not change before cut-over:
 - the session token is 32 random bytes as 43 URL-safe characters; only its SHA-256 is stored;
 - the cookie is `__Host-obo_session` (HttpOnly, Secure, SameSite=Lax, Path=/);
 - a session ends 8 hours after sign-in, after 30 idle minutes, when revoked, and when the account is
-  disabled or its credentials change;
+  disabled or its credentials change. The two times are the running system's defaults; where it
+  is given others (`SESSION_TTL_SECONDS`, `SESSION_IDLE_SECONDS`), give this backend the same
+  (`OBO_SESSION_TTL_SECONDS`, `OBO_SESSION_IDLE_SECONDS`), or the two judge one session differently;
 - passwords are Argon2id with 64 MiB, 3 passes, 1 lane; a stored hash with other parameters is refused;
 - sign-in allows 5 attempts per account and 30 per client address in 15 minutes; registration
   3 per phone number and 6 per address; password change 5 per account;

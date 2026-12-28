@@ -50,6 +50,10 @@ obo:
     app-origin: ${OBO_APP_ORIGIN}
     # Only plain-HTTP local development may turn this off.
     secure-cookies: ${OBO_SECURE_COOKIES:true}
+    # Both systems judge the same session rows, so these must be what the running system is
+    # given as SESSION_TTL_SECONDS and SESSION_IDLE_SECONDS. Whole seconds; its defaults.
+    session-lifetime: ${OBO_SESSION_TTL_SECONDS:28800}s
+    idle-timeout: ${OBO_SESSION_IDLE_SECONDS:1800}s
   payment:
     # SHA-256 of the one payment QR image the owner has approved. The payment step is offered
     # only while the stored image matches it. Leave unset to keep the payment step off.
