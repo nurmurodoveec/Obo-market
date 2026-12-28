@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   administrator,
@@ -59,6 +59,7 @@ describe('AdminLayout', () => {
       [...sections.querySelectorAll('a')].map((link) => [link.textContent, link.pathname]),
     ).toEqual([
       ['Umumiy', '/admin'],
+      ['Buyurtmalar', '/admin/orders'],
       ['Mahsulotlar', '/admin/products'],
       ['Kategoriyalar', '/admin/categories'],
       ['Hisoblar', '/admin/accounts'],
@@ -67,10 +68,10 @@ describe('AdminLayout', () => {
       ['Do‘konga o‘tish', '/'],
     ])
     expect(screen.getByRole('link', { name: 'Umumiy' })).toHaveAttribute('aria-current', 'page')
-    // Three groups: the first page, the administrator's sections, the way to the shop.
+    // Four groups: the first page, the orders, the administrator's sections, the way to the shop.
     expect(
       [...sections.querySelectorAll('ul')].map((group) => group.querySelectorAll('a').length),
-    ).toEqual([1, 5, 1])
+    ).toEqual([1, 1, 5, 1])
   })
 
   it('marks the open section, and says when the page is the list of sections itself', async () => {
@@ -106,8 +107,18 @@ describe('AdminLayout', () => {
     expect(frame).toHaveAttribute('data-list', 'true')
   })
 
-  it('does not offer an employee the accounts', async () => {
-    api({ 'GET /api/auth/session': [200, sessionOf(employee)] })
+  it('does not offer an employee the accounts, nor orders their roles do not let them see', async () => {
+    const calls = api({
+      'GET /api/auth/session': [200, sessionOf(employee)],
+      'GET /api/admin/access': [
+        200,
+        {
+          headAdministrator: false,
+          employeeId: employee.employeeId,
+          permissions: ['orders.update'],
+        },
+      ],
+    })
     show(routes, '/admin')
 
     expect(await screen.findByText('inside for Dilnoza')).toBeInTheDocument()
@@ -121,6 +132,43 @@ describe('AdminLayout', () => {
       'Do‘konga o‘tish',
     ])
     expect(sections.querySelectorAll('ul')).toHaveLength(2)
+    await waitFor(() =>
+      expect(calls.map((call) => call.path)).toEqual(['/api/auth/session', '/api/admin/access']),
+    )
+    expect(screen.queryByRole('link', { name: 'Buyurtmalar' })).toBeNull()
+  })
+
+  it.each(['orders.read.all', 'orders.read.own'])(
+    'offers an employee the orders when their roles carry %s',
+    async (permission) => {
+      api({
+        'GET /api/auth/session': [200, sessionOf(employee)],
+        'GET /api/admin/access': [
+          200,
+          { headAdministrator: false, employeeId: employee.employeeId, permissions: [permission] },
+        ],
+      })
+      show(routes, '/admin')
+
+      expect(await screen.findByRole('link', { name: 'Buyurtmalar' })).toHaveAttribute(
+        'href',
+        '/admin/orders',
+      )
+      const sections = screen.getByRole('navigation', { name: 'Boshqaruv bo‘limlari' })
+      expect([...sections.querySelectorAll('a')].map((link) => link.textContent)).toEqual([
+        'Umumiy',
+        'Buyurtmalar',
+        'Do‘konga o‘tish',
+      ])
+    },
+  )
+
+  it('does not ask the administrator’s browser what an employee may do', async () => {
+    const calls = api({ 'GET /api/auth/session': [200, sessionOf(administrator)] })
+    show(routes, '/admin')
+
+    await screen.findByRole('link', { name: 'Buyurtmalar' })
+    expect(calls.map((call) => call.path)).toEqual(['/api/auth/session'])
   })
 
   it('lets the first page sign out, and then lets nobody in', async () => {

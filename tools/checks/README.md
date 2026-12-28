@@ -19,19 +19,23 @@ are kept because each one has caught something the tests did not.
 | `import_flow.py` | Importing products from CSV and XLSX files: refusals, review, saving, a file reviewed before the catalog changed | 23 |
 | `personal_prices_flow.py` | The prices agreed with one customer: adding, changing, withdrawing, conflicts made behind the page by SQL | 28 |
 | `customer_profile_flow.py` | A customer's profile: a new name, a new phone number (the customer's session ends), refusals, the record of changes | 22 |
-| `layout_sweep.py` | 31 screens × 8 widths × 4 language-and-theme pairs: sideways scrolling, parts past the edge, touch targets under 44 px, clipped text, page errors | 992 screens |
+| `staff_orders_flow.py` | Orders in the workspace: the list and its overview, one order step by step, the packing sheet as it prints, a change made behind the page, cancelling with a reason, what an employee is shown | 27 |
+| `staff_order_corrections_flow.py` | Correcting an order through its page: fewer of a line, a line taken out, lines gathered, an order taken from new to completed, a correction made behind the page, what an employee is shown | 25 |
+| `layout_sweep.py` | 38 screens × 8 widths × 4 language-and-theme pairs: sideways scrolling, parts past the edge, touch targets under 44 px, clipped text, page errors | 1216 screens |
 | `personal_prices_smoke.py` | The personal-price endpoints over HTTP, with simultaneous requests | — |
 | `priced_catalog_flow.py` | The shop's product and catalog pages for a guest, for the customer a personal price was agreed with, and after signing out: the prices shown and the address they are read from | 9 |
 | `priced_catalog_smoke.py` | The catalog at the viewer's prices over HTTP: a personal price reaches that customer's catalog and cart and nobody else's; reads around a change of the price; an ended session | — |
 | `customer_profile_smoke.py` | The customer-profile endpoints over HTTP, with simultaneous requests | — |
+| `staff_orders_smoke.py` | The staff order endpoints over HTTP as the administrator and three employees, with simultaneous changes of one order | — |
+| `staff_order_corrections_smoke.py` | The correction endpoints over HTTP: refusals, revisions, an order taken from new to completed, simultaneous corrections, a correction against a confirmation, employees (39 checks) | — |
 | `session_mark_measure.py` | Measures many requests of one session at once: time, refusals, transactions the database made start over | — |
-| `lib.py` | Settings, the database, an API client, signing in, the tally of checks | — |
+| `lib.py` | Settings, the database, an API client, signing in, placing an order as a guest, making an employee, the tally of checks | — |
 | `import-files/` | The files `import_flow.py` and `layout_sweep.py` upload | — |
 
 Of the customer's side of the shop only the prices on the product and catalog pages have a script
-(`priced_catalog_flow.py`). The cart, checkout, orders and payment screens were checked the same
-way when they were built, with scripts that were not kept; write new ones before changing those
-screens.
+(`priced_catalog_flow.py`); `lib.place_order` places an order over the API the way a guest's
+browser does. The cart, checkout, orders and payment screens were checked the same way when they
+were built, with scripts that were not kept; write new ones before changing those screens.
 
 ## Running them
 
@@ -64,6 +68,10 @@ as an error.
 - Each script removes what it made, in a `finally`. One exception: an account that has signed in
   is named in the audit log, which is append-only, and cannot be removed.
   `customer_profile_smoke.py` leaves one such customer per run.
+- Orders cannot be removed either: their lines and events are append-only. `staff_orders_smoke.py`
+  leaves four orders, three employees and three roles per run, `staff_orders_flow.py` three orders,
+  an employee and a role, `staff_order_corrections_smoke.py` three orders, two employees and two
+  roles, `staff_order_corrections_flow.py` two orders, an employee and a role, and `layout_sweep.py` two orders the first time it runs on a database.
 - `layout_sweep.py` puts two personal prices on the sample customer while it runs and takes them
   away at the end; if it is killed they stay until the next run.
 - Timing numbers from `session_mark_measure.py` depend on the machine and on how warm the JVM is:

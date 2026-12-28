@@ -15,6 +15,7 @@ import uz.obo.platform.identity.application.AuthenticatedSession;
 import uz.obo.platform.identity.application.RequireAdministrator;
 import uz.obo.platform.identity.application.RequireCustomer;
 import uz.obo.platform.identity.application.RequireSession;
+import uz.obo.platform.identity.application.RequireStaff;
 import uz.obo.platform.identity.application.SessionIfPresent;
 import uz.obo.platform.identity.domain.Role;
 
@@ -24,8 +25,8 @@ import uz.obo.platform.identity.domain.Role;
  * <ol>
  *   <li>a request that changes something must come from the shop's own origin and be JSON, which a
  *       form on another website cannot produce;
- *   <li>a method marked {@link RequireSession}, {@link RequireCustomer} or {@link
- *       RequireAdministrator} needs a live session of a role it allows;
+ *   <li>a method marked {@link RequireSession}, {@link RequireCustomer}, {@link RequireStaff} or
+ *       {@link RequireAdministrator} needs a live session of a role it allows;
  *   <li>a changing request with a session must repeat that session's CSRF token.
  * </ol>
  *
@@ -63,11 +64,14 @@ class SessionInterceptor implements HandlerInterceptor {
     RequireSession rule = method.getMethodAnnotation(RequireSession.class);
     boolean customersOnly = method.hasMethodAnnotation(RequireCustomer.class);
     boolean administratorOnly = method.hasMethodAnnotation(RequireAdministrator.class);
-    if (rule != null || customersOnly || administratorOnly) {
+    boolean staffOnly = method.hasMethodAnnotation(RequireStaff.class);
+    if (rule != null || customersOnly || administratorOnly || staffOnly) {
       Set<Role> roles =
           customersOnly
               ? Set.of(Role.CUSTOMER)
-              : administratorOnly ? Set.of(Role.ADMIN) : Set.of(rule.roles());
+              : administratorOnly
+                  ? Set.of(Role.ADMIN)
+                  : staffOnly ? Set.of(Role.ADMIN, Role.EMPLOYEE) : Set.of(rule.roles());
       AuthenticatedSession session =
           auth.authenticate(
               cookies.sessionToken(request), roles, rule != null && rule.allowPasswordChange());

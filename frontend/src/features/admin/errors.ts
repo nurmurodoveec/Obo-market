@@ -161,3 +161,27 @@ export function importErrorMessage(error: unknown): MessageKey {
 export function isImportReviewSpent(error: unknown): boolean {
   return error instanceof ApiError && [400, 404, 409].includes(error.status)
 }
+
+const ORDER_MESSAGE_BY_CODE: Messages = {
+  ORDER_STALE: 'admin.orders.error.ORDER_STALE',
+  ORDER_TERMINAL: 'admin.orders.error.ORDER_TERMINAL',
+  ORDER_LIMIT: 'admin.orders.error.ORDER_LIMIT',
+  INVALID_TRANSITION: 'admin.orders.error.ORDER_STALE',
+  ORDER_NOT_PREPARED: 'admin.orders.error.ORDER_NOT_PREPARED',
+  // The order has other lines now: this screen was out of date, and has been read again.
+  ORDER_ITEMS_CHANGED: 'admin.orders.error.ORDER_STALE',
+  ORDER_UNCHANGED: 'admin.orders.correct.unchanged',
+  EMPTY_ORDER: 'admin.orders.correct.empty',
+  MONEY_OVERFLOW: 'admin.orders.error.MONEY_OVERFLOW',
+  ORDER_NOT_CONFIRMED: 'admin.orders.error.ORDER_NOT_CONFIRMED',
+  STOCK_ACTIVATION_REQUIRED: 'admin.orders.error.STOCK_ACTIVATION_REQUIRED',
+  ORDER_BUSY: 'admin.orders.error.ORDER_BUSY',
+  NOT_FOUND: 'admin.orders.error.NOT_FOUND',
+  INVALID_REQUEST: 'admin.orders.error.INVALID_REQUEST',
+  FORBIDDEN: 'admin.orders.error.FORBIDDEN',
+}
+
+/** The text for a refused change to an order, or an order that could not be shown. */
+export function orderDeskErrorMessage(error: unknown): MessageKey {
+  return known(ORDER_MESSAGE_BY_CODE, error) ?? 'auth.error.unknown'
+}

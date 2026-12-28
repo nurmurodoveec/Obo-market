@@ -6,14 +6,15 @@ One Spring Boot application, split into business modules. The structure and its 
 [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); the order in which modules replace the running
 system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
-**Status:** 67 endpoints implemented and tested: the public catalog (4), the same catalog at the
+**Status:** 74 endpoints implemented and tested: the public catalog (4), the same catalog at the
 signed-in viewer's prices (3) and product photos (1);
 catalog management for the administrator (16: products with their picture 6, categories 4, the
 import of products from a file 3, customers' personal prices 3); identity (sign-in, session,
 sign-out, registration, password change and own profile 9; the administrator's five account
 endpoints and the twelve of staff roles and permissions 17; customers' profiles 2); and ordering
 (checkout context, cart quote, order submission and guest order look-up 4; the customer's payment
-step 6; the customer's order history 5). Nothing is deployed.
+step 6; the customer's order history 5; and for the staff who handle orders 7: reading them,
+moving them from one status to the next and correcting them). Nothing is deployed.
 
 ## Run
 
@@ -709,4 +710,77 @@ for an order the customer placed themselves that is not cancelled, with the imag
 
 The `page` and `limit` parameters are read by `common.web.PageParams` for every list endpoint.
 
-Not built yet: everything staff do with orders and payments.
+### Orders, as the staff handle them
+
+Seven endpoints at the running system's addresses, with its bodies, answers and error codes
+(read from `orders/operations.ts`, `orders/correction-catalog.ts`, `http/order-routes.ts`,
+`auth/permissions.ts` and the shared `order-operations.ts`):
+
+| Endpoint | Who | What it does |
+|---|---|---|
+| `GET /api/admin/overview` | administrator | How many orders wait at each step, how many customers owe, what approved customers owe |
+| `GET /api/admin/orders` | administrator, employee who may see orders | The orders: `status`, `customerId`, `from`, `to`, `search`, `sort`, `page`, `limit` |
+| `GET /api/admin/orders/{id}` | the same | One order: lines of the current revision, every revision, every event |
+| `GET /api/admin/orders/{id}/print` | the same | The same order for its packing sheet; `409 ORDER_NOT_CONFIRMED` while it is new or once cancelled |
+| `POST /api/admin/orders/{id}/transitions` | administrator | `{expectedVersion, status, reason?}`: the next status, or `CANCELLED` |
+| `POST /api/admin/orders/{id}/corrections` | administrator | `{expectedVersion, reason, items}`: how many of each line are ordered and gathered, and where from; a line with quantity 0 is taken out |
+| `GET /api/admin/orders/{id}/correction-products` | administrator | The products a new line could be chosen from; always `409 STOCK_COMMITTED_CORRECTION` (see below) |
+
+Kept from the running system:
+
+- An employee sees orders with `orders.read.all`, or only the ones they placed with
+  `orders.read.own`; an order they may not see is answered `404`, like one that does not exist.
+  Only the administrator is told what was paid (`settlementMode`, `paidUzs`, `remainingUzs`);
+  an order paid more than it costs is answered `500 FINANCE_INTEGRITY` instead of being shown.
+- The steps: `NEW` → `CONFIRMED` → `PREPARING` → `READY` → `COMPLETED`, through `DELIVERING`
+  when a driver delivers; `CANCELLED` from any open status, always with a reason (1 to 2000
+  characters, no control characters). Checked in this order: permission for the wanted status
+  (`orders.issue`, `orders.pick` or `orders.update`), the order exists and may be seen, only the
+  administrator moves these orders (`403`), `STOCK_ACTIVATION_REQUIRED` for an order of the stock
+  workflow, `ORDER_STALE`, `ORDER_TERMINAL`, `ORDER_LIMIT`, `INVALID_TRANSITION`,
+  `ORDER_NOT_PREPARED` (ready needs every line fully gathered, with its source).
+- A change takes the order's row lock inside a serializable transaction, raises `version` by one
+  and writes one `order_events` row (`ORDER_STATUS_CHANGED`, `{fromVersion, toVersion}`) and one
+  `audit_log` row. Nobody is notified: the running system sends nothing on a status change either.
+- Every refused request is `400 INVALID_REQUEST` "The checkout request is invalid"; a busy order
+  is `409 ORDER_BUSY`.
+- A correction names every line the order has, once (`ORDER_ITEMS_CHANGED` otherwise), each with
+  `position`, `quantity`, `fulfilledQuantity` (no more than the quantity) and `fulfillmentSource`
+  (`STORE`, `WAREHOUSE` or `BOTH`; required once anything is gathered), and always gives a
+  reason. Checked in this order: the employee's roles allow gathering (`orders.pick`), the order
+  exists and may be seen, `ORDER_STALE`, `ORDER_TERMINAL`, `ORDER_LIMIT` (the last version or the
+  last revision number), new lines, a restated line, only the administrator corrects (`403`),
+  `STOCK_ACTIVATION_REQUIRED` for an order of the stock workflow, `ORDER_ITEMS_CHANGED`,
+  `ORDER_UNCHANGED`, `EMPTY_ORDER` (no line left; cancel instead), `MONEY_OVERFLOW` (`400`), and
+  `ORDER_NOT_PREPARED` when an order that is `READY` or `DELIVERING` would keep a line not fully
+  gathered. The body may be up to 32 KiB.
+- A correction writes the order's next revision: one `order_revisions` row with who and why, the
+  lines that stay copied from the current revision with what each was sold as and at what price,
+  the order's `current_revision`, `total_uzs` and `version`, one `order_events` row
+  (`ORDER_CORRECTED`, `{fromVersion, toVersion, fromRevision, beforeTotalUzs, totalUzs}`) and one
+  `audit_log` row. Earlier revisions are never touched; the database checks, when the change is
+  kept, that the revision comes to the sum of its lines. Nobody is notified.
+- What the stock workflow alone allows is refused the way the running system refuses it while
+  that workflow is off, which is how production runs: `operationId` or `additions` (new lines)
+  with `409 STOCK_COMMITTED_CORRECTION`; `unitPriceUzs`, `unit` or `variantId` on a line with
+  `400 INVALID_REQUEST` "Legacy correction requests cannot supply snapshot prices, units or
+  variants"; and `correction-products` with `409 STOCK_COMMITTED_CORRECTION` for every order
+  that exists. An employee is refused (`403`) whatever their roles allow: the running system
+  lets an employee correct only confirmed orders of the stock workflow.
+- A correction does not look at what was paid for the order, as in the running system: an order
+  corrected to less than was paid for it is then answered `500 FINANCE_INTEGRITY` by the list.
+  Nothing records payments here yet, so this cannot arise until that is built; it is to be
+  decided with it.
+
+Differences, and what follows from them:
+
+- `allocations` in the body of a transition is refused as an unknown field. The running system
+  reads it only for orders of the stock workflow, which production has switched off and which
+  this backend does not move at all.
+- A correction that carries an `operationId` is not looked up among the requests already
+  answered. The running system keeps such a receipt only for a correction that added lines,
+  which needs the stock workflow; with it off there is nothing a repeat could find, and the
+  request is refused with `STOCK_COMMITTED_CORRECTION` either way.
+
+Not built yet: sales at the counter (`/api/admin/seller/*`), returns, and everything staff do
+with payments.

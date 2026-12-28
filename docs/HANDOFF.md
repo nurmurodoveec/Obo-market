@@ -29,25 +29,33 @@ move one group of routes at a time (see [MIGRATION_PLAN.md](MIGRATION_PLAN.md)).
 
 ## What is built
 
-64 of the running system's 122 method-and-address pairs are ported (the per-module list is in
+71 of the running system's 122 method-and-address pairs are ported (the per-module list is in
 the [README](../README.md); the order and status of the modules in
 [MIGRATION_PLAN.md](MIGRATION_PLAN.md)):
 
 - the public catalog, and the same catalog at the prices of whoever is signed in; sign-in,
   registration, sessions, passwords;
 - the customer's side of ordering and payment: quote, order, payment step with its QR, history;
+- for the staff: the overview, the list of orders, one order, its packing sheet, moving an
+  order from one status to the next or cancelling it, and correcting it (how many of each line
+  are ordered and gathered), so that an order can be taken from new to completed;
 - for the administrator: accounts, employees, roles and permissions, the record of changes,
   products with pictures, categories, product import from CSV/XLSX, customers' profiles and
   the prices agreed with single customers;
 - the frontend for all of the above: the shop for customers and the staff workspace at `/admin`.
 
-Not built: everything staff do with orders; QR upload and activation, recording payments,
+Not built: adding a line to an order or changing what a line is sold as (the running system
+allows both only under its stock workflow, which production has off), sales at the counter,
+returns; QR upload and activation, recording payments,
 settlements, the customer ledger; inventory (switched off in
 production); settings, exports, notifications; their screens; the cut-over itself.
 
-Last full runs, on 28 December 2026: backend `mvn clean verify` with 502 unit and 607 integration
-tests; frontend 418 tests, lint, type check and build; every script in `tools/checks` from a
-freshly created and seeded database (48 + 23 + 28 + 22 browser checks, 992 screens, both smokes).
+Last full runs, on 28 December 2026 (on Windows): backend `mvn clean verify` with 525 unit and
+799 integration tests (two unit tests of `LocalImageStoreTest` need the right to make symbolic
+links and error without it); frontend 544 tests, lint, type check and build (one test,
+`ProductEditPage.test.tsx` "opens on what is stored…", navigates after it renders and fails on a
+loaded machine; it does so on `main` too); every script in `tools/checks` on a seeded database
+(48 + 23 + 28 + 22 + 27 + 25 browser checks, 1216 screens, the four smokes).
 
 ## How a piece of work is done here
 

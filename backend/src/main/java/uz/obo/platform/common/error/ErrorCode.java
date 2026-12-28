@@ -46,6 +46,19 @@ public enum ErrorCode {
   PAYMENT_QR_NOT_FOUND(Kind.NOT_FOUND, "PAYMENT_QR_UNAVAILABLE", "The payment QR is not available"),
   PAYMENT_CHECKOUT_EXPIRED(
       Kind.CONFLICT, "The checkout expired; contact the shop with your reference if you paid"),
+  ORDER_STALE(Kind.CONFLICT, "The order changed; refresh before editing"),
+  ORDER_TERMINAL(Kind.CONFLICT, "The order is closed"),
+  ORDER_LIMIT(Kind.CONFLICT, "The order cannot be edited further"),
+  ORDER_ITEMS_CHANGED(
+      Kind.CONFLICT, "Corrections must include every current order line exactly once"),
+  ORDER_UNCHANGED(Kind.CONFLICT, "There are no order changes to save"),
+  EMPTY_ORDER(Kind.CONFLICT, "An order must contain an item; use cancellation instead"),
+  STOCK_COMMITTED_CORRECTION(Kind.CONFLICT, "New-line corrections require an unconfirmed V5 order"),
+  INVALID_TRANSITION(Kind.CONFLICT, "This order status transition is not allowed"),
+  ORDER_NOT_PREPARED(Kind.CONFLICT, "Mark every item prepared and select its assembly source"),
+  ORDER_NOT_CONFIRMED(Kind.CONFLICT, "Printing is available only for confirmed orders"),
+  STOCK_ACTIVATION_REQUIRED(
+      Kind.CONFLICT, "Inventory requires verified opening counts and explicit activation"),
   ACCOUNT_CONFLICT(Kind.CONFLICT, "An account with that identity already exists"),
   ACCOUNT_STALE(Kind.CONFLICT, "The account changed; refresh before saving"),
   VERSION_CONFLICT(Kind.CONFLICT, "The catalog record changed; reload it before saving"),
@@ -78,6 +91,7 @@ public enum ErrorCode {
   MEDIA_UNAVAILABLE(Kind.UNAVAILABLE, "Persistent image storage is unavailable"),
   PAYMENT_QR_INTEGRITY(Kind.UNAVAILABLE, "The payment image could not be verified"),
   ORDER_INTEGRITY(Kind.INTERNAL, "The order could not be loaded"),
+  FINANCE_INTEGRITY(Kind.INTERNAL, "The order payments need an authorized review"),
   INTERNAL_ERROR(Kind.INTERNAL, "The request could not be completed");
 
   /** What went wrong, independent of transport. The web layer maps it to an HTTP status. */

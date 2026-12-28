@@ -1,0 +1,315 @@
+/* One order in the list: when and what state on the first line, who and how much below. */
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  align-items: baseline;
+  min-height: 64px;
+  padding: 12px 16px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.row:hover {
+  background: var(--color-chip);
+}
+.row:focus-visible {
+  outline-offset: -3px;
+}
+li + li > .row {
+  box-shadow: inset 0 1px 0 var(--color-line);
+}
+.who {
+  min-width: 0;
+  color: var(--color-heading);
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.total {
+  color: var(--color-heading);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+.owed {
+  color: var(--color-danger);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* Where an order is: a word on a tint; an order that needs someone stands out. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--color-chip);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.status[data-status='NEW'] {
+  background: var(--color-link);
+  color: var(--color-surface);
+}
+.status[data-status='CANCELLED'] {
+  color: var(--color-danger);
+}
+
+/* How many orders wait at each step; each number shows those orders. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.step {
+  display: grid;
+  gap: 2px;
+  min-height: 64px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+}
+.step strong {
+  color: var(--color-heading);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.step[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--color-link);
+}
+
+.lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lines > li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 10px 0;
+}
+.lines > li + li {
+  box-shadow: inset 0 1px 0 var(--color-line);
+}
+.lineName {
+  min-width: 0;
+  color: var(--color-heading);
+  overflow-wrap: anywhere;
+}
+.lineMeta {
+  grid-column: 1;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+.lines strong,
+.sum strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sum {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  box-shadow: inset 0 1px 0 var(--color-line);
+  color: var(--color-heading);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.events {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.events > li {
+  display: grid;
+  gap: 2px;
+}
+.events span {
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+.reasonField {
+  display: grid;
+  gap: 6px;
+}
+.reasonField textarea {
+  min-height: 88px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+/* The lines of an order, open for correcting. */
+.correction {
+  display: grid;
+  gap: 12px;
+}
+.gatherAll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+.correctedLine {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  box-shadow: inset 0 1px 0 var(--color-line);
+}
+.correctedLine legend {
+  /* A legend sits on the frame it has not got; this puts it inside, like the other texts. */
+  float: left;
+  width: 100%;
+  padding: 0;
+  color: var(--color-heading);
+  overflow-wrap: anywhere;
+}
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.control {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.control label {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.control input,
+.control select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.control input:disabled,
+.control select:disabled {
+  opacity: 0.55;
+}
+.control [aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+@media (max-width: 520px) {
+  .controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .controls > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The sheet an order is gathered from: black on white, made to be printed. */
+.sheet {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border-radius: var(--radius-card);
+  background: #fff;
+  color: #000;
+}
+.sheet h1 {
+  font-size: 20px;
+  /* An order number is one long word. */
+  overflow-wrap: anywhere;
+}
+.sheet dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+.sheet dt {
+  font-size: 12px;
+  text-transform: uppercase;
+}
+.sheet dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.tableWrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.sheet table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.sheet th,
+.sheet td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #000;
+  text-align: start;
+  vertical-align: top;
+}
+.sheet .number {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+.signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  margin-top: 40px;
+  font-size: 13px;
+}
+.signatures p {
+  padding-top: 6px;
+  border-top: 1px solid #000;
+}
+
+@media print {
+  .tools {
+    display: none;
+  }
+  .sheet {
+    padding: 0;
+    border-radius: 0;
+  }
+  .tableWrap {
+    overflow: visible;
+  }
+  /* Paper is as wide as it is: the table fits it instead of asking to be scrolled. */
+  .sheet table {
+    min-width: 0;
+  }
+}

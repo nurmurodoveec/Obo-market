@@ -19,6 +19,12 @@ export const SECTION_ICONS = {
       <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
     </svg>
   ),
+  orders: (
+    <svg {...base}>
+      <path d="M7 4h10a1 1 0 0 1 1 1v15l-3-1.8-3 1.8-3-1.8L6 20V5a1 1 0 0 1 1-1z" />
+      <path d="M9.5 9h5M9.5 12.5h5" />
+    </svg>
+  ),
   products: (
     <svg {...base}>
       <path d="M12 3 4 7v10l8 4 8-4V7z" />

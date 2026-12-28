@@ -69,6 +69,40 @@ public class StaffAccessService {
   }
 
   /**
+   * For reading orders, in the ordering module, as the first step inside its own transaction:
+   * checks the session under lock and that this member of staff may see orders at all.
+   *
+   * @param work what is about to be done to an order, if anything; the employee's roles must allow
+   *     that too
+   * @throws ApplicationException {@code UNAUTHENTICATED}, {@code PASSWORD_CHANGE_REQUIRED} or
+   *     {@code FORBIDDEN}
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public OrderDeskAccess requireOrderDesk(String tokenHash, Optional<OrderWork> work) {
+    AuthenticatedSession staff = gate.staff(tokenHash);
+    StaffAccess access = gate.accessOf(staff);
+    if (access.headAdministrator()) {
+      return new OrderDeskAccess(staff.userId(), true, false);
+    }
+    boolean all = access.allows(Permission.ORDERS_READ_ALL);
+    if (access.employeeId() == null || !(all || access.allows(Permission.ORDERS_READ_OWN))) {
+      throw new ApplicationException(ErrorCode.FORBIDDEN);
+    }
+    work.ifPresent(kind -> {
+      Permission needed =
+          switch (kind) {
+            case UPDATE -> Permission.ORDERS_UPDATE;
+            case PICK -> Permission.ORDERS_PICK;
+            case ISSUE -> Permission.ORDERS_ISSUE;
+          };
+      if (!access.allows(needed)) {
+        throw new ApplicationException(ErrorCode.FORBIDDEN);
+      }
+    });
+    return new OrderDeskAccess(staff.userId(), false, !all);
+  }
+
+  /**
    * Customers who can sign in, for staff who serve them. Needs {@link Permission#CUSTOMERS_LOOKUP}.
    *
    * @param search part of a name or a phone number, or a whole customer profile id

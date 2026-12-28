@@ -28,6 +28,16 @@ WITHDRAW = {'uz': 'Olib tashlash', 'uzc': 'Олиб ташлаш', 'ru': 'Убр
 CUSTOMER = sql("select id from customers where display_name='Namuna mijoz'"); wafers = sql("select id from products where sku='SAMPLE-B02'")
 def no_prices(): sql("delete from customer_price_overrides where customer_id='%s'" % CUSTOMER)
 no_prices(); sql("insert into customer_price_overrides (customer_id, product_id, pack_type, unit, special_price_uzs) values ('%s','%s','A','BLOCK',14500), ('%s','%s','B','BOX',9000)" % (CUSTOMER, pid, CUSTOMER, wafers))
+# An open order and a confirmed one for the sweep to look at. Orders cannot be removed, so the
+# ones a run before left are used again.
+def an_order(where):
+    return sql("select id from orders where inventory_workflow = 'LEGACY' and %s order by created_at desc limit 1" % where)
+OPEN = an_order("status = 'NEW'") or lib.place_order(pid, 'DRIVER', 'Aziz Karimov nomidagi juda uzun nomli ulgurji savdo do‘koni MChJ')['id']
+SHEET = an_order("status = 'CONFIRMED'")
+if not SHEET:
+    SHEET = lib.place_order(pid, 'DRIVER', 'Aziz Karimov nomidagi juda uzun nomli ulgurji savdo do‘koni MChJ', 3)['id']
+    answer = lib.administrator().call('POST', '/api/admin/orders/%s/transitions' % SHEET, {'expectedVersion': 1, 'status': 'CONFIRMED'})
+    assert answer[0] == 200, answer
 WHO = "history.replaceState({usr: {from: '?q=Namuna', name: 'Aziz Karimov nomidagi juda uzun nomli ulgurji savdo do‘koni MChJ', wholesale: false}, key: 'default', idx: 0}, '')"
 only = sys.argv[1] if len(sys.argv) > 1 else None; bad = 0; seen = 0
 try:
@@ -68,6 +78,14 @@ try:
                         look('roles', '/admin/roles', 'main ul li')
                         look('role form', '/admin/roles', 'main ul li', then(EDIT[lang]))
                         look('history', '/admin/history/' + emp, 'main h1')
+                        look('orders', '/admin/orders', 'main ul li a')
+                        look('orders, none found', '/admin/orders?q=zzzzzz', 'main h1')
+                        look('order', '/admin/orders/' + OPEN, 'main ol li')
+                        look('order: cancelling asked about', '/admin/orders/' + OPEN, 'main ol li', lambda: p.locator('main button[data-danger=true]').click())
+                        look('order: correcting', '/admin/orders/' + OPEN, 'main ol li',
+                             lambda: p.locator('main section[aria-labelledby=order-lines] button').first.click())
+                        look('order confirmed', '/admin/orders/' + SHEET, 'main ol li')
+                        look('packing sheet', '/admin/orders/%s/print' % SHEET, 'main article')
                         def file(name, then):
                             def go(): p.locator('main input[type=file]').set_input_files(str(lib.REPOSITORY / 'tools/checks/import-files' / name)); p.wait_for_selector(then)
                             return go
