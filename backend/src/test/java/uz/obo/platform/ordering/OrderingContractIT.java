@@ -171,6 +171,48 @@ class OrderingContractIT {
     assertThat(move(guest, "{\"expectedVersion\":1,\"status\":\"CANCELLED\"}"))
         .hasStatus(400)
         .matches(MATCHES_CONTRACT);
+    String gathered =
+        "{\"position\":1,\"quantity\":1,\"fulfilledQuantity\":1,\"fulfillmentSource\":\"STORE\"}";
+    String correction = "{\"expectedVersion\":%d,\"reason\":\"Yig'ildi\",\"items\":[%s]%s}";
+    assertThat(correct(guest, correction.formatted(1, gathered, "")))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    identity.sync();
+    assertThat(correct(guest, correction.formatted(1, gathered, "")))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    // Gathered from nowhere: nothing the contract's types can say.
+    assertThat(correct(guest, correction.formatted(2, gathered.replace("\"STORE\"", "null"), "")))
+        .hasStatus(400)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            correct(
+                guest,
+                correction.formatted(
+                    2,
+                    gathered,
+                    ",\"operationId\":\"" + UUID.randomUUID() + "\",\"additions\":[]")))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(correct(UUID.randomUUID(), correction.formatted(1, gathered, "")))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+    String products = "/api/admin/orders/" + guest + "/correction-products";
+    assertThat(staff(products)).hasStatus(409).matches(MATCHES_CONTRACT);
+    assertThat(staff(products + "?query=shokolad&page=2")).hasStatus(409).matches(MATCHES_CONTRACT);
+    assertThat(staff("/api/admin/orders/" + UUID.randomUUID() + "/correction-products"))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder correct(UUID order, String body) {
+    return mvc.post()
+        .uri("/api/admin/orders/" + order + "/corrections")
+        .header("Origin", "https://shop.test")
+        .header("X-CSRF-Token", IdentityFixture.CSRF_TOKEN)
+        .cookie(new Cookie("__Host-obo_session", IdentityFixture.SESSION_TOKEN))
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body);
   }
 
   private MockMvcTester.MockMvcRequestBuilder staff(String path) {

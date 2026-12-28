@@ -72,6 +72,17 @@ public record StaffOrder(
   public record Line(int position, OrderRecord.Line line) {}
 
   /**
+   * What a correction makes of one line.
+   *
+   * @param quantity how many are ordered now; none takes the line out of the order
+   * @param fulfilledQuantity how many of them are gathered
+   * @param fulfillmentSource {@code STORE}, {@code WAREHOUSE} or {@code BOTH}; {@code null} while
+   *     nothing is gathered
+   */
+  public record LineChange(
+      int position, int quantity, int fulfilledQuantity, String fulfillmentSource) {}
+
+  /**
    * The lines of an order as they were after one change.
    *
    * @param actor who changed it; {@code null} for the first revision

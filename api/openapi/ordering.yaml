@@ -570,6 +570,92 @@ paths:
         '403': { $ref: '#/components/responses/StaffError' }
         '404': { $ref: '#/components/responses/StaffError' }
         '409': { $ref: '#/components/responses/StaffError' }
+  /api/admin/orders/{id}/corrections:
+    post:
+      operationId: correctStaffOrder
+      summary: Change how many of each line are ordered and gathered
+      description: >
+        Names every line the order has, once, with what it is to become; a quantity of 0 takes the
+        line out. The order gets its next revision, a new total and the next version; earlier
+        revisions stay as they were. What a line is sold as and at what price cannot be changed,
+        and no line can be added: both belong to the stock workflow (`V5`), which is not in use, so
+        `unitPriceUzs`, `unit` and `variantId` on a line are refused with 400 and `operationId` or
+        `additions` with 409 `STOCK_COMMITTED_CORRECTION`. Only the administrator corrects orders.
+        An order that is READY or DELIVERING must keep every remaining line fully gathered. The
+        change is recorded in the order's events and in the audit log. Nobody is notified. The
+        body may be up to 32 KiB.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: Origin, in: header, required: true, schema: { type: string } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { $ref: '#/components/schemas/Token' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedVersion, reason, items]
+              properties:
+                expectedVersion: { type: integer, minimum: 1, description: The version of the order the correction was decided on. }
+                reason: { type: string, minLength: 1, maxLength: 2000, description: No control characters. }
+                operationId: { type: string, description: 'Marks a request that adds lines; always refused.' }
+                additions:
+                  type: array
+                  maxItems: 100
+                  description: New lines; always refused when there are any.
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [productId, variantId, unit, quantity, expectedUnitPriceUzs]
+                    properties:
+                      productId: { type: string }
+                      variantId: { type: string, nullable: true }
+                      unit: { $ref: '#/components/schemas/SaleUnit' }
+                      quantity: { type: integer, minimum: 1 }
+                      expectedUnitPriceUzs: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [position, quantity, fulfilledQuantity, fulfillmentSource]
+                    properties:
+                      position: { type: integer, minimum: 1 }
+                      quantity: { type: integer, minimum: 0, description: 0 takes the line out of the order. }
+                      fulfilledQuantity: { type: integer, minimum: 0, description: No more than the quantity. }
+                      fulfillmentSource: { type: string, nullable: true, enum: [STORE, WAREHOUSE, BOTH, null], description: Required once anything is gathered. }
+                      unitPriceUzs: { type: string, pattern: '^[1-9][0-9]{0,18}$', description: Always refused. }
+                      unit: { $ref: '#/components/schemas/SaleUnit' }
+                      variantId: { type: string, nullable: true, description: Always refused. }
+      responses:
+        '200': { $ref: '#/components/responses/StaffOrder' }
+        '400': { $ref: '#/components/responses/StaffError' }
+        '401': { $ref: '#/components/responses/StaffError' }
+        '403': { $ref: '#/components/responses/StaffError' }
+        '404': { $ref: '#/components/responses/StaffError' }
+        '409': { $ref: '#/components/responses/StaffError' }
+        '413': { $ref: '#/components/responses/StaffError' }
+  /api/admin/orders/{id}/correction-products:
+    get:
+      operationId: listProductsForNewOrderLine
+      summary: The products a new line could be chosen from; always refused
+      description: >
+        Kept at the running system's address. Lines are added only under the stock workflow
+        (`V5`), which is not in use, so for an order that exists this answers 409
+        `STOCK_COMMITTED_CORRECTION`. For the administrator only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: query, in: query, schema: { type: string, maxLength: 160 }, description: No control characters. }
+        - { name: page, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,5}$' }, description: 'No further than 41668.' }
+      responses:
+        '400': { $ref: '#/components/responses/StaffError' }
+        '401': { $ref: '#/components/responses/StaffError' }
+        '403': { $ref: '#/components/responses/StaffError' }
+        '404': { $ref: '#/components/responses/StaffError' }
+        '409': { $ref: '#/components/responses/StaffError' }
 components:
   responses:
     StaffOrder:
@@ -584,11 +670,14 @@ components:
               item: { $ref: '#/components/schemas/StaffOrderDetail' }
     StaffError:
       description: >
-        400 `INVALID_REQUEST`; 401 `UNAUTHENTICATED`; 403 `FORBIDDEN` (the roles do not allow it,
-        or only the administrator may), `ORIGIN_INVALID`, `CSRF_INVALID`,
-        `PASSWORD_CHANGE_REQUIRED`; 404 `NOT_FOUND`; 409 `ORDER_STALE` (the order has another
-        version now), `ORDER_TERMINAL` (it is closed), `ORDER_LIMIT`, `INVALID_TRANSITION`,
-        `ORDER_NOT_PREPARED`, `ORDER_NOT_CONFIRMED` (no sheet yet), `STOCK_ACTIVATION_REQUIRED`,
+        400 `INVALID_REQUEST`, `MONEY_OVERFLOW` (a corrected order would come to more than can be
+        kept); 401 `UNAUTHENTICATED`; 403 `FORBIDDEN` (the roles do not allow it, or only the
+        administrator may), `ORIGIN_INVALID`, `CSRF_INVALID`, `PASSWORD_CHANGE_REQUIRED`;
+        404 `NOT_FOUND`; 409 `ORDER_STALE` (the order has another version now), `ORDER_TERMINAL`
+        (it is closed), `ORDER_LIMIT`, `INVALID_TRANSITION`, `ORDER_NOT_PREPARED`,
+        `ORDER_NOT_CONFIRMED` (no sheet yet), `STOCK_ACTIVATION_REQUIRED`, `ORDER_ITEMS_CHANGED`
+        (a correction must name every line the order has, once), `ORDER_UNCHANGED`, `EMPTY_ORDER`
+        (no line would be left; cancel instead), `STOCK_COMMITTED_CORRECTION` (new lines),
         `ORDER_BUSY` (retry the same request); 413 `REQUEST_TOO_LARGE`; 429 `RATE_LIMITED`;
         500 `FINANCE_INTEGRITY` (more was paid for an order than it costs).
       content:

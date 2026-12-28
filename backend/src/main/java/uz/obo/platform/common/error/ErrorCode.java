@@ -49,6 +49,11 @@ public enum ErrorCode {
   ORDER_STALE(Kind.CONFLICT, "The order changed; refresh before editing"),
   ORDER_TERMINAL(Kind.CONFLICT, "The order is closed"),
   ORDER_LIMIT(Kind.CONFLICT, "The order cannot be edited further"),
+  ORDER_ITEMS_CHANGED(
+      Kind.CONFLICT, "Corrections must include every current order line exactly once"),
+  ORDER_UNCHANGED(Kind.CONFLICT, "There are no order changes to save"),
+  EMPTY_ORDER(Kind.CONFLICT, "An order must contain an item; use cancellation instead"),
+  STOCK_COMMITTED_CORRECTION(Kind.CONFLICT, "New-line corrections require an unconfirmed V5 order"),
   INVALID_TRANSITION(Kind.CONFLICT, "This order status transition is not allowed"),
   ORDER_NOT_PREPARED(Kind.CONFLICT, "Mark every item prepared and select its assembly source"),
   ORDER_NOT_CONFIRMED(Kind.CONFLICT, "Printing is available only for confirmed orders"),

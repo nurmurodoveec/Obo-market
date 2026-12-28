@@ -29,6 +29,7 @@ import uz.obo.platform.identity.application.AuthenticatedSession;
 import uz.obo.platform.identity.application.StaffAccessService;
 import uz.obo.platform.ordering.application.StaffOrderService;
 import uz.obo.platform.ordering.domain.OrderStatus;
+import uz.obo.platform.ordering.domain.StaffOrder;
 import uz.obo.platform.testing.CatalogFixture;
 import uz.obo.platform.testing.IdentityFixture;
 import uz.obo.platform.testing.OrderFixture;
@@ -92,14 +93,15 @@ class StaffOrderRaceIT {
           jdbc.sql("DELETE FROM auth_sessions WHERE user_id = ?").param(admin).update();
           jdbc.sql("DELETE FROM users WHERE id = ?").param(admin).update();
         });
-    for (String table : List.of("orders", "order_events", "order_items", "audit_log", "users")) {
+    for (String table :
+        List.of("orders", "order_events", "order_items", "order_revisions", "audit_log", "users")) {
       assertThat(count("SELECT count(*) FROM " + table)).as(table).isZero();
     }
   }
 
   @Test
   void theSameStepAskedForManyTimesAtOnceIsTakenOnce() throws Exception {
-    List<String> outcomes = atOnce(AT_ONCE, turn -> OrderStatus.CONFIRMED);
+    List<String> outcomes = atOnce(AT_ONCE, turn -> moveTo(OrderStatus.CONFIRMED));
 
     assertThat(outcomes).filteredOn("ok"::equals).hasSize(1);
     assertThat(outcomes).filteredOn(outcome -> !"ok".equals(outcome)).hasSize(AT_ONCE - 1);
@@ -113,7 +115,8 @@ class StaffOrderRaceIT {
   @Test
   void anOrderConfirmedAndCancelledAtOnceEndsAsOneOfTheTwo() throws Exception {
     List<String> outcomes =
-        atOnce(AT_ONCE, turn -> turn % 2 == 0 ? OrderStatus.CONFIRMED : OrderStatus.CANCELLED);
+        atOnce(
+            AT_ONCE, turn -> moveTo(turn % 2 == 0 ? OrderStatus.CONFIRMED : OrderStatus.CANCELLED));
 
     assertThat(outcomes).filteredOn("ok"::equals).hasSize(1);
     assertThat(outcomes).isSubsetOf("ok", "ORDER_STALE", "ORDER_BUSY");
@@ -131,8 +134,75 @@ class StaffOrderRaceIT {
     assertThat(count("SELECT count(*) FROM audit_log WHERE entity_type = 'Order'")).isEqualTo(1);
   }
 
+  @Test
+  void theSameCorrectionAskedForManyTimesAtOnceIsMadeOnce() throws Exception {
+    List<String> outcomes = atOnce(AT_ONCE, turn -> leave(1));
+
+    assertThat(outcomes).filteredOn("ok"::equals).hasSize(1);
+    assertThat(outcomes).isSubsetOf("ok", "ORDER_STALE", "ORDER_BUSY");
+    assertThat(new OrderFixture(jdbc).versionOf(order)).isEqualTo(2);
+    // Kept for good, so the database has run the checks it leaves until then.
+    assertThat(
+            jdbc.sql(
+                    "SELECT revision || ':' || total_uzs FROM order_revisions"
+                        + " WHERE order_id = ? ORDER BY revision")
+                .param(order)
+                .query(String.class)
+                .list())
+        .containsExactly("1:300000", "2:150000");
+    assertThat(
+            jdbc.sql(
+                    "SELECT revision || ':' || quantity || ':' || line_total_uzs FROM order_items"
+                        + " WHERE order_id = ? ORDER BY revision")
+                .param(order)
+                .query(String.class)
+                .list())
+        .containsExactly("1:2:300000", "2:1:150000");
+    assertThat(
+            jdbc.sql("SELECT current_revision || ':' || total_uzs FROM orders WHERE id = ?")
+                .param(order)
+                .query(String.class)
+                .single())
+        .isEqualTo("2:150000");
+    assertThat(recorded("ORDER_CORRECTED")).isEqualTo(1);
+    assertThat(count("SELECT count(*) FROM audit_log WHERE entity_type = 'Order'")).isEqualTo(1);
+  }
+
+  @Test
+  void anOrderCorrectedAndConfirmedAtOnceTakesOneOfTheTwo() throws Exception {
+    List<String> outcomes =
+        atOnce(AT_ONCE, turn -> turn % 2 == 0 ? leave(1) : moveTo(OrderStatus.CONFIRMED));
+
+    assertThat(outcomes).filteredOn("ok"::equals).hasSize(1);
+    assertThat(outcomes).isSubsetOf("ok", "ORDER_STALE", "ORDER_BUSY");
+    assertThat(new OrderFixture(jdbc).versionOf(order)).isEqualTo(2);
+    boolean confirmed = "CONFIRMED".equals(new OrderFixture(jdbc).statusOf(order));
+    assertThat(recorded("ORDER_STATUS_CHANGED")).isEqualTo(confirmed ? 1 : 0);
+    assertThat(recorded("ORDER_CORRECTED")).isEqualTo(confirmed ? 0 : 1);
+    assertThat(count("SELECT count(*) FROM order_revisions")).isEqualTo(confirmed ? 1 : 2);
+    assertThat(count("SELECT count(*) FROM audit_log WHERE entity_type = 'Order'")).isEqualTo(1);
+  }
+
+  private Runnable moveTo(OrderStatus status) {
+    return () -> orders.transition(session, order, 1, status, Optional.of("Bir vaqtda"));
+  }
+
+  /** A correction, decided on version 1, that leaves this many boxes of the order's one line. */
+  private Runnable leave(int boxes) {
+    return () ->
+        orders.correct(
+            session,
+            order,
+            new StaffOrderService.Correction(
+                1,
+                "Bir vaqtda",
+                false,
+                false,
+                List.of(new StaffOrder.LineChange(1, boxes, 0, null))));
+  }
+
   /** Asks for a change that many times at the same moment, each decided on version 1. */
-  private List<String> atOnce(int times, java.util.function.IntFunction<OrderStatus> wanted)
+  private List<String> atOnce(int times, java.util.function.IntFunction<Runnable> wanted)
       throws Exception {
     ExecutorService pool = Executors.newFixedThreadPool(times);
     CountDownLatch ready = new CountDownLatch(times);
@@ -140,13 +210,13 @@ class StaffOrderRaceIT {
     try {
       List<Future<String>> asked = new ArrayList<>();
       for (int turn = 0; turn < times; turn++) {
-        OrderStatus status = wanted.apply(turn);
+        Runnable asking = wanted.apply(turn);
         Callable<String> change =
             () -> {
               ready.countDown();
               go.await();
               try {
-                orders.transition(session, order, 1, status, Optional.of("Bir vaqtda"));
+                asking.run();
                 return "ok";
               } catch (ApplicationException refused) {
                 return refused.code().name();
@@ -167,10 +237,12 @@ class StaffOrderRaceIT {
   }
 
   private int changesRecorded() {
-    return jdbc.sql(
-            "SELECT count(*) FROM order_events"
-                + " WHERE order_id = ? AND action = 'ORDER_STATUS_CHANGED'")
-        .param(order)
+    return recorded("ORDER_STATUS_CHANGED");
+  }
+
+  private int recorded(String action) {
+    return jdbc.sql("SELECT count(*) FROM order_events WHERE order_id = ? AND action = ?")
+        .params(order, action)
         .query(Integer.class)
         .single();
   }

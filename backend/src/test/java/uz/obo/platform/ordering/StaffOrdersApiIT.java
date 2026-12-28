@@ -8,6 +8,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -599,7 +600,10 @@ class StaffOrdersApiIT {
     @Test
     void theAdministratorConfirmsANewOrder() {
       UUID order = order().create();
-      clock.holdAt(Instant.parse("2026-12-28T09:15:30.123456Z"));
+      // Near now, so that the session is neither from the future nor long idle.
+      Instant second = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+      clock.holdAt(second.plusNanos(123_456_000));
+      String moment = second.toString().replace("Z", ".123Z");
 
       MvcTestResult result = move(order, ADMIN_TOKEN, 1, "CONFIRMED");
 
@@ -608,7 +612,7 @@ class StaffOrdersApiIT {
           .containsEntry("id", order.toString())
           .containsEntry("status", "CONFIRMED")
           .containsEntry("version", 2)
-          .containsEntry("updatedAt", "2026-12-28T09:15:30.123Z")
+          .containsEntry("updatedAt", moment)
           .containsEntry("createdAt", "2026-12-20T08:00:00.000Z");
       Map<String, Object> event = JsonPath.read(body(result), "$.item.events[1]");
       assertThat(event)
@@ -617,7 +621,7 @@ class StaffOrdersApiIT {
           .containsEntry("toStatus", "CONFIRMED")
           .containsEntry("revision", 1)
           .containsEntry("reason", null)
-          .containsEntry("createdAt", "2026-12-28T09:15:30.123Z")
+          .containsEntry("createdAt", moment)
           .containsEntry("details", Map.of("fromVersion", 1, "toVersion", 2));
       assertThat(JsonPath.<Map<String, Object>>read(body(result), "$.item.events[1].actor"))
           .containsOnly(
@@ -634,7 +638,7 @@ class StaffOrdersApiIT {
                   "before", "{\"status\": \"NEW\", \"version\": 1}",
                   "after", "{\"status\": \"CONFIRMED\", \"version\": 2}",
                   "reason", "",
-                  "created_at", "2026-12-28T09:15:30.123Z"));
+                  "created_at", moment));
     }
 
     @Test

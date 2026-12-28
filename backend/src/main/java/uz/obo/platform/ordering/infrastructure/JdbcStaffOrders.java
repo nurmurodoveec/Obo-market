@@ -383,6 +383,118 @@ class JdbcStaffOrders implements StaffOrders {
         .update();
   }
 
+  @Override
+  public void correct(
+      StaffOrder order,
+      List<StaffOrder.LineChange> kept,
+      long totalUzs,
+      String reason,
+      UUID actorId,
+      Instant now) {
+    UUID id = order.receipt().id();
+    String status = order.receipt().status().name();
+    int version = order.version();
+    int from = order.currentRevision();
+    int revision = from + 1;
+    String before = Long.toString(order.receipt().totalUzs());
+    String total = Long.toString(totalUzs);
+    jdbc.sql(
+            """
+            INSERT INTO order_revisions (order_id, revision, total_uzs, actor_id, reason, created_at)
+            VALUES (:id, :revision, :total, :actor, :reason, :now)
+            """)
+        .param("id", id)
+        .param("revision", revision)
+        .param("total", totalUzs)
+        .param("actor", actorId)
+        .param("reason", reason)
+        .param("now", Timestamp.from(now))
+        .update();
+    for (StaffOrder.LineChange line : kept) {
+      jdbc.sql(
+              """
+              INSERT INTO order_items (order_id, revision, position, product_id, sku_snapshot,
+                name_ru_snapshot, name_uz_snapshot, name_en_snapshot, name_uzc_snapshot,
+                pack_type_snapshot, pieces_per_box_snapshot, blocks_per_box_snapshot,
+                pieces_per_block_snapshot, variant_id, variant_kind_snapshot,
+                variant_name_ru_snapshot, variant_name_uz_snapshot, variant_name_uzc_snapshot,
+                variant_name_en_snapshot, unit, quantity, unit_price_uzs, line_total_uzs,
+                fulfilled_quantity, fulfillment_source, created_at)
+              SELECT order_id, :revision, position, product_id, sku_snapshot,
+                name_ru_snapshot, name_uz_snapshot, name_en_snapshot, name_uzc_snapshot,
+                pack_type_snapshot, pieces_per_box_snapshot, blocks_per_box_snapshot,
+                pieces_per_block_snapshot, variant_id, variant_kind_snapshot,
+                variant_name_ru_snapshot, variant_name_uz_snapshot, variant_name_uzc_snapshot,
+                variant_name_en_snapshot, unit, :quantity, unit_price_uzs,
+                unit_price_uzs * CAST(:quantity AS bigint), :fulfilled,
+                CAST(:source AS "FulfillmentSource"), :now
+              FROM order_items
+              WHERE order_id = :id AND revision = :from AND position = :position
+              """)
+          .param("revision", revision)
+          .param("quantity", line.quantity())
+          .param("fulfilled", line.fulfilledQuantity())
+          .param("source", line.fulfillmentSource(), Types.VARCHAR)
+          .param("now", Timestamp.from(now))
+          .param("id", id)
+          .param("from", from)
+          .param("position", line.position())
+          .update();
+    }
+    jdbc.sql(
+            """
+            UPDATE orders SET current_revision = :revision, total_uzs = :total,
+              version = version + 1, updated_at = :now
+            WHERE id = :id
+            """)
+        .param("revision", revision)
+        .param("total", totalUzs)
+        .param("now", Timestamp.from(now))
+        .param("id", id)
+        .update();
+    Map<String, Object> details = versions("fromVersion", version, "toVersion");
+    details.put("fromRevision", from);
+    details.put("beforeTotalUzs", before);
+    details.put("totalUzs", total);
+    jdbc.sql(
+            """
+            INSERT INTO order_events (order_id, actor_id, action, from_status, to_status, revision,
+              reason, details, created_at)
+            VALUES (:id, :actor, 'ORDER_CORRECTED', CAST(:status AS "OrderStatus"),
+              CAST(:status AS "OrderStatus"), :revision, :reason, CAST(:details AS jsonb), :now)
+            """)
+        .param("id", id)
+        .param("actor", actorId)
+        .param("status", status)
+        .param("revision", revision)
+        .param("reason", reason)
+        .param("details", json.writeValueAsString(details))
+        .param("now", Timestamp.from(now))
+        .update();
+    jdbc.sql(
+            """
+            INSERT INTO audit_log (actor_id, actor_role, action, entity_type, entity_id, before,
+              after, reason, created_at)
+            VALUES (:actor, 'ADMIN', 'ORDER_CORRECTED', 'Order', :entity,
+              CAST(:before AS jsonb), CAST(:after AS jsonb), :reason, :now)
+            """)
+        .param("actor", actorId)
+        .param("entity", id.toString())
+        .param("before", json.writeValueAsString(revised(from, version, before)))
+        .param("after", json.writeValueAsString(revised(revision, version + 1, total)))
+        .param("reason", reason)
+        .param("now", Timestamp.from(now))
+        .update();
+  }
+
+  private static Map<String, Object> revised(int revision, int version, String totalUzs) {
+    Map<String, Object> state = new LinkedHashMap<>();
+    state.put("revision", revision);
+    state.put("version", version);
+    state.put("totalUzs", totalUzs);
+    return state;
+  }
+
   private static Map<String, Object> versions(String before, int version, String after) {
     Map<String, Object> versions = new LinkedHashMap<>();
     versions.put(before, version);

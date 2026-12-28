@@ -1,6 +1,7 @@
 package uz.obo.platform.ordering.domain;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import uz.obo.platform.common.page.PageQuery;
@@ -26,4 +27,22 @@ public interface StaffOrders {
    * @param actorId the administrator making the change
    */
   void changeStatus(StaffOrder order, OrderStatus status, String reason, UUID actorId, Instant now);
+
+  /**
+   * Writes the order's next revision and makes it the current one: the lines that stay, each with
+   * what it was sold as and at what price, the new total and the next version. Records the change
+   * in the order's history and in the audit log. No earlier revision is touched.
+   *
+   * @param order the order as it is, locked
+   * @param kept the lines that stay, with their new quantities; at least one
+   * @param totalUzs what those lines come to
+   * @param actorId the administrator making the change
+   */
+  void correct(
+      StaffOrder order,
+      List<StaffOrder.LineChange> kept,
+      long totalUzs,
+      String reason,
+      UUID actorId,
+      Instant now);
 }

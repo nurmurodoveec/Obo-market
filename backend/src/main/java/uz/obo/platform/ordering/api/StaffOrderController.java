@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import uz.obo.platform.common.web.MaxBody;
 import uz.obo.platform.common.web.PageResponse;
 import uz.obo.platform.identity.application.AuthenticatedSession;
 import uz.obo.platform.identity.application.RequireAdministrator;
@@ -91,6 +92,36 @@ class StaffOrderController {
         detail(
             orders.transition(
                 session, orderId, change.expectedVersion(), change.status(), change.reason())));
+  }
+
+  /** Changes how many of each line are ordered and gathered; see {@link StaffOrderService}. */
+  @PostMapping("/orders/{id}/corrections")
+  @RequireStaff
+  @MaxBody(32 * 1024)
+  Map<String, Object> correct(
+      AuthenticatedSession session,
+      @PathVariable String id,
+      @RequestBody(required = false) Map<String, Object> body,
+      @RequestParam MultiValueMap<String, String> query) {
+    StaffOrderRequests.noQuery(query);
+    var orderId = StaffOrderRequests.id(id);
+    return Map.of(
+        "item", detail(orders.correct(session, orderId, StaffOrderRequests.correction(body))));
+  }
+
+  /**
+   * The products a new line could be chosen from. Kept at the running system's address; it answers
+   * as that system does while its stock workflow is off, with a refusal.
+   */
+  @GetMapping("/orders/{id}/correction-products")
+  @RequireAdministrator
+  void correctionProducts(
+      AuthenticatedSession session,
+      @PathVariable String id,
+      @RequestParam MultiValueMap<String, String> query) {
+    var orderId = StaffOrderRequests.id(id);
+    StaffOrderRequests.productSearch(query);
+    orders.productsForNewLine(session, orderId);
   }
 
   private static Map<String, Object> summary(StaffOrder.Summary order, boolean withMoney) {
