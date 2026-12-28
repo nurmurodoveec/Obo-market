@@ -54,18 +54,22 @@ class JpaCatalogRepository implements CatalogRepository {
   }
 
   @Override
-  public PageResult<Product> findProductsOnSale(ProductFilter filter, PageQuery page) {
+  public PageResult<Product> findProductsOnSale(
+      ProductFilter filter, PageQuery page, Optional<UUID> wholesaleCustomerId) {
     Page<ProductEntity> found =
         products.findOnSale(
             filter.categoryId().orElse(null),
             filter.text().map(JpaCatalogRepository::containsPattern).orElse(null),
             PageRequest.of(page.page() - 1, page.limit()));
-    return new PageResult<>(withRetailPrices(found.getContent()), found.getTotalElements());
+    return new PageResult<>(
+        withBuyerPrices(found.getContent(), wholesaleCustomerId), found.getTotalElements());
   }
 
   @Override
-  public Optional<Product> findProductOnSale(UUID id) {
-    return products.findOnSaleById(id).map(entity -> withRetailPrices(List.of(entity)).get(0));
+  public Optional<Product> findProductOnSale(UUID id, Optional<UUID> wholesaleCustomerId) {
+    return products
+        .findOnSaleById(id)
+        .map(entity -> withBuyerPrices(List.of(entity), wholesaleCustomerId).get(0));
   }
 
   /**
@@ -107,22 +111,30 @@ class JpaCatalogRepository implements CatalogRepository {
             .query(UUID.class)
             .list());
 
-    List<ProductEntity> onSale = products.findOnSaleByIdIn(sorted);
+    return withBuyerPrices(products.findOnSaleByIdIn(sorted), wholesaleCustomerId).stream()
+        .collect(Collectors.toMap(Product::id, product -> product));
+  }
+
+  /**
+   * Retail prices for a guest or a customer who is not approved; for an approved customer the
+   * wholesale prices, with that customer's personal prices in place of the ones they set.
+   */
+  private List<Product> withBuyerPrices(
+      List<ProductEntity> entities, Optional<UUID> wholesaleCustomerId) {
+    if (entities.isEmpty()) {
+      return List.of();
+    }
     PriceTier tier = wholesaleCustomerId.isPresent() ? PriceTier.WHOLESALE : PriceTier.RETAIL;
     Map<UUID, Map<SaleUnit, Long>> personal = new HashMap<>();
     wholesaleCustomerId.ifPresent(customer ->
         overrides
-            .findByCustomerIdAndProductIdIn(customer, sorted)
+            .findByCustomerIdAndProductIdIn(
+                customer, entities.stream().map(ProductEntity::id).toList())
             .forEach(override ->
                 personal
                     .computeIfAbsent(override.productId(), id -> new EnumMap<>(SaleUnit.class))
                     .put(override.unit(), override.specialPriceUzs())));
-    return withPrices(onSale, tier, personal).stream()
-        .collect(Collectors.toMap(Product::id, product -> product));
-  }
-
-  private List<Product> withRetailPrices(List<ProductEntity> entities) {
-    return withPrices(entities, PriceTier.RETAIL, Map.of());
+    return withPrices(entities, tier, personal);
   }
 
   /** One query for the prices of all the products instead of one per product. */
