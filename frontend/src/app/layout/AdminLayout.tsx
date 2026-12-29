@@ -8,7 +8,14 @@ import { Skeleton } from '@/shared/ui/states'
 import styles from './AdminLayout.module.css'
 
 /** The administrator's own sections; the API refuses them to anyone else. */
-const ADMINISTRATOR_SECTIONS = ['products', 'categories', 'accounts', 'employees', 'roles'] as const
+const ADMINISTRATOR_SECTIONS = [
+  'finance',
+  'products',
+  'categories',
+  'accounts',
+  'employees',
+  'roles',
+] as const
 
 /**
  * The staff workspace: the list of its sections and the page that is open. Nobody gets past it

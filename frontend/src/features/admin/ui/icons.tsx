@@ -25,6 +25,13 @@ export const SECTION_ICONS = {
       <path d="M9.5 9h5M9.5 12.5h5" />
     </svg>
   ),
+  finance: (
+    <svg {...base}>
+      <rect x="3.5" y="6" width="17" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.6" />
+      <path d="M6.8 9.5v5M17.2 9.5v5" />
+    </svg>
+  ),
   products: (
     <svg {...base}>
       <path d="M12 3 4 7v10l8 4 8-4V7z" />

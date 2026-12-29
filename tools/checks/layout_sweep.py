@@ -38,6 +38,21 @@ if not SHEET:
     SHEET = lib.place_order(pid, 'DRIVER', 'Aziz Karimov nomidagi juda uzun nomli ulgurji savdo do‘koni MChJ', 3)['id']
     answer = lib.administrator().call('POST', '/api/admin/orders/%s/transitions' % SHEET, {'expectedVersion': 1, 'status': 'CONFIRMED'})
     assert answer[0] == 200, answer
+# A customer who owes, a completed order waiting to be recorded as paid for and one recorded
+# already, for the finance screens. Money records cannot be removed, so a run before is used again.
+LONG = 'Aziz Karimov nomidagi juda uzun nomli ulgurji savdo do‘koni MChJ moliya'
+DEBTOR = sql("select c.id from customers c where c.display_name = '%s' and exists (select 1 from customer_ledger l where l.customer_id = c.id)" % LONG)
+if not DEBTOR:
+    import random, uuid
+    admin = lib.administrator(); buyer, made = lib.customer(LONG, '94%07d' % random.randrange(10 ** 7)); DEBTOR = made['customerId']
+    done = lib.complete_order(admin, lib.place_order(pid, 'DRIVER', LONG, 3, buyer=buyer)['id'])
+    answer = admin.call('POST', '/api/admin/finance/orders/%s/settlement' % done['id'], {'operationId': str(uuid.uuid4()), 'confirmed': True,
+        'expectedVersion': done['version'], 'expectedRevision': 2, 'mode': 'PARTIAL', 'paidUzs': '1000', 'method': 'TRANSFER', 'receivedAt': '2026-01-05T09:30:00Z'})
+    assert answer[0] == 200, answer
+    lib.complete_order(admin, lib.place_order(pid, 'DRIVER', LONG, 3, buyer=buyer)['id'])
+SETTLED = sql("select s.order_id from order_settlements s join orders o on o.id = s.order_id where o.customer_id = '%s' order by s.created_at limit 1" % DEBTOR)
+UNSETTLED = sql("select o.id from orders o where o.customer_id = '%s' and o.status = 'COMPLETED' and not exists (select 1 from order_settlements s where s.order_id = o.id) limit 1" % DEBTOR)
+assert SETTLED and UNSETTLED, (SETTLED, UNSETTLED)
 WHO = "history.replaceState({usr: {from: '?q=Namuna', name: 'Aziz Karimov nomidagi juda uzun nomli ulgurji savdo do‘koni MChJ', wholesale: false}, key: 'default', idx: 0}, '')"
 only = sys.argv[1] if len(sys.argv) > 1 else None; bad = 0; seen = 0
 try:
@@ -85,6 +100,19 @@ try:
                         look('order: correcting', '/admin/orders/' + OPEN, 'main ol li',
                              lambda: p.locator('main section[aria-labelledby=order-lines] button').first.click())
                         look('order confirmed', '/admin/orders/' + SHEET, 'main ol li')
+                        pay = 'main section[aria-labelledby=order-payment] '
+                        def partly(ask):
+                            def go():
+                                p.select_option('#settle-mode', 'PARTIAL'); p.locator(pay + 'form button[type=submit]').click()
+                                if ask: p.fill('#settle-paid', '1 000'); p.locator(pay + 'form button[type=submit]').click(); p.wait_for_selector(pay + 'form dl')
+                            return go
+                        look('order: money to record', '/admin/orders/' + UNSETTLED, pay + 'form')
+                        look('order: part payment refused', '/admin/orders/' + UNSETTLED, pay + 'form', partly(False))
+                        look('order: settlement asked about', '/admin/orders/' + UNSETTLED, pay + 'form', partly(True))
+                        look('order: money recorded', '/admin/orders/' + SETTLED, pay + 'ul li')
+                        look('finance', '/admin/finance', 'main ul li a')
+                        look('finance, none found', '/admin/finance?q=zzzzzz', 'main h1', lambda: p.wait_for_selector('main [aria-live]'))
+                        look('finance: an account', '/admin/finance/' + DEBTOR, 'main section[aria-labelledby=account-payments] ul li')
                         look('packing sheet', '/admin/orders/%s/print' % SHEET, 'main article')
                         def file(name, then):
                             def go(): p.locator('main input[type=file]').set_input_files(str(lib.REPOSITORY / 'tools/checks/import-files' / name)); p.wait_for_selector(then)

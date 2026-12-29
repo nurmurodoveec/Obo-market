@@ -8,6 +8,7 @@ import { formatDateTime } from '@/shared/lib/date'
 import { formatUzs } from '@/shared/lib/money'
 import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
 import { orderDeskErrorMessage } from '../../errors'
+import { OrderPayment } from '../../finance/components/OrderPayment'
 import { BackLink } from '../../ui/BackLink'
 import shared from '../../Workspace.module.css'
 import { useWorkspace } from '../../workspace'
@@ -176,6 +177,8 @@ function Details({ order }: { order: StaffOrder }) {
           <Lines order={order} />
         )}
       </section>
+
+      {!correcting && <OrderPayment orderId={order.id} />}
 
       {/* Keyed by the version: once the order has changed, a half-made decision is dropped. */}
       {move.isError && (

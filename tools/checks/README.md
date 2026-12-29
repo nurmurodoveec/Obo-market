@@ -21,15 +21,17 @@ are kept because each one has caught something the tests did not.
 | `customer_profile_flow.py` | A customer's profile: a new name, a new phone number (the customer's session ends), refusals, the record of changes | 22 |
 | `staff_orders_flow.py` | Orders in the workspace: the list and its overview, one order step by step, the packing sheet as it prints, a change made behind the page, cancelling with a reason, what an employee is shown | 27 |
 | `staff_order_corrections_flow.py` | Correcting an order through its page: fewer of a line, a line taken out, lines gathered, an order taken from new to completed, a correction made behind the page, what an employee is shown | 25 |
-| `layout_sweep.py` | 38 screens × 8 widths × 4 language-and-theme pairs: sideways scrolling, parts past the edge, touch targets under 44 px, clipped text, page errors | 1216 screens |
+| `finance_flow.py` | Recording money through an order's page: a part payment asked about and confirmed, the debt followed to the customer's account and the list of customers, on credit, a guest's order, a settlement made behind the page, what an employee is shown | 33 |
+| `layout_sweep.py` | 45 screens × 8 widths × 4 language-and-theme pairs: sideways scrolling, parts past the edge, touch targets under 44 px, clipped text, page errors | 1440 screens |
 | `personal_prices_smoke.py` | The personal-price endpoints over HTTP, with simultaneous requests | — |
 | `priced_catalog_flow.py` | The shop's product and catalog pages for a guest, for the customer a personal price was agreed with, and after signing out: the prices shown and the address they are read from | 9 |
 | `priced_catalog_smoke.py` | The catalog at the viewer's prices over HTTP: a personal price reaches that customer's catalog and cart and nobody else's; reads around a change of the price; an ended session | — |
 | `customer_profile_smoke.py` | The customer-profile endpoints over HTTP, with simultaneous requests | — |
 | `staff_orders_smoke.py` | The staff order endpoints over HTTP as the administrator and three employees, with simultaneous changes of one order | — |
 | `staff_order_corrections_smoke.py` | The correction endpoints over HTTP: refusals, revisions, an order taken from new to completed, simultaneous corrections, a correction against a confirmation, employees (39 checks) | — |
+| `finance_smoke.py` | The finance endpoints over HTTP: refusals, an order paid in part, on credit and in full, a guest's order, the same operation again and many times at once, many operations for one order at once, the reads, employees (45 checks) | — |
 | `session_mark_measure.py` | Measures many requests of one session at once: time, refusals, transactions the database made start over | — |
-| `lib.py` | Settings, the database, an API client, signing in, placing an order as a guest, making an employee, the tally of checks | — |
+| `lib.py` | Settings, the database, an API client, signing in, making a customer who is signed in, placing an order as a guest or as that customer, taking an order to completed, making an employee, the tally of checks | — |
 | `import-files/` | The files `import_flow.py` and `layout_sweep.py` upload | — |
 
 Of the customer's side of the shop only the prices on the product and catalog pages have a script

@@ -146,17 +146,18 @@ def administrator():
     return client
 
 
-def place_order(product, delivery='STORE', name='Buyurtma sinovi', quantity=1, more=()):
-    """Places an order the way a guest's browser does and gives it as the API answered: a
-    context, a quote for boxes of a product, then the order itself. `more` adds lines, each a
-    product, a unit and a quantity. An order stays in the database for good: its lines and events
-    can never be removed."""
+def place_order(product, delivery='STORE', name='Buyurtma sinovi', quantity=1, more=(), buyer=None):
+    """Places an order the way a browser does and gives it as the API answered: a context, a quote
+    for boxes of a product, then the order itself. `more` adds lines, each a product, a unit and a
+    quantity. `buyer` is a signed-in customer's client; without one the order is a guest's. An
+    order stays in the database for good: its lines and events can never be removed."""
     import datetime
     import uuid
-    guest = Api()
+    guest = buyer or Api()
     status, context = guest.call('GET', '/api/orders/context')
     assert status == 200, (status, context)
-    guest.csrf = context['csrfToken']
+    if not buyer:
+        guest.csrf = context['csrfToken']
     fulfillment = {'deliveryMethod': delivery, 'contactName': name, 'contactPhone': '901234567',
                    'carNumber': None, 'deliveryAddress': None, 'deliveryDetails': None, 'note': None}
     if delivery == 'DRIVER':
@@ -172,6 +173,49 @@ def place_order(product, delivery='STORE', name='Buyurtma sinovi', quantity=1, m
         'POST', '/api/orders', {'quoteToken': quote['quoteToken'], 'requestKey': str(uuid.uuid4())})
     assert status == 201 and placed['outcome'] == 'ORDER', (status, placed)
     return placed['order']
+
+
+def customer(name, phone):
+    """Makes a customer through the administrator, gives them a password of their own and signs
+    them in. Gives the API client and the account as the API answered. The password is made up
+    here and written down nowhere. `phone` is the nine digits after +998."""
+    import secrets
+    status, made = administrator().call(
+        'POST', '/api/admin/accounts', {'role': 'CUSTOMER', 'displayName': name, 'phone': phone})
+    assert status == 201, (status, made)
+    client = Api()
+    status, session = client.login('CUSTOMER', '+998' + phone, made['temporaryPassword'])
+    assert status == 200, (status, session)
+    status, session = client.call(
+        'POST', '/api/auth/change-password',
+        {'currentPassword': made['temporaryPassword'], 'newPassword': secrets.token_urlsafe(24) + '-7aA'})
+    assert status == 200, (status, session)
+    client.csrf = session['csrfToken']
+    return client, made['account']
+
+
+def complete_order(admin, order):
+    """Takes a new order of the administrator's desk through every step to COMPLETED, gathering
+    all of every line from the store on the way; only an order a driver takes is delivered. Gives the order as the API last answered."""
+    path = '/api/admin/orders/%s' % order
+    status, answer = admin.call('GET', path)
+    assert status == 200, (status, answer)
+    item = answer['item']
+    for step in ('CONFIRMED', 'PREPARING', None, 'READY', 'DELIVERING', 'COMPLETED'):
+        if step == 'DELIVERING' and item['deliveryMethod'] != 'DRIVER':
+            continue
+        if step:
+            body = {'expectedVersion': item['version'], 'status': step}
+            status, answer = admin.call('POST', path + '/transitions', body)
+        else:
+            lines = [{'position': line['position'], 'quantity': line['quantity'],
+                      'fulfilledQuantity': line['quantity'], 'fulfillmentSource': 'STORE'}
+                     for line in item['items']]
+            body = {'expectedVersion': item['version'], 'reason': 'Yig‘ildi', 'items': lines}
+            status, answer = admin.call('POST', path + '/corrections', body)
+        assert status == 200, (step, status, answer)
+        item = answer['item']
+    return item
 
 
 def employee(tag, permissions):
