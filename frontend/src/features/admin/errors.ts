@@ -181,6 +181,33 @@ const ORDER_MESSAGE_BY_CODE: Messages = {
   FORBIDDEN: 'admin.orders.error.FORBIDDEN',
 }
 
+const FINANCE_MESSAGE_BY_CODE: Messages = {
+  // The order is not what this screen showed any more; it has been read again.
+  ORDER_STALE: 'admin.finance.error.ORDER_STALE',
+  ORDER_SETTLED: 'admin.finance.error.ORDER_SETTLED',
+  ORDER_NOT_COMPLETED: 'admin.finance.error.ORDER_NOT_COMPLETED',
+  FINANCE_LEGACY_REVIEW: 'admin.finance.legacyReview',
+  INVALID_SETTLEMENT: 'admin.finance.settle.problem.amount',
+  GUEST_DEBT_FORBIDDEN: 'admin.finance.settle.guest',
+  INVALID_PAYMENT_TIME: 'admin.finance.settle.problem.future',
+  MONEY_OVERFLOW: 'admin.finance.error.MONEY_OVERFLOW',
+  ORDER_LIMIT: 'admin.orders.error.ORDER_LIMIT',
+  FINANCE_LIMIT: 'admin.finance.error.REVIEW',
+  FINANCE_INTEGRITY: 'admin.finance.error.REVIEW',
+  FINANCE_BUSY: 'admin.finance.error.FINANCE_BUSY',
+  // The same operation with other instructions: only a fault of this screen could send it.
+  IDEMPOTENCY_CONFLICT: 'admin.finance.error.FINANCE_BUSY',
+  NOT_FOUND: 'admin.finance.error.NOT_FOUND',
+  INVALID_REQUEST: 'admin.orders.error.INVALID_REQUEST',
+  FORBIDDEN: 'admin.error.FORBIDDEN',
+  RATE_LIMITED: 'auth.error.RATE_LIMITED',
+}
+
+/** The text for a refused recording of money, or money records that could not be shown. */
+export function financeErrorMessage(error: unknown): MessageKey {
+  return known(FINANCE_MESSAGE_BY_CODE, error) ?? 'auth.error.unknown'
+}
+
 /** The text for a refused change to an order, or an order that could not be shown. */
 export function orderDeskErrorMessage(error: unknown): MessageKey {
   return known(ORDER_MESSAGE_BY_CODE, error) ?? 'auth.error.unknown'

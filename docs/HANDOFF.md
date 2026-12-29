@@ -29,7 +29,7 @@ move one group of routes at a time (see [MIGRATION_PLAN.md](MIGRATION_PLAN.md)).
 
 ## What is built
 
-71 of the running system's 122 method-and-address pairs are ported (the per-module list is in
+77 of the running system's 122 method-and-address pairs are ported (the per-module list is in
 the [README](../README.md); the order and status of the modules in
 [MIGRATION_PLAN.md](MIGRATION_PLAN.md)):
 
@@ -39,6 +39,9 @@ the [README](../README.md); the order and status of the modules in
 - for the staff: the overview, the list of orders, one order, its packing sheet, moving an
   order from one status to the next or cancelling it, and correcting it (how many of each line
   are ordered and gathered), so that an order can be taken from new to completed;
+- for the administrator, money: recording a completed order as paid for (in full, in part with
+  the rest owed, or all of it owed), and reading what was paid for an order, what each customer
+  owes and one customer's account;
 - for the administrator: accounts, employees, roles and permissions, the record of changes,
   products with pictures, categories, product import from CSV/XLSX, customers' profiles and
   the prices agreed with single customers;
@@ -46,14 +49,15 @@ the [README](../README.md); the order and status of the modules in
 
 Not built: adding a line to an order or changing what a line is sold as (the running system
 allows both only under its stock workflow, which production has off), sales at the counter,
-returns; QR upload and activation, recording payments,
-settlements, the customer ledger; inventory (switched off in
+returns; QR upload and activation; a debt from before these records, payments of a debt,
+adjustments, corrections of payments, the customer's own view of what they owe; inventory
+(switched off in
 production); settings, exports, notifications; their screens; the cut-over itself.
 
-Last full runs, on 28 December 2026 (on Windows): backend `mvn clean verify` with 534 unit tests
-(two of `LocalImageStoreTest` are skipped where symbolic links may not be made) and 833
-integration tests; frontend 562 tests, lint, type check and build; every script in `tools/checks`
-on a seeded database (48 + 23 + 28 + 22 + 9 + 27 + 25 browser checks, 1216 screens, the five
+Last full runs, on 29 December 2026 (on Windows): backend `mvn clean verify` with 534 unit tests
+(two of `LocalImageStoreTest` are skipped where symbolic links may not be made) and 970
+integration tests; frontend 684 tests, lint, type check and build; every script in `tools/checks`
+on a seeded database (48 + 23 + 28 + 22 + 9 + 27 + 25 + 33 browser checks, 1440 screens, the six
 smokes). Run the backend's tests with the application's own containers stopped: together they
 ask the database for more connections than it gives.
 
@@ -211,6 +215,13 @@ systems on one database:
 - The numbers in pull requests that were "measured" cannot be measured again from the repository
   for the import (#22: no script for its simultaneous requests or its timings), and no list of
   mutations was kept. The scripts in `tools/checks` entered the repository after #30.
+- The settlement form sends `confirmed: true` written in the client: the person is asked on a
+  second step, and that step is the confirmation. The time money was received is typed on the
+  shop's clock, taken as UTC+5 whatever the browser's own time zone is.
+- The finance screens do not offer the `from` and `to` of a customer's account and payments,
+  which the API takes.
+- An `operationId` is kept in lower case here and as it was sent in the running system
+  (backend/README, "Money"). The two systems on one database were not tried with it.
 - This repository is public. Its documents describe security-relevant differences from the
   running system. Whether that is wanted is the owner's decision.
 
@@ -229,7 +240,9 @@ To be agreed with the owner before starting:
 2. Done on 28 December 2026: the catalog at the viewer's prices (`/api/catalog/...`), which shows
    a customer the personal prices agreed with them.
 3. Staff order handling, then its screens: the largest missing piece of daily work.
-4. Payment for the administrator: QR upload and activation, recording payments; then finance.
+4. Finance. Stage C1 is done (settling a completed order, and the reads). Next, C2: a debt from
+   before these records, payments of a debt, adjustments, corrections of payments; C3: the
+   customer's own view; then QR upload and activation by the administrator.
 5. Settings, exports, notifications.
 6. Shadow comparison on a copy of production data, then the first switch (the public catalog).
 

@@ -1,0 +1,144 @@
+/* What an order costs, what was paid and what is left: three figures side by side. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.figures > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-chip);
+}
+.figures dt {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.figures dd {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.figures [data-owed='true'] dd {
+  color: var(--color-danger);
+}
+@media (max-width: 479px) {
+  .figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Payments and movements: what and how much on the first line, when and by whom below. */
+.records {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.records > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 10px 0;
+}
+.records > li + li {
+  box-shadow: inset 0 1px 0 var(--color-line);
+}
+.records strong {
+  color: var(--color-heading);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.what {
+  min-width: 0;
+  color: var(--color-heading);
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 2px 10px;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.meta {
+  align-items: center;
+}
+/* A link among the small print is still something to touch: 44 px high. */
+.meta a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-link);
+}
+
+/* The settlement form: its fields one under another, then what to do with them. */
+.settlement {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.review {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.review > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.review dt {
+  color: var(--color-text-muted);
+}
+.review dd {
+  margin: 0;
+  color: var(--color-heading);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One customer in the list: who on the left, what they owe on the right. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: baseline;
+  min-height: 64px;
+  padding: 12px 16px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.row:hover {
+  background: var(--color-chip);
+}
+.row:focus-visible {
+  outline-offset: -3px;
+}
+li + li > .row {
+  box-shadow: inset 0 1px 0 var(--color-line);
+}
+.balance {
+  color: var(--color-heading);
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.balance[data-owed='true'] {
+  color: var(--color-danger);
+}

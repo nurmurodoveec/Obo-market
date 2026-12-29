@@ -67,7 +67,8 @@ export interface Call {
 
 /**
  * Replaces `fetch` with a stand-in that answers by method and path. A route may give one answer
- * for every call or a list used up in order; a call nobody expected fails the test loudly.
+ * for every call or a list used up in order; a call nobody expected fails the test loudly. An
+ * answer with status 0 is no answer at all: the request fails as it does when the network is gone.
  */
 export function api(routes: Record<string, Answer | Answer[]>) {
   const calls: Call[] = []
@@ -86,6 +87,7 @@ export function api(routes: Record<string, Answer | Answer[]>) {
       const route = routes[`${method} ${url.pathname}`]
       if (!route) return Promise.reject(new Error(`unexpected ${method} ${url.pathname}`))
       const [status, body] = isSequence(route) ? next(route) : route
+      if (status === 0) return Promise.reject(new TypeError('Failed to fetch'))
       return Promise.resolve(new Response(JSON.stringify(body), { status }))
     }),
   )

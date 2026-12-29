@@ -349,7 +349,7 @@ describe('StaffOrderPage: the next step', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Buyurtma shu orada o‘zgardi. Sahifa yangilandi — qaytadan ko‘ring.',
     )
-    expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2)
+    expect(calls.filter((call) => `${call.method} ${call.path}` === READ)).toHaveLength(2)
   })
 
   it.each([
@@ -778,5 +778,86 @@ describe('StaffOrderPage: correcting', () => {
     expect(entry).toHaveTextContent('Obo Admin')
     expect(entry).toHaveTextContent('Bir quti qolmagan')
     expect(entry).toHaveTextContent(/Jami: 450.000 → 300.000 so‘m/)
+  })
+})
+
+describe('StaffOrderPage: the money', () => {
+  const MONEY = `GET /api/admin/finance/orders/${ORDER}`
+  const money = (patch: Record<string, unknown> = {}) => ({
+    item: {
+      orderId: ORDER,
+      number: NUMBER,
+      status: 'DELIVERING',
+      version: 5,
+      currentRevision: 1,
+      totalUzs: '300000',
+      customerId: '3d8c88ec-d781-46d5-9f2b-bf171ea1a14e',
+      customerVersion: 1,
+      paidUzs: '0',
+      remainingUzs: '300000',
+      settlement: null,
+      payments: [],
+      ...patch,
+    },
+  })
+  const asked = (calls: Call[], route: string) =>
+    calls.filter((call) => `${call.method} ${call.path}` === route)
+
+  it('shows the administrator what was paid for the order, between its lines and its next step', async () => {
+    api({
+      [READ]: [200, { item: order({ status: 'DELIVERING', version: 5, items: gathered }) }],
+      [MONEY]: [200, money()],
+    })
+    open()
+
+    expect(
+      await screen.findByText('Hisob-kitob buyurtma yakunlangach yoziladi.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual(['Tovarlar', 'To‘lov', 'Keyingi qadam', 'Tarix'])
+  })
+
+  it('reads the money again once the order is completed, and then offers to record it', async () => {
+    const calls = api({
+      [READ]: [
+        [200, { item: order({ status: 'DELIVERING', version: 5, items: gathered }) }],
+        [200, { item: order({ status: 'COMPLETED', version: 6, items: gathered }) }],
+      ],
+      [MOVE]: [200, { item: order({ status: 'COMPLETED', version: 6, items: gathered }) }],
+      [MONEY]: [
+        [200, money()],
+        [200, money({ status: 'COMPLETED', version: 6 })],
+      ],
+    })
+    open()
+
+    await screen.findByText('Hisob-kitob buyurtma yakunlangach yoziladi.')
+    expect(screen.queryByRole('heading', { name: 'Hisob-kitobni yozish' })).toBeNull()
+    fireEvent.click(await step('Yakunlash'))
+    yes()
+
+    expect(await screen.findByRole('heading', { name: 'Hisob-kitobni yozish' })).toBeInTheDocument()
+    expect(asked(calls, MONEY)).toHaveLength(2)
+  })
+
+  it('puts the money aside while the order is being corrected', async () => {
+    api({ [READ]: [200, { item: order({ status: 'CONFIRMED' }) }], [MONEY]: [200, money()] })
+    open()
+
+    await screen.findByRole('heading', { name: 'To‘lov' })
+    fireEvent.click(screen.getByRole('button', { name: 'Tuzatish' }))
+
+    expect(screen.queryByRole('heading', { name: 'To‘lov' })).toBeNull()
+  })
+
+  it('shows an employee no money and asks the API for none', async () => {
+    const calls = api({ [READ]: [200, { item: order() }] })
+    open(employee)
+
+    await screen.findByRole('heading', { name: 'Tarix' })
+    expect(screen.queryByRole('heading', { name: 'To‘lov' })).toBeNull()
+    expect(asked(calls, MONEY)).toEqual([])
+    expect(calls).toHaveLength(1)
   })
 })

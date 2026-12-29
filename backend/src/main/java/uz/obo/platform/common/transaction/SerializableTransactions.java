@@ -53,6 +53,18 @@ public class SerializableTransactions {
     return run(work, false, whenBusy);
   }
 
+  /**
+   * For work where two attempts at the same new row are a collision, with its own refusal when
+   * every attempt collided.
+   *
+   * @param work must be safe to run more than once; nothing it did in a refused attempt is kept
+   * @param whenBusy what to throw when every attempt collided
+   */
+  public <T> T runAgainOnDuplicates(
+      Supplier<T> work, Supplier<? extends ApplicationException> whenBusy) {
+    return run(work, true, whenBusy);
+  }
+
   private <T> T run(
       Supplier<T> work,
       boolean duplicateIsCollision,

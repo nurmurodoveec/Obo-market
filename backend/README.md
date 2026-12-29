@@ -6,7 +6,7 @@ One Spring Boot application, split into business modules. The structure and its 
 [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); the order in which modules replace the running
 system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
-**Status:** 74 endpoints implemented and tested: the public catalog (4), the same catalog at the
+**Status:** 80 endpoints implemented and tested: the public catalog (4), the same catalog at the
 signed-in viewer's prices (3) and product photos (1);
 catalog management for the administrator (16: products with their picture 6, categories 4, the
 import of products from a file 3, customers' personal prices 3); identity (sign-in, session,
@@ -14,7 +14,9 @@ sign-out, registration, password change and own profile 9; the administrator's f
 endpoints and the twelve of staff roles and permissions 17; customers' profiles 2); and ordering
 (checkout context, cart quote, order submission and guest order look-up 4; the customer's payment
 step 6; the customer's order history 5; and for the staff who handle orders 7: reading them,
-moving them from one status to the next and correcting them). Nothing is deployed.
+moving them from one status to the next and correcting them); and finance for the administrator
+(6: recording a completed order as paid for, and reading what was paid and what customers owe).
+Nothing is deployed.
 
 ## Run
 
@@ -124,7 +126,12 @@ src/main/java/uz/obo/platform
 │   ├── application         CheckoutService, OrderService, CheckoutQuote, SubmitResult
 │   ├── domain              CartItem, Fulfillment, Buyer, StoredQuote, OrderReceipt ... plain Java
 │   └── infrastructure      JPA entities, order SQL, request limiter
-├── payment                 the shop's payment QR: whether it is on, and its verified image
+├── payment                 the shop's payment QR: whether it is on, and its verified image;
+│   │                       finance: settlements of orders and what customers owe
+│   ├── api                 FinanceController, FinanceRequests (what a request must look like)
+│   ├── application         FinanceService: the idempotent recording and the reads
+│   ├── domain              Finance (records), FinanceRecords (what is kept, as an interface)
+│   └── infrastructure      JdbcFinanceRecords: plain SQL
 ├── media                   product photos: taken in, re-encoded as WebP, stored in a directory, served
 ├── identity                accounts and sign-in sessions
 │   ├── api                 AuthController, SessionInterceptor (origin, session and CSRF checks)
@@ -769,8 +776,9 @@ Kept from the running system:
   lets an employee correct only confirmed orders of the stock workflow.
 - A correction does not look at what was paid for the order, as in the running system: an order
   corrected to less than was paid for it is then answered `500 FINANCE_INTEGRITY` by the list.
-  Nothing records payments here yet, so this cannot arise until that is built; it is to be
-  decided with it.
+  A settlement is only taken for a completed order and a completed order is corrected no more, so
+  this cannot arise from what is built; it is to be looked at again with payments of debts and
+  corrections of payments.
 
 Differences, and what follows from them:
 
@@ -782,5 +790,67 @@ Differences, and what follows from them:
   which needs the stock workflow; with it off there is nothing a repeat could find, and the
   request is refused with `STOCK_COMMITTED_CORRECTION` either way.
 
-Not built yet: sales at the counter (`/api/admin/seller/*`), returns, and everything staff do
-with payments.
+Not built yet: sales at the counter (`/api/admin/seller/*`) and returns.
+
+### Money: settlements and what customers owe
+
+Contract: [`api/openapi/payment.yaml`](../api/openapi/payment.yaml). Everything is under
+`/api/admin/finance` and for the administrator alone (`403 FORBIDDEN` for an employee whatever
+their roles allow, as in the running system). Amounts are whole soums as decimal strings.
+
+| Method and address | What it does |
+|---|---|
+| `GET /api/admin/finance/customers` | Customers by name with what each owes; `page`, `limit` (24, at most 100), `search` (part of a name in any letter case, or of a phone number; up to 160 characters) |
+| `GET /api/admin/finance/customers/{id}` | One customer's account: the balance and a page of its movements, each with the balance after it; `page`, `limit`, `from`, `to` |
+| `GET /api/admin/finance/customers/{id}/payments` | The customer's payments, oldest first, each with its corrections |
+| `GET /api/admin/finance/orders/{id}` | What an order costs, what was paid, what remains, how it was recorded and its payments |
+| `POST /api/admin/finance/orders/{id}/settlement` | Records a completed order as paid for |
+| `GET /api/admin/finance/operations/{id}` | What an operation recorded; `404` when nothing was |
+
+Kept from the running system:
+
+- Creating an order or completing it records no money. The settlement does, once, for an order
+  that is `COMPLETED`: `FULL` (what was received is the total), `PARTIAL` (more than nothing,
+  less than the total; the rest is charged to the customer) or `CREDIT` (nothing received, all
+  of it charged). Anything received carries a `method` (`CASH`, `CARD`, `TRANSFER`) and the time
+  it was received, kept to the millisecond and no later than a minute from now; nothing received
+  carries neither. A guest's order can only be `FULL`.
+- The body is exactly `operationId`, `confirmed: true`, `expectedVersion`, `expectedRevision`,
+  `mode`, `paidUzs`, `method`, `receivedAt`. Every malformed request is `400 INVALID_REQUEST`
+  "The financial request is invalid".
+- Checked in this order: the order exists (`404`); the customer's account can still be changed
+  (`FINANCE_LIMIT`); the order can (`ORDER_LIMIT`); it has the version and the revision the
+  decision was made on (`ORDER_STALE`); it is completed (`ORDER_NOT_COMPLETED`; an order of the
+  stock workflow would need `ISSUED`); it is not recorded yet (`ORDER_SETTLED`); no payment or
+  movement is kept for it from before (`FINANCE_LEGACY_REVIEW`); the amount fits the mode
+  (`INVALID_SETTLEMENT`); a guest owes nothing (`GUEST_DEBT_FORBIDDEN`); the customer's balance
+  is sound (`500 FINANCE_INTEGRITY` when below nothing) and stays within what can be kept
+  (`400 MONEY_OVERFLOW`); the money was not received in the future (`INVALID_PAYMENT_TIME`).
+- One settlement writes, in one serializable transaction: an `order_payments` row when anything
+  was received, a `customer_ledger` row of kind `CHARGE` when anything is owed, one
+  `order_settlements` row, the order's next `version`, the customer's next `finance_version` and
+  one `audit_log` row (`ORDER_SETTLED`, with the operation's id as the request id). None of these
+  rows can be changed or removed afterwards; the database checks, as each is written, that the
+  settlement agrees with its mode, its payment and its charge.
+- A recording is idempotent per `operationId` and administrator. The same id with the same
+  instructions is answered with what was recorded the first time and records nothing more; with
+  other instructions it is `409 IDEMPOTENCY_CONFLICT`. What is compared is the SHA-256 of the
+  instructions written the way the running system writes them (`{id, input, kind}` with the keys
+  in order), kept in `idempotency_records` under the scope `p7:finance:<administrator>` for
+  36 500 days, so an operation recorded by either system is recognised by the other. A request
+  that could not be fitted in between others is `409 FINANCE_BUSY`: send the same operation again.
+- The balance after a movement is counted over the whole account, whatever page or period is
+  asked for. A payment counts as its newest correction says (`effectiveAmountUzs`).
+
+Differences, and what follows from them:
+
+- An `operationId` (and every other id) is read in any letter case and kept in lower case. The
+  running system keys an operation on the text as it was sent, so there the same id in another
+  case is a second operation, which the unique key on the payment then refuses.
+- A customer whose balance is below nothing makes the list of customers answer
+  `500 FINANCE_INTEGRITY`, as that customer's own account does. The running system fails its own
+  check of the answer there and says only `500`.
+
+Not built yet (stage C2 and later): entering a debt from before these records, payments of a
+debt, adjustments, corrections of payments, the customer's own view of what they owe, and the
+upload and activation of the payment QR by the administrator.

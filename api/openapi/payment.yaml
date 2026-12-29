@@ -1,0 +1,352 @@
+openapi: 3.0.3
+info:
+  title: Obo finance API (money received for orders and owed by customers)
+  version: 1.0.0
+  description: >
+    For the administrator alone, under the staff session and, for changes, its CSRF token.
+    Creating an order or handing it over records nothing here: an order is recorded as paid for
+    by its settlement, once it is completed. Every recording carries an `operationId` the client
+    makes up; the same id with the same instructions is answered with what was recorded the first
+    time, and with other instructions refused. Amounts are whole soums as decimal strings.
+paths:
+  /api/admin/finance/customers:
+    get:
+      operationId: listCustomerBalances
+      summary: Customers by name with what each owes
+      parameters:
+        - { name: page, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,6}$' }, description: 'Default 1. No page may start past the 1 000 000th customer.' }
+        - { name: limit, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,2}$' }, description: 'Default 24, at most 100.' }
+        - { name: search, in: query, schema: { type: string, maxLength: 160 }, description: 'Part of a name, in any letter case, or of a phone number.' }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, pagination]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, displayName, phone, version, balanceUzs]
+                      properties:
+                        id: { type: string, format: uuid }
+                        displayName: { type: string }
+                        phone: { type: string, nullable: true }
+                        version: { type: integer, minimum: 1 }
+                        balanceUzs: { $ref: '#/components/schemas/Amount' }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/admin/finance/customers/{id}:
+    get:
+      operationId: readCustomerAccount
+      summary: One customer's account, a page of its movements
+      description: >
+        Movements come in the order they were recorded. Each carries the balance after it, counted
+        over the whole account whatever part of it is asked for. `from` and `to` bound when a
+        movement was recorded: at `from` or later, before `to`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: page, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,6}$' } }
+        - { name: limit, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,2}$' } }
+        - { name: from, in: query, schema: { type: string }, description: 'A moment in UTC, e.g. 2026-03-02T10:00:00Z.' }
+        - { name: to, in: query, schema: { type: string }, description: Later than `from`. }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [customer, balanceUzs, openingRecorded, entries, pagination]
+                properties:
+                  customer: { $ref: '#/components/schemas/Customer' }
+                  balanceUzs: { $ref: '#/components/schemas/Amount' }
+                  openingRecorded: { type: boolean, description: Whether a debt from before these records was entered. }
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, sequence, operationId, kind, amountUzs, balanceAfterUzs, createdAt, reason, actor, order, paymentId]
+                      properties:
+                        id: { type: string, format: uuid }
+                        sequence: { type: string, pattern: '^[1-9][0-9]*$' }
+                        operationId: { type: string, format: uuid }
+                        kind: { type: string, enum: [OPENING, CHARGE, PAYMENT, ADJUSTMENT] }
+                        amountUzs: { type: string, pattern: '^-?[1-9][0-9]{0,18}$', description: Above nothing when the customer owes more. }
+                        balanceAfterUzs: { $ref: '#/components/schemas/Amount' }
+                        createdAt: { type: string, format: date-time }
+                        reason: { type: string, nullable: true }
+                        actor: { $ref: '#/components/schemas/Actor' }
+                        order:
+                          type: object
+                          nullable: true
+                          additionalProperties: false
+                          required: [id, number]
+                          properties:
+                            id: { type: string, format: uuid }
+                            number: { type: string }
+                        paymentId: { type: string, format: uuid, nullable: true }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/admin/finance/customers/{id}/payments:
+    get:
+      operationId: listCustomerPayments
+      summary: One customer's payments, oldest first
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: page, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,6}$' } }
+        - { name: limit, in: query, schema: { type: string, pattern: '^[1-9][0-9]{0,2}$' } }
+        - { name: from, in: query, schema: { type: string }, description: Recorded at this moment or later. }
+        - { name: to, in: query, schema: { type: string }, description: Recorded before this moment. }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, pagination]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Payment' } }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/admin/finance/orders/{id}:
+    get:
+      operationId: readOrderFinance
+      summary: What was paid for an order and how it was recorded
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [item]
+                properties:
+                  item:
+                    type: object
+                    additionalProperties: false
+                    required: [orderId, number, status, version, currentRevision, totalUzs, customerId, customerVersion, paidUzs, remainingUzs, settlement, payments]
+                    properties:
+                      orderId: { type: string, format: uuid }
+                      number: { type: string }
+                      status: { type: string }
+                      version: { type: integer, minimum: 1 }
+                      currentRevision: { type: integer, minimum: 1 }
+                      totalUzs: { $ref: '#/components/schemas/Uzs' }
+                      customerId: { type: string, format: uuid, nullable: true, description: null for a guest's order. }
+                      customerVersion: { type: integer, minimum: 1, nullable: true }
+                      paidUzs: { $ref: '#/components/schemas/Amount' }
+                      remainingUzs: { $ref: '#/components/schemas/Amount' }
+                      settlement:
+                        type: object
+                        nullable: true
+                        additionalProperties: false
+                        required: [id, mode, revision, totalUzs, initialPaidUzs, settledAt, actor]
+                        properties:
+                          id: { type: string, format: uuid }
+                          mode: { $ref: '#/components/schemas/SettlementMode' }
+                          revision: { type: integer, minimum: 1 }
+                          totalUzs: { $ref: '#/components/schemas/Uzs' }
+                          initialPaidUzs: { $ref: '#/components/schemas/Amount' }
+                          settledAt: { type: string, format: date-time }
+                          actor: { $ref: '#/components/schemas/Actor' }
+                      payments: { type: array, items: { $ref: '#/components/schemas/Payment' } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/admin/finance/orders/{id}/settlement:
+    post:
+      operationId: settleOrder
+      summary: Record a completed order as paid for
+      description: >
+        In full (`FULL`), in part with the rest owed by the customer (`PARTIAL`), or all of it owed
+        (`CREDIT`). `paidUzs` is what was actually received: the order's total for `FULL`, more than
+        nothing and less than the total for `PARTIAL`, `0` for `CREDIT`. Anything paid needs a
+        `method` and the time it was received, no later than a minute from now; nothing paid takes
+        neither. A guest's order can only be paid in full. An order is recorded once, at the total
+        of the revision named. It gets its next version, and so does the customer's account.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: Origin, in: header, required: true, schema: { type: string } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { $ref: '#/components/schemas/Token' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operationId, confirmed, expectedVersion, expectedRevision, mode, paidUzs, method, receivedAt]
+              properties:
+                operationId: { type: string, format: uuid }
+                confirmed: { type: boolean, enum: [true], description: That a person looked at the amounts and agreed. }
+                expectedVersion: { type: integer, minimum: 1, description: The version of the order the decision was made on. }
+                expectedRevision: { type: integer, minimum: 1, description: The revision whose total was agreed to. }
+                mode: { $ref: '#/components/schemas/SettlementMode' }
+                paidUzs: { $ref: '#/components/schemas/Amount' }
+                method: { type: string, nullable: true, enum: [CASH, CARD, TRANSFER, null] }
+                receivedAt: { type: string, nullable: true, description: 'A moment in UTC, e.g. 2026-03-02T10:00:00Z.' }
+      responses:
+        '200': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/admin/finance/operations/{id}:
+    get:
+      operationId: readFinanceOperation
+      summary: What an operation recorded
+      description: >
+        For a client that sent a recording and did not get the answer: 404 means nothing was
+        recorded under the id by this administrator.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+components:
+  responses:
+    Receipt:
+      description: What was recorded.
+      headers:
+        Cache-Control: { schema: { type: string, enum: [no-store] } }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [operationId, kind, customerId, orderId, paymentId, correctionId]
+            properties:
+              operationId: { type: string, format: uuid }
+              kind: { type: string, enum: [SETTLEMENT, OPENING, PAYMENT, ADJUSTMENT, PAYMENT_CORRECTION] }
+              customerId: { type: string, format: uuid, nullable: true }
+              orderId: { type: string, format: uuid, nullable: true }
+              paymentId: { type: string, format: uuid, nullable: true, description: null when nothing was paid. }
+              correctionId: { type: string, format: uuid, nullable: true }
+    Error:
+      description: >
+        400 `INVALID_REQUEST`, `INVALID_PAYMENT_TIME` (the money is said to be received later than
+        now), `MONEY_OVERFLOW` (the customer would owe more than can be kept); 401
+        `UNAUTHENTICATED`; 403 `FORBIDDEN` (not the administrator), `ORIGIN_INVALID`,
+        `CSRF_INVALID`, `PASSWORD_CHANGE_REQUIRED`; 404 `NOT_FOUND`; 409 `ORDER_STALE` (the order
+        has another version or revision now), `ORDER_LIMIT`, `ORDER_NOT_COMPLETED`,
+        `ORDER_SETTLED`, `FINANCE_LEGACY_REVIEW` (payments or movements are kept for the order
+        already), `INVALID_SETTLEMENT` (the amount does not fit the mode), `GUEST_DEBT_FORBIDDEN`,
+        `FINANCE_LIMIT`, `IDEMPOTENCY_CONFLICT` (the operation id was used with other
+        instructions), `FINANCE_BUSY` (send the same operation again); 413 `REQUEST_TOO_LARGE`;
+        429 `RATE_LIMITED`; 500 `FINANCE_INTEGRITY` (an account below nothing, or more paid for an
+        order than it costs).
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message, requestId]
+                properties:
+                  code: { type: string, pattern: '^[A-Z][A-Z_]*$' }
+                  message: { type: string }
+                  requestId: { type: string, format: uuid }
+  schemas:
+    Token: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+    Uzs: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+    Amount: { type: string, pattern: '^(0|[1-9][0-9]{0,18})$' }
+    SettlementMode: { type: string, enum: [FULL, PARTIAL, CREDIT] }
+    PaymentMethod: { type: string, enum: [CASH, CARD, TRANSFER] }
+    Actor:
+      type: object
+      additionalProperties: false
+      required: [id, label]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string, description: The sign-in name of who recorded it. }
+    Customer:
+      type: object
+      additionalProperties: false
+      required: [id, displayName, phone, version]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        phone: { type: string, nullable: true }
+        version: { type: integer, minimum: 1, description: The version of the account; every recording raises it. }
+    Payment:
+      type: object
+      additionalProperties: false
+      required: [id, operationId, orderId, amountUzs, effectiveAmountUzs, method, receivedAt, recordedAt, correctionRevision, actor, corrections]
+      properties:
+        id: { type: string, format: uuid }
+        operationId: { type: string, format: uuid }
+        orderId: { type: string, format: uuid, nullable: true }
+        amountUzs: { $ref: '#/components/schemas/Uzs' }
+        effectiveAmountUzs: { allOf: [{ $ref: '#/components/schemas/Amount' }], description: What the payment counts as after its newest correction. }
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+        receivedAt: { type: string, format: date-time, nullable: true }
+        recordedAt: { type: string, format: date-time }
+        correctionRevision: { type: integer, minimum: 0 }
+        actor: { $ref: '#/components/schemas/Actor' }
+        corrections:
+          type: array
+          description: Newest first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, revision, amountUzs, method, receivedAt, reason, createdAt, actor]
+            properties:
+              id: { type: string, format: uuid }
+              revision: { type: integer, minimum: 1 }
+              amountUzs: { $ref: '#/components/schemas/Amount' }
+              method: { $ref: '#/components/schemas/PaymentMethod' }
+              receivedAt: { type: string, format: date-time }
+              reason: { type: string }
+              createdAt: { type: string, format: date-time }
+              actor: { $ref: '#/components/schemas/Actor' }
+    Pagination:
+      type: object
+      additionalProperties: false
+      required: [page, limit, total, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }

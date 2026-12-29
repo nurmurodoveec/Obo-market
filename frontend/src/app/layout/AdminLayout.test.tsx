@@ -60,6 +60,7 @@ describe('AdminLayout', () => {
     ).toEqual([
       ['Umumiy', '/admin'],
       ['Buyurtmalar', '/admin/orders'],
+      ['Moliya', '/admin/finance'],
       ['Mahsulotlar', '/admin/products'],
       ['Kategoriyalar', '/admin/categories'],
       ['Hisoblar', '/admin/accounts'],
@@ -71,7 +72,7 @@ describe('AdminLayout', () => {
     // Four groups: the first page, the orders, the administrator's sections, the way to the shop.
     expect(
       [...sections.querySelectorAll('ul')].map((group) => group.querySelectorAll('a').length),
-    ).toEqual([1, 1, 5, 1])
+    ).toEqual([1, 1, 6, 1])
   })
 
   it('marks the open section, and says when the page is the list of sections itself', async () => {
@@ -122,7 +123,14 @@ describe('AdminLayout', () => {
     show(routes, '/admin')
 
     expect(await screen.findByText('inside for Dilnoza')).toBeInTheDocument()
-    for (const section of ['Mahsulotlar', 'Kategoriyalar', 'Hisoblar', 'Xodimlar', 'Rollar']) {
+    for (const section of [
+      'Moliya',
+      'Mahsulotlar',
+      'Kategoriyalar',
+      'Hisoblar',
+      'Xodimlar',
+      'Rollar',
+    ]) {
       expect(screen.queryByRole('link', { name: section })).toBeNull()
     }
     // No empty group is left where the administrator's sections would be.

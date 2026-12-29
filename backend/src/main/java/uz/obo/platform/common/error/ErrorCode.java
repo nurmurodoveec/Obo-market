@@ -92,6 +92,16 @@ public enum ErrorCode {
   PAYMENT_QR_INTEGRITY(Kind.UNAVAILABLE, "The payment image could not be verified"),
   ORDER_INTEGRITY(Kind.INTERNAL, "The order could not be loaded"),
   FINANCE_INTEGRITY(Kind.INTERNAL, "The order payments need an authorized review"),
+  FINANCE_BUSY(Kind.CONFLICT, "The financial operation is busy; retry the same operation"),
+  FINANCE_LIMIT(Kind.CONFLICT, "The customer account needs an authorized review"),
+  FINANCE_LEGACY_REVIEW(
+      Kind.CONFLICT, "Existing financial history needs an explicit review before settlement"),
+  ORDER_NOT_COMPLETED(
+      Kind.CONFLICT, "Only a completed or issued order can be financially recorded"),
+  ORDER_SETTLED(Kind.CONFLICT, "This order has already been financially recorded"),
+  INVALID_SETTLEMENT(Kind.CONFLICT, "The payment mode must match the actual paid amount"),
+  GUEST_DEBT_FORBIDDEN(Kind.CONFLICT, "Guest orders require full actual payment"),
+  INVALID_PAYMENT_TIME(Kind.INVALID, "Actual payment time cannot be in the future"),
   INTERNAL_ERROR(Kind.INTERNAL, "The request could not be completed");
 
   /** What went wrong, independent of transport. The web layer maps it to an HTTP status. */
