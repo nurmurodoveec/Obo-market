@@ -77,6 +77,49 @@
 .meta {
   align-items: center;
 }
+/* Under a payment, across the row: its corrections, what can be done with it, and the form. */
+.records > li > form,
+.history,
+.rowActions {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.rowActions > p {
+  flex-basis: 100%;
+  padding-inline: 0;
+}
+.records > li > form {
+  padding-top: 8px;
+}
+.history {
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+.history summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-link);
+  cursor: pointer;
+}
+.history ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 6px;
+  list-style: none;
+}
+.history li {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
 /* A link among the small print is still something to touch: 44 px high. */
 .meta a {
   display: inline-flex;

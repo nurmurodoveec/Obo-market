@@ -195,6 +195,13 @@ const FINANCE_MESSAGE_BY_CODE: Messages = {
   FINANCE_LIMIT: 'admin.finance.error.REVIEW',
   FINANCE_INTEGRITY: 'admin.finance.error.REVIEW',
   FINANCE_BUSY: 'admin.finance.error.FINANCE_BUSY',
+  // The account, or the payment, is not what this screen showed any more; it has been read again.
+  FINANCE_STALE: 'admin.finance.error.FINANCE_STALE',
+  OVERPAYMENT: 'admin.finance.error.OVERPAYMENT',
+  OPENING_EXISTS: 'admin.finance.error.OPENING_EXISTS',
+  PAYMENT_ORDER_INVALID: 'admin.finance.error.PAYMENT_ORDER_INVALID',
+  PAYMENT_UNCHANGED: 'admin.finance.error.PAYMENT_UNCHANGED',
+  GUEST_PAYMENT_CORRECTION_UNSUPPORTED: 'admin.finance.error.GUEST_PAYMENT_CORRECTION_UNSUPPORTED',
   // The same operation with other instructions: only a fault of this screen could send it.
   IDEMPOTENCY_CONFLICT: 'admin.finance.error.FINANCE_BUSY',
   NOT_FOUND: 'admin.finance.error.NOT_FOUND',

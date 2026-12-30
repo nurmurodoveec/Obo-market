@@ -133,6 +133,58 @@ class FinanceController {
     return receipt(finance.settle(session, orderId, FinanceRequests.settlement(body)));
   }
 
+  /** Records a debt from before these records; see {@link FinanceService#opening}. */
+  @PostMapping("/customers/{id}/opening")
+  @RequireAdministrator
+  Map<String, Object> opening(
+      AuthenticatedSession session,
+      @PathVariable String id,
+      @RequestBody(required = false) Map<String, Object> body,
+      @RequestParam MultiValueMap<String, String> query) {
+    FinanceRequests.noQuery(query);
+    var customerId = FinanceRequests.id(id);
+    return receipt(finance.opening(session, customerId, FinanceRequests.opening(body)));
+  }
+
+  /** Records a payment of what a customer owes; see {@link FinanceService#pay}. */
+  @PostMapping("/customers/{id}/payments")
+  @RequireAdministrator
+  Map<String, Object> pay(
+      AuthenticatedSession session,
+      @PathVariable String id,
+      @RequestBody(required = false) Map<String, Object> body,
+      @RequestParam MultiValueMap<String, String> query) {
+    FinanceRequests.noQuery(query);
+    var customerId = FinanceRequests.id(id);
+    return receipt(finance.pay(session, customerId, FinanceRequests.debtPayment(body)));
+  }
+
+  /** Raises or lowers what a customer owes; see {@link FinanceService#adjust}. */
+  @PostMapping("/customers/{id}/adjustments")
+  @RequireAdministrator
+  Map<String, Object> adjust(
+      AuthenticatedSession session,
+      @PathVariable String id,
+      @RequestBody(required = false) Map<String, Object> body,
+      @RequestParam MultiValueMap<String, String> query) {
+    FinanceRequests.noQuery(query);
+    var customerId = FinanceRequests.id(id);
+    return receipt(finance.adjust(session, customerId, FinanceRequests.adjustment(body)));
+  }
+
+  /** Records what a payment really was; see {@link FinanceService#correct}. */
+  @PostMapping("/payments/{id}/corrections")
+  @RequireAdministrator
+  Map<String, Object> correct(
+      AuthenticatedSession session,
+      @PathVariable String id,
+      @RequestBody(required = false) Map<String, Object> body,
+      @RequestParam MultiValueMap<String, String> query) {
+    FinanceRequests.noQuery(query);
+    var paymentId = FinanceRequests.id(id);
+    return receipt(finance.correct(session, paymentId, FinanceRequests.correction(body)));
+  }
+
   private static Map<String, Object> receipt(Finance.Receipt receipt) {
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("operationId", receipt.operationId());

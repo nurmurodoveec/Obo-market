@@ -203,4 +203,77 @@ public final class Finance {
       return order.totalUzs() - paidUzs;
     }
   }
+
+  /**
+   * A movement of a customer's account that is neither a charge nor a payment: the debt from before
+   * these records, or an adjustment.
+   *
+   * @param kind {@code OPENING} or {@code ADJUSTMENT}
+   * @param amountUzs above nothing when the customer owes more, below when less
+   * @param balanceBefore what the customer owed before it
+   */
+  public record NewMovement(
+      UUID operationId,
+      UUID customerId,
+      OperationKind kind,
+      long amountUzs,
+      String reason,
+      BigInteger balanceBefore,
+      UUID actorId,
+      Instant now) {}
+
+  /**
+   * A payment of what a customer owes.
+   *
+   * @param orderId the order it is counted towards; {@code null} for none
+   * @param reason {@code null} for none
+   * @param balanceBefore what the customer owed before it
+   */
+  public record NewPayment(
+      UUID operationId,
+      UUID customerId,
+      UUID orderId,
+      long amountUzs,
+      PaymentMethod method,
+      Instant receivedAt,
+      String reason,
+      BigInteger balanceBefore,
+      UUID actorId,
+      Instant now) {}
+
+  /** Whose a payment is and what it was for; either may be {@code null}, not both. */
+  public record PaymentOwner(UUID customerId, UUID orderId) {}
+
+  /**
+   * A payment under lock, as it counts now.
+   *
+   * @param revision the number of its newest correction; 0 when it was never corrected
+   * @param receivedAt {@code null} for payments kept from before that was asked
+   */
+  public record PaymentToCorrect(
+      UUID id,
+      UUID customerId,
+      UUID orderId,
+      int revision,
+      long amountUzs,
+      PaymentMethod method,
+      Instant receivedAt) {}
+
+  /**
+   * What a payment really was.
+   *
+   * @param movementUzs what the customer owes more (above nothing) or less by it
+   * @param balanceBefore what the customer owed before it; {@code null} for a guest's payment
+   */
+  public record NewCorrection(
+      UUID operationId,
+      PaymentToCorrect payment,
+      long amountUzs,
+      PaymentMethod method,
+      Instant receivedAt,
+      String reason,
+      long movementUzs,
+      BigInteger balanceBefore,
+      UUID actorId,
+      Instant now) {}
 }

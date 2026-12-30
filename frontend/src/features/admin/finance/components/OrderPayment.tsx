@@ -25,6 +25,7 @@ import {
   type SettlementMode,
 } from '../model'
 import { UnknownOutcomeError, useOrderFinance, useSettleOrder } from '../queries'
+import { PaymentCorrection, type Correcting } from './PaymentCorrection'
 
 const PROBLEM_TEXT = {
   amount: 'admin.finance.settle.problem.amount',
@@ -106,7 +107,17 @@ export function OrderPayment({ orderId }: { orderId: string }) {
           {money.payments.length > 0 && (
             <ul className={styles.records} aria-label={t('admin.finance.payments')}>
               {money.payments.map((payment) => (
-                <PaymentRow key={payment.id} payment={payment} />
+                <PaymentRow
+                  key={payment.id}
+                  payment={payment}
+                  correcting={{
+                    // A guest has no account: the order is what the decision is made on.
+                    expectedVersion: money.customerVersion ?? money.version,
+                    guest: money.customerId === null,
+                    balanceUzs: null,
+                    order: money,
+                  }}
+                />
               ))}
             </ul>
           )}
@@ -134,15 +145,30 @@ export function OrderPayment({ orderId }: { orderId: string }) {
   )
 }
 
-/** One payment: what it counts as now, how and when it came, and who recorded it. */
+/**
+ * One payment: what it counts as now, how and when it came, who recorded it, and every correction
+ * made of it.
+ *
+ * @param correcting what a correction of the payment is decided on
+ */
 export function PaymentRow({
   payment,
   withOrder = false,
+  correcting,
 }: {
   payment: Payment
   withOrder?: boolean
+  correcting: Correcting
 }) {
   const { t } = useI18n()
+  // A correction is of the payment as it was when the form was opened: once the payment has been
+  // corrected, by this form or by someone else, the form is gone and the row says so. Its own
+  // answer cannot be waited for to close it: the payment is read again before that answer is
+  // handed over.
+  const [openAt, setOpenAt] = useState<number | null>(null)
+  const [recorded, setRecorded] = useState(false)
+  const open = openAt === payment.correctionRevision
+  const changed = recorded || (openAt !== null && !open)
   const corrected = payment.correctionRevision > 0
   return (
     <li>
@@ -164,6 +190,54 @@ export function PaymentRow({
           <Link to={`/admin/orders/${payment.orderId}`}>{t('admin.finance.toOrder')}</Link>
         )}
       </span>
+      {payment.corrections.length > 0 && (
+        <details className={styles.history}>
+          <summary>
+            {t('admin.finance.correct.history', { count: payment.corrections.length })}
+          </summary>
+          <ol>
+            {payment.corrections.map((correction) => (
+              <li key={correction.id}>
+                <span>
+                  {formatUzs(correction.amountUzs)} {t('currency')} ·{' '}
+                  {t(`admin.finance.method.${correction.method}`)} ·{' '}
+                  {formatDateTime(correction.receivedAt)}
+                </span>
+                <span>{correction.reason}</span>
+                <span>
+                  {formatDateTime(correction.createdAt)} · {correction.actor.label}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {!open && (
+        <div className={styles.rowActions}>
+          {changed && (
+            <p className={shared.hint} role="status">
+              {t('admin.finance.correct.changed')}
+            </p>
+          )}
+          <button
+            type="button"
+            className={shared.secondary}
+            onClick={() => setOpenAt(payment.correctionRevision)}
+          >
+            {t('admin.finance.correct.action')}
+          </button>
+        </div>
+      )}
+      {open && (
+        <PaymentCorrection
+          payment={payment}
+          ground={correcting}
+          onClose={(done) => {
+            setRecorded(done)
+            setOpenAt(null)
+          }}
+        />
+      )}
     </li>
   )
 }

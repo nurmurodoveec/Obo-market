@@ -102,6 +102,15 @@ public enum ErrorCode {
   INVALID_SETTLEMENT(Kind.CONFLICT, "The payment mode must match the actual paid amount"),
   GUEST_DEBT_FORBIDDEN(Kind.CONFLICT, "Guest orders require full actual payment"),
   INVALID_PAYMENT_TIME(Kind.INVALID, "Actual payment time cannot be in the future"),
+  FINANCE_STALE(Kind.CONFLICT, "The customer balance changed; refresh before recording"),
+  OVERPAYMENT(
+      Kind.CONFLICT, "This operation would create an unsupported negative customer balance"),
+  OPENING_EXISTS(Kind.CONFLICT, "Opening debt has already been recorded"),
+  PAYMENT_ORDER_INVALID(
+      Kind.CONFLICT, "Repayment allocation requires this customer\u2019s settled order"),
+  PAYMENT_UNCHANGED(Kind.CONFLICT, "There are no payment changes to record"),
+  GUEST_PAYMENT_CORRECTION_UNSUPPORTED(
+      Kind.CONFLICT, "Guest amount corrections that require debt or refunds are outside v1"),
   INTERNAL_ERROR(Kind.INTERNAL, "The request could not be completed");
 
   /** What went wrong, independent of transport. The web layer maps it to an HTTP status. */

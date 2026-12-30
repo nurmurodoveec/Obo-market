@@ -70,4 +70,36 @@ public interface FinanceRecords {
    * @return the id of the payment; empty when nothing was paid
    */
   Optional<UUID> settle(Finance.NewSettlement settlement);
+
+  /** What is counted as paid for the order: every payment as its newest correction says. */
+  BigInteger paidFor(UUID orderId);
+
+  /**
+   * Records an opening debt or an adjustment: the movement, the next version of the customer's
+   * account and the entry in the record of changes.
+   */
+  void move(Finance.NewMovement movement);
+
+  /**
+   * Records a payment of a debt: the payment, the movement that lowers the debt, the next version
+   * of the customer's account and of the order it is counted towards, and the entry in the record
+   * of changes.
+   *
+   * @return the id of the payment
+   */
+  UUID pay(Finance.NewPayment payment);
+
+  Optional<Finance.PaymentOwner> paymentOwner(UUID paymentId);
+
+  /** The payment as it counts now, with its row locked until the transaction ends. */
+  Finance.PaymentToCorrect lockPayment(UUID paymentId);
+
+  /**
+   * Records what a payment really was: the adjustment of the customer's account when the amount
+   * differs, the correction, the next version of the customer's account and of the order, and the
+   * entry in the record of changes. The payment itself is never changed.
+   *
+   * @return the id of the correction
+   */
+  UUID correct(Finance.NewCorrection correction);
 }

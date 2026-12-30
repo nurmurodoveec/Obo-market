@@ -6,7 +6,7 @@ One Spring Boot application, split into business modules. The structure and its 
 [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); the order in which modules replace the running
 system is in [../docs/MIGRATION_PLAN.md](../docs/MIGRATION_PLAN.md).
 
-**Status:** 80 endpoints implemented and tested: the public catalog (4), the same catalog at the
+**Status:** 84 endpoints implemented and tested: the public catalog (4), the same catalog at the
 signed-in viewer's prices (3) and product photos (1);
 catalog management for the administrator (16: products with their picture 6, categories 4, the
 import of products from a file 3, customers' personal prices 3); identity (sign-in, session,
@@ -15,7 +15,8 @@ endpoints and the twelve of staff roles and permissions 17; customers' profiles 
 (checkout context, cart quote, order submission and guest order look-up 4; the customer's payment
 step 6; the customer's order history 5; and for the staff who handle orders 7: reading them,
 moving them from one status to the next and correcting them); and finance for the administrator
-(6: recording a completed order as paid for, and reading what was paid and what customers owe).
+(10: recording a completed order as paid for, a debt from before these records, payments of a
+debt, adjustments and corrections of payments, and reading what was paid and what customers owe).
 Nothing is deployed.
 
 ## Run
@@ -776,9 +777,12 @@ Kept from the running system:
   lets an employee correct only confirmed orders of the stock workflow.
 - A correction does not look at what was paid for the order, as in the running system: an order
   corrected to less than was paid for it is then answered `500 FINANCE_INTEGRITY` by the list.
-  A settlement is only taken for a completed order and a completed order is corrected no more, so
-  this cannot arise from what is built; it is to be looked at again with payments of debts and
-  corrections of payments.
+  A settlement is only taken for a completed order and a completed order is corrected no more; a
+  payment of a debt counts only towards such an order and up to what is unpaid of it; and a
+  correction of a payment never leaves its order paid for more than it costs. So this cannot
+  arise from money recorded here. It can for a payment kept from before these records for an
+  order that is still open, as in the running system: the order corrected to less than that
+  payment counts as.
 
 Differences, and what follows from them:
 
@@ -805,6 +809,10 @@ their roles allow, as in the running system). Amounts are whole soums as decimal
 | `GET /api/admin/finance/customers/{id}/payments` | The customer's payments, oldest first, each with its corrections |
 | `GET /api/admin/finance/orders/{id}` | What an order costs, what was paid, what remains, how it was recorded and its payments |
 | `POST /api/admin/finance/orders/{id}/settlement` | Records a completed order as paid for |
+| `POST /api/admin/finance/customers/{id}/opening` | Records what a customer owed before these records began; once per customer |
+| `POST /api/admin/finance/customers/{id}/payments` | Records a payment of what a customer owes, towards one of their recorded orders or none |
+| `POST /api/admin/finance/customers/{id}/adjustments` | Raises or lowers what a customer owes, for a reason |
+| `POST /api/admin/finance/payments/{id}/corrections` | Records what a payment really was: its amount, how and when it was received |
 | `GET /api/admin/finance/operations/{id}` | What an operation recorded; `404` when nothing was |
 
 Kept from the running system:
@@ -841,6 +849,43 @@ Kept from the running system:
   that could not be fitted in between others is `409 FINANCE_BUSY`: send the same operation again.
 - The balance after a movement is counted over the whole account, whatever page or period is
   asked for. A payment counts as its newest correction says (`effectiveAmountUzs`).
+- The four recordings about a customer's debt carry `operationId`, `confirmed: true` and
+  `expectedVersion`: the `finance_version` of the customer's account the decision was made on
+  (`409 FINANCE_STALE` "The customer balance changed; refresh before recording" when it is
+  another, said before `FINANCE_LIMIT`). A `reason` is 1 to 2000 characters once the space
+  around it is gone, with no control characters. Each writes its rows, the account's next
+  version and one `audit_log` row in one serializable transaction, and is idempotent the same
+  way as a settlement (kinds `OPENING`, `PAYMENT`, `ADJUSTMENT`, `PAYMENT_CORRECTION`).
+- A debt from before (`amountUzs` above nothing, `reason`): refused with `409 OPENING_EXISTS`
+  once one is kept; then the balance must be sound and stay within what can be kept. Writes a
+  ledger row of kind `OPENING`; audit `FINANCE_OPENING`.
+- An adjustment (`amountUzs` above or below nothing, never `0`; `reason`): `409 OVERPAYMENT`
+  "This operation would create an unsupported negative customer balance" when the customer would
+  owe less than nothing, `400 MONEY_OVERFLOW` when more than can be kept. Writes a ledger row of
+  kind `ADJUSTMENT`; audit `FINANCE_ADJUSTMENT`.
+- A payment of a debt (`amountUzs` above nothing, `method`, `receivedAt`, and optionally
+  `reason` and `orderId`; neither may be `null`). Checked in this order: the account; no more
+  than is owed (`OVERPAYMENT`); with an order: it exists (`404`), can still be changed
+  (`ORDER_LIMIT`), is this customer's, recorded as paid for and completed
+  (`409 PAYMENT_ORDER_INVALID`), and the amount is no more than is unpaid of it as its payments
+  now count (`OVERPAYMENT` "This amount exceeds the unallocated order debt"); then the time
+  (`INVALID_PAYMENT_TIME`). Writes an `order_payments` row (the reason as its `note`), a ledger
+  row of kind `PAYMENT` below nothing, and the order's next version when one is named; audit
+  `FINANCE_PAYMENT`.
+- A correction of a payment (`expectedCorrectionRevision`, `amountUzs` that may be `0`,
+  `method`, `receivedAt`, `reason`). The payment row is never changed: a `payment_corrections`
+  row with the next revision says what it counts as. Checked in this order: the payment exists;
+  for a customer's payment the account (`expectedVersion` is its version); the order, when there
+  is one (`ORDER_LIMIT`); for a guest's payment `expectedVersion` is the order's version
+  (`FINANCE_STALE` "The payment history changed; refresh before correcting"); the newest
+  correction is the one named, `0` for none (`FINANCE_STALE` "The payment has already been
+  corrected"); the time; a guest's payment keeps its amount
+  (`409 GUEST_PAYMENT_CORRECTION_UNSUPPORTED`); something differs from what the payment counts as
+  now, to the millisecond (`409 PAYMENT_UNCHANGED`); the order is not paid for more than it
+  costs (`OVERPAYMENT`); the customer's balance. When the amount differs the customer's debt
+  moves by the difference with a ledger row of kind `ADJUSTMENT` naming the order, tied to the
+  correction. The account and the order get their next versions even when only the method or
+  the time differs; audit `FINANCE_PAYMENT_CORRECTED` on the payment.
 
 Differences, and what follows from them:
 
@@ -850,7 +895,8 @@ Differences, and what follows from them:
 - A customer whose balance is below nothing makes the list of customers answer
   `500 FINANCE_INTEGRITY`, as that customer's own account does. The running system fails its own
   check of the answer there and says only `500`.
+- A `reason` holding half of a character pair (a lone surrogate) is `400 INVALID_REQUEST`. The
+  running system takes it and then fails in the database, which cannot keep it.
 
-Not built yet (stage C2 and later): entering a debt from before these records, payments of a
-debt, adjustments, corrections of payments, the customer's own view of what they owe, and the
-upload and activation of the payment QR by the administrator.
+Not built yet (stage C3 and later): the customer's own view of what they owe, and the upload
+and activation of the payment QR by the administrator.

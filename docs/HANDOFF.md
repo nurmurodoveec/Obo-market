@@ -29,7 +29,7 @@ move one group of routes at a time (see [MIGRATION_PLAN.md](MIGRATION_PLAN.md)).
 
 ## What is built
 
-77 of the running system's 122 method-and-address pairs are ported (the per-module list is in
+81 of the running system's 122 method-and-address pairs are ported (the per-module list is in
 the [README](../README.md); the order and status of the modules in
 [MIGRATION_PLAN.md](MIGRATION_PLAN.md)):
 
@@ -54,11 +54,13 @@ adjustments, corrections of payments, the customer's own view of what they owe; 
 (switched off in
 production); settings, exports, notifications; their screens; the cut-over itself.
 
-Last full runs, on 29 December 2026 (on Windows): backend `mvn clean verify` with 534 unit tests
-(two of `LocalImageStoreTest` are skipped where symbolic links may not be made) and 970
-integration tests; frontend 684 tests, lint, type check and build; every script in `tools/checks`
-on a seeded database (48 + 23 + 28 + 22 + 9 + 27 + 25 + 33 browser checks, 1440 screens, the six
-smokes). Run the backend's tests with the application's own containers stopped: together they
+Last full runs, on 30 December 2026 (on Windows): backend `mvn clean verify` with 534 unit tests
+(two of `LocalImageStoreTest` are skipped where symbolic links may not be made) and 1077
+integration tests; frontend 770 tests, lint, type check and build; every script in `tools/checks`
+on a seeded database (48 + 23 + 28 + 22 + 9 + 27 + 25 + 33 + 34 browser checks, 1728 screens, the
+seven smokes). The frontend's tests were run three times: twice all passed, once
+`PersonalPricesPage` "shows what is agreed, for which package, beside the listed price" failed
+(it passes alone, and the change at hand does not touch it; the cause was not looked for). Run the backend's tests with the application's own containers stopped: together they
 ask the database for more connections than it gives.
 
 ## How a piece of work is done here
@@ -220,6 +222,18 @@ systems on one database:
   shop's clock, taken as UTC+5 whatever the browser's own time zone is.
 - The finance screens do not offer the `from` and `to` of a customer's account and payments,
   which the API takes.
+- A payment of a debt can be counted towards an order chosen from the orders that the movements
+  on the shown page of the account say were put on the debt; what is unpaid of the order chosen
+  is read from the order's own money. No endpoint lists a customer's orders with what is unpaid
+  of each, in either system, so an order whose charge is on another page of the account is not
+  offered there. The API takes any recorded order of the customer.
+- The correction form shows the time of a payment to the minute. Left as shown, the time is
+  sent back as the payment keeps it, to the millisecond; typed anew, it is sent to the minute.
+  On an order's page what the customer owes is not shown, so a correction there is only checked
+  against the order; the API checks the customer's balance.
+- A correction form closes when its payment is read again with another correction than it was
+  opened on, whoever made it, and the row then says the payment was corrected. Someone
+  half-way through a correction that another person made first loses what they typed.
 - An `operationId` is kept in lower case here and as it was sent in the running system
   (backend/README, "Money"). The two systems on one database were not tried with it.
 - This repository is public. Its documents describe security-relevant differences from the
@@ -240,9 +254,9 @@ To be agreed with the owner before starting:
 2. Done on 28 December 2026: the catalog at the viewer's prices (`/api/catalog/...`), which shows
    a customer the personal prices agreed with them.
 3. Staff order handling, then its screens: the largest missing piece of daily work.
-4. Finance. Stage C1 is done (settling a completed order, and the reads). Next, C2: a debt from
-   before these records, payments of a debt, adjustments, corrections of payments; C3: the
-   customer's own view; then QR upload and activation by the administrator.
+4. Finance. Stages C1 (settling a completed order, and the reads) and C2 (a debt from before
+   these records, payments of a debt, adjustments, corrections of payments) are done. Next, C3:
+   the customer's own view; then QR upload and activation by the administrator.
 5. Settings, exports, notifications.
 6. Shadow comparison on a copy of production data, then the first switch (the public catalog).
 

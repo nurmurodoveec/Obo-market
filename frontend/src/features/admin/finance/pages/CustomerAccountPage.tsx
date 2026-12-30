@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, Skeleton } from '@/shared/ui/states'
 import { financeErrorMessage } from '../../errors'
 import { BackLink } from '../../ui/BackLink'
 import shared from '../../Workspace.module.css'
+import { AccountActions } from '../components/AccountActions'
 import { PaymentRow } from '../components/OrderPayment'
 import styles from '../Finance.module.css'
 import { pageOf, type LedgerEntry } from '../model'
@@ -72,6 +73,8 @@ export function CustomerAccountPage() {
             </dl>
           </section>
 
+          <AccountActions account={data} />
+
           <section className={shared.card} aria-labelledby="account-entries">
             <h2 id="account-entries">{t('admin.finance.account.entries')}</h2>
             {data.entries.length === 0 ? (
@@ -114,7 +117,18 @@ export function CustomerAccountPage() {
               ) : (
                 <ul className={styles.records}>
                   {payments.data.items.map((payment) => (
-                    <PaymentRow key={payment.id} payment={payment} withOrder />
+                    <PaymentRow
+                      key={payment.id}
+                      payment={payment}
+                      withOrder
+                      correcting={{
+                        expectedVersion: data.customer.version,
+                        guest: false,
+                        balanceUzs: data.balanceUzs,
+                        // What the order costs is not shown here; the API checks it.
+                        order: null,
+                      }}
+                    />
                   ))}
                 </ul>
               ))}

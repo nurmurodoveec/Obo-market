@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { Outlet } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ORDER } from '../../orders/testing'
@@ -13,7 +13,7 @@ import {
 } from '../../testing/workspace'
 import type { Call } from '../../testing/workspace'
 import type { Workspace } from '../../workspace'
-import { CUSTOMER, finance, OPERATION, payment, receipt, settlement } from '../testing'
+import { correction, CUSTOMER, finance, OPERATION, payment, receipt, settlement } from '../testing'
 import { useCustomerBalances } from '../queries'
 import { OrderPayment } from './OrderPayment'
 
@@ -132,7 +132,7 @@ describe('OrderPayment: reading', () => {
                 effectiveAmountUzs: '40000',
                 correctionRevision: 2,
                 receivedAt: null,
-                corrections: [{ id: '0a000000-0000-4000-8000-0000000000c1', revision: 2 }],
+                corrections: [correction({ revision: 2, amountUzs: '40000', method: 'TRANSFER' })],
               }),
             ],
           }),
@@ -147,13 +147,16 @@ describe('OrderPayment: reading', () => {
       ),
     ).toBeInTheDocument()
     expect(figures()).toEqual(['Jami300 000 so‘m', 'To‘landi100 000 so‘m', 'Qoldi200 000 so‘m'])
-    const payments = within(screen.getByRole('list', { name: 'To‘lovlar' })).getAllByRole(
-      'listitem',
-    )
+    // The rows themselves: a corrected payment has a list of its own inside.
+    const payments = [...screen.getByRole('list', { name: 'To‘lovlar' }).children]
     expect(payments.map((row) => row.textContent)).toEqual([
-      'Naqd100 000 so‘m16.12.2026, 14:00owner',
+      'Naqd100 000 so‘m16.12.2026, 14:00ownerTo‘g‘rilash',
       // A payment with no time of its own shows when it was recorded.
-      'O‘tkazma40 000 so‘m16.12.2026, 14:05ownerTuzatilgan, avval 50 000 so‘m',
+      'O‘tkazma40 000 so‘m16.12.2026, 14:05ownerTuzatilgan, avval 50 000 so‘m' +
+        // Every correction of it: what it made the payment, why, and who made it when.
+        'Tuzatishlar: 1' +
+        '40 000 so‘m · O‘tkazma · 16.12.2026, 14:00Kam sanalgan16.12.2026, 14:30 · owner' +
+        'To‘g‘rilash',
     ])
     expect(screen.queryByRole('heading', { name: 'Hisob-kitobni yozish' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Mijoz hisobini ochish' })).toHaveAttribute(

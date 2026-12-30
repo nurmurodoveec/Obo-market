@@ -266,10 +266,10 @@ check('every settlement comes to its payment and its charge',
           "or s.initial_paid_uzs <> coalesce((select amount_uzs from order_payments where id = s.payment_id), 0)") == '0'
       and sql("select count(*) from order_settlements s join orders o on o.id = s.order_id where s.total_uzs <> o.total_uzs "
               "or s.revision <> o.current_revision or o.status <> 'COMPLETED'") == '0')
-check('no customer is below nothing, and no order is paid for more than it costs',
+check('no customer is below nothing, and no order is paid for more than it costs as its payments now count',
       sql("select count(*) from (select customer_id from customer_ledger group by customer_id having sum(amount_uzs) < 0) x") == '0'
-      and sql("select count(*) from orders o where o.total_uzs < (select coalesce(sum(amount_uzs), 0) from order_payments "
-              "where order_id = o.id)") == '0')
+      and sql("select count(*) from orders o where o.total_uzs < (select coalesce(sum(coalesce((select x.amount_uzs from payment_corrections x "
+              "where x.payment_id = p.id order by x.revision desc limit 1), p.amount_uzs)), 0) from order_payments p where p.order_id = o.id)") == '0')
 check('nothing answered with a server error', not any(status >= 500 for status in statuses), str(dict(statuses)))
 errors = lib.errors_logged()
 if errors is not None:

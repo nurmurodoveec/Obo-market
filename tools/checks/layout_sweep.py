@@ -113,6 +113,33 @@ try:
                         look('finance', '/admin/finance', 'main ul li a')
                         look('finance, none found', '/admin/finance?q=zzzzzz', 'main h1', lambda: p.wait_for_selector('main [aria-live]'))
                         look('finance: an account', '/admin/finance/' + DEBTOR, 'main section[aria-labelledby=account-payments] ul li')
+                        acts = 'main section[aria-labelledby=account-actions] '
+                        # The actions in the order the account shows them: a payment, an adjustment, a debt from before.
+                        def acting(name, fill=None, ask=False):
+                            def go():
+                                p.locator(acts + 'button').nth(name).click(); p.wait_for_selector(acts + 'form')
+                                if fill is not None:
+                                    p.locator(acts + 'form input[inputmode=numeric]').fill(fill); p.locator(acts + 'form input:not([inputmode]):not([type=datetime-local])').last.fill(LONG)
+                                if fill is not None or ask is None: p.locator(acts + 'form button[type=submit]').click()
+                                if ask: p.wait_for_selector(acts + 'form dl')
+                            return go
+                        look('finance: a payment to take', '/admin/finance/' + DEBTOR, acts + 'button', acting(0))
+                        look('finance: a payment refused', '/admin/finance/' + DEBTOR, acts + 'button', acting(0, ask=None))
+                        look('finance: a payment asked about', '/admin/finance/' + DEBTOR, acts + 'button', acting(0, '1 000', True))
+                        look('finance: an adjustment', '/admin/finance/' + DEBTOR, acts + 'button', acting(1))
+                        look('finance: an adjustment asked about', '/admin/finance/' + DEBTOR, acts + 'button', acting(1, '1 000', True))
+                        look('finance: a debt from before', '/admin/finance/' + DEBTOR, acts + 'button', acting(2))
+                        pays = 'main section[aria-labelledby=account-payments] '
+                        def correcting(ask):
+                            def go():
+                                p.locator(pays + 'ul li button').first.click(); p.wait_for_selector(pays + 'form')
+                                if ask:
+                                    p.locator(pays + 'form input[inputmode=numeric]').fill('900'); p.locator(pays + 'form input:not([inputmode]):not([type=datetime-local])').last.fill(LONG)
+                                    p.locator(pays + 'form button[type=submit]').click(); p.wait_for_selector(pays + 'form dl')
+                            return go
+                        look('finance: a payment to correct', '/admin/finance/' + DEBTOR, pays + 'ul li button', correcting(False))
+                        look('finance: a correction asked about', '/admin/finance/' + DEBTOR, pays + 'ul li button', correcting(True))
+                        look('order: a payment to correct', '/admin/orders/' + SETTLED, pay + 'ul li button', lambda: (p.locator(pay + 'ul li button').first.click(), p.wait_for_selector(pay + 'ul li form')))
                         look('packing sheet', '/admin/orders/%s/print' % SHEET, 'main article')
                         def file(name, then):
                             def go(): p.locator('main input[type=file]').set_input_files(str(lib.REPOSITORY / 'tools/checks/import-files' / name)); p.wait_for_selector(then)

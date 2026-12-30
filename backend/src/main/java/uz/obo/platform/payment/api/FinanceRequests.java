@@ -5,6 +5,7 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -30,6 +31,10 @@ final class FinanceRequests {
   private static final String INVALID = "The financial request is invalid";
   private static final int MAX_SEARCH_LENGTH = 160;
   private static final Pattern AMOUNT = Pattern.compile("0|[1-9][0-9]{0,18}");
+  private static final Pattern SIGNED_AMOUNT = Pattern.compile("-?[1-9][0-9]{0,18}");
+  private static final int MAX_REASON_LENGTH = 2000;
+  private static final int LAST_REVISION_TO_CORRECT = Integer.MAX_VALUE - 1;
+  private static final BigInteger LARGEST = BigInteger.valueOf(Long.MAX_VALUE);
 
   /** A moment in UTC; the seconds may be left out. */
   private static final Pattern UTC_MOMENT =
@@ -124,6 +129,136 @@ final class FinanceRequests {
       return new FinanceService.Settlement(
           operation, version, revision, mode, paid, method, receivedAt, received);
     });
+  }
+
+  /** The body that records a debt from before these records: an amount above nothing. */
+  static FinanceService.Movement opening(Map<String, Object> body) {
+    return checked(() -> {
+      FinanceService.Movement movement = movement(body);
+      if (movement.amountUzs() < 0) {
+        throw invalid();
+      }
+      return movement;
+    });
+  }
+
+  /** The body that adjusts what a customer owes: an amount above or below nothing, never none. */
+  static FinanceService.Movement adjustment(Map<String, Object> body) {
+    return checked(() -> movement(body));
+  }
+
+  private static FinanceService.Movement movement(Map<String, Object> body) {
+    Fields fields =
+        Fields.exactly(
+            INVALID, body, "operationId", "confirmed", "expectedVersion", "amountUzs", "reason");
+    UUID operation = operation(fields);
+    int version = positive(fields, "expectedVersion");
+    return new FinanceService.Movement(
+        operation, version, amount(fields, SIGNED_AMOUNT), reason(fields));
+  }
+
+  /**
+   * The body that records a payment of a debt. A reason and the order it is counted towards may be
+   * left out; neither may be {@code null}.
+   */
+  static FinanceService.DebtPayment debtPayment(Map<String, Object> body) {
+    return checked(() -> {
+      Fields fields =
+          Fields.of(
+              body,
+              Set.of(
+                  "operationId",
+                  "confirmed",
+                  "expectedVersion",
+                  "amountUzs",
+                  "method",
+                  "receivedAt"),
+              Set.of("reason", "orderId"));
+      UUID operation = operation(fields);
+      int version = positive(fields, "expectedVersion");
+      long amount = amount(fields, SIGNED_AMOUNT);
+      if (amount < 0) {
+        throw invalid();
+      }
+      Finance.PaymentMethod method = named(Finance.PaymentMethod.class, fields.text("method"));
+      String receivedAt = fields.text("receivedAt");
+      return new FinanceService.DebtPayment(
+          operation,
+          version,
+          amount,
+          method,
+          receivedAt,
+          moment(receivedAt),
+          fields.has("reason") ? reason(fields) : null,
+          fields.has("orderId") ? Uuids.parse(fields.text("orderId")) : null);
+    });
+  }
+
+  /** The body that records what a payment really was; the amount may be nothing. */
+  static FinanceService.Correction correction(Map<String, Object> body) {
+    return checked(() -> {
+      Fields fields =
+          Fields.exactly(
+              INVALID,
+              body,
+              "operationId",
+              "confirmed",
+              "expectedVersion",
+              "expectedCorrectionRevision",
+              "amountUzs",
+              "method",
+              "receivedAt",
+              "reason");
+      UUID operation = operation(fields);
+      int version = positive(fields, "expectedVersion");
+      int revision = fields.integer("expectedCorrectionRevision");
+      if (revision < 0 || revision > LAST_REVISION_TO_CORRECT) {
+        throw invalid();
+      }
+      long amount = amount(fields, AMOUNT);
+      Finance.PaymentMethod method = named(Finance.PaymentMethod.class, fields.text("method"));
+      String receivedAt = fields.text("receivedAt");
+      return new FinanceService.Correction(
+          operation,
+          version,
+          revision,
+          amount,
+          method,
+          receivedAt,
+          moment(receivedAt),
+          reason(fields));
+    });
+  }
+
+  private static UUID operation(Fields fields) {
+    UUID operation = Uuids.parse(fields.text("operationId"));
+    if (!fields.flag("confirmed")) {
+      throw invalid();
+    }
+    return operation;
+  }
+
+  private static long amount(Fields fields, Pattern shape) {
+    String amount = fields.text("amountUzs");
+    if (!shape.matcher(amount).matches() || new BigInteger(amount).abs().compareTo(LARGEST) > 0) {
+      throw invalid();
+    }
+    return Long.parseLong(amount);
+  }
+
+  /**
+   * Why: 1 to 2000 characters once the space around them is gone, none of them a control character,
+   * and all of them text the database can keep.
+   */
+  private static String reason(Fields fields) {
+    String reason = Whitespace.trim(fields.text("reason"));
+    if (reason.isEmpty()
+        || reason.length() > MAX_REASON_LENGTH
+        || reason.chars().anyMatch(c -> c < 0x20 || c == 0x7f)
+        || !java.nio.charset.StandardCharsets.UTF_8.newEncoder().canEncode(reason)) {
+      throw invalid();
+    }
+    return reason;
   }
 
   private static int positive(Fields fields, String name) {

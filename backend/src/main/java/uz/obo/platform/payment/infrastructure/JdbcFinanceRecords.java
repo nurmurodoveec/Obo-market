@@ -24,6 +24,11 @@ import uz.obo.platform.payment.domain.FinanceRecords;
 @Repository
 class JdbcFinanceRecords implements FinanceRecords {
 
+  /** A moment as JavaScript writes it: UTC, to the millisecond. */
+  private static final java.time.format.DateTimeFormatter ISO_MILLIS =
+      java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'")
+          .withZone(java.time.ZoneOffset.UTC);
+
   /** A recorded operation is answered the same way for as long as the records are kept. */
   private static final Duration REMEMBERED_FOR = Duration.ofDays(36_500);
 
@@ -447,6 +452,272 @@ class JdbcFinanceRecords implements FinanceRecords {
         .param("now", now)
         .update();
     return Optional.ofNullable(payment);
+  }
+
+  @Override
+  public BigInteger paidFor(UUID orderId) {
+    return jdbc.sql(
+            """
+            SELECT coalesce(sum(coalesce(
+              (SELECT x.amount_uzs FROM payment_corrections x WHERE x.payment_id = p.id
+               ORDER BY x.revision DESC LIMIT 1), p.amount_uzs)::numeric), 0)
+            FROM order_payments p WHERE p.order_id = :id
+            """)
+        .param("id", orderId)
+        .query(BigDecimal.class)
+        .single()
+        .toBigIntegerExact();
+  }
+
+  @Override
+  public void move(Finance.NewMovement movement) {
+    Timestamp now = Timestamp.from(movement.now());
+    jdbc.sql(
+            """
+            INSERT INTO customer_ledger (operation_id, customer_id, kind, amount_uzs, actor_id,
+              actor_role, reason, created_at)
+            VALUES (:operation, :customer, CAST(:kind AS "LedgerKind"), :amount, :actor, 'ADMIN',
+              :reason, :now)
+            """)
+        .param("operation", movement.operationId())
+        .param("customer", movement.customerId())
+        .param("kind", movement.kind().name())
+        .param("amount", movement.amountUzs())
+        .param("actor", movement.actorId())
+        .param("reason", movement.reason())
+        .param("now", now)
+        .update();
+    nextVersion(movement.customerId());
+    BigInteger after = movement.balanceBefore().add(BigInteger.valueOf(movement.amountUzs()));
+    jdbc.sql(
+            """
+            INSERT INTO audit_log (actor_id, actor_role, action, entity_type, entity_id, before,
+              after, reason, request_id, created_at)
+            VALUES (:actor, 'ADMIN', :action, 'Customer', :entity,
+              jsonb_build_object('balanceUzs', CAST(:before AS text)),
+              jsonb_build_object('balanceUzs', CAST(:after AS text), 'amountUzs',
+                CAST(:amount AS text)),
+              :reason, :request, :now)
+            """)
+        .param("actor", movement.actorId())
+        .param("action", "FINANCE_" + movement.kind().name())
+        .param("entity", movement.customerId().toString())
+        .param("before", movement.balanceBefore().toString())
+        .param("after", after.toString())
+        .param("amount", Long.toString(movement.amountUzs()))
+        .param("reason", movement.reason())
+        .param("request", movement.operationId().toString())
+        .param("now", now)
+        .update();
+  }
+
+  @Override
+  public UUID pay(Finance.NewPayment payment) {
+    Timestamp now = Timestamp.from(payment.now());
+    UUID id =
+        jdbc.sql(
+                """
+                INSERT INTO order_payments (operation_id, customer_id, order_id, amount_uzs,
+                  method, received_at, actor_id, actor_role, note, created_at)
+                VALUES (:operation, :customer, :order, :amount, CAST(:method AS "PaymentMethod"),
+                  :receivedAt, :actor, 'ADMIN', :reason, :now)
+                RETURNING id
+                """)
+            .param("operation", payment.operationId())
+            .param("customer", payment.customerId())
+            .param("order", payment.orderId(), Types.OTHER)
+            .param("amount", payment.amountUzs())
+            .param("method", payment.method().name())
+            .param("receivedAt", Timestamp.from(payment.receivedAt()))
+            .param("actor", payment.actorId())
+            .param("reason", payment.reason(), Types.VARCHAR)
+            .param("now", now)
+            .query(UUID.class)
+            .single();
+    jdbc.sql(
+            """
+            INSERT INTO customer_ledger (operation_id, customer_id, order_id, payment_id, kind,
+              amount_uzs, actor_id, actor_role, reason, created_at)
+            VALUES (:operation, :customer, :order, :payment, 'PAYMENT', :amount, :actor, 'ADMIN',
+              :reason, :now)
+            """)
+        .param("operation", payment.operationId())
+        .param("customer", payment.customerId())
+        .param("order", payment.orderId(), Types.OTHER)
+        .param("payment", id)
+        .param("amount", -payment.amountUzs())
+        .param("actor", payment.actorId())
+        .param("reason", payment.reason(), Types.VARCHAR)
+        .param("now", now)
+        .update();
+    nextVersion(payment.customerId());
+    if (payment.orderId() != null) {
+      nextOrderVersion(payment.orderId(), now);
+    }
+    BigInteger after = payment.balanceBefore().subtract(BigInteger.valueOf(payment.amountUzs()));
+    jdbc.sql(
+            """
+            INSERT INTO audit_log (actor_id, actor_role, action, entity_type, entity_id, before,
+              after, reason, request_id, created_at)
+            VALUES (:actor, 'ADMIN', 'FINANCE_PAYMENT', 'Customer', :entity,
+              jsonb_build_object('balanceUzs', CAST(:before AS text)),
+              jsonb_build_object('balanceUzs', CAST(:after AS text), 'amountUzs',
+                CAST(:amount AS text), 'paymentId', CAST(:payment AS text)),
+              :reason, :request, :now)
+            """)
+        .param("actor", payment.actorId())
+        .param("entity", payment.customerId().toString())
+        .param("before", payment.balanceBefore().toString())
+        .param("after", after.toString())
+        .param("amount", Long.toString(payment.amountUzs()))
+        .param("payment", id.toString())
+        .param("reason", payment.reason(), Types.VARCHAR)
+        .param("request", payment.operationId().toString())
+        .param("now", now)
+        .update();
+    return id;
+  }
+
+  @Override
+  public Optional<Finance.PaymentOwner> paymentOwner(UUID paymentId) {
+    return jdbc.sql("SELECT customer_id, order_id FROM order_payments WHERE id = :id")
+        .param("id", paymentId)
+        .query((row, index) ->
+            new Finance.PaymentOwner(
+                row.getObject("customer_id", UUID.class), row.getObject("order_id", UUID.class)))
+        .optional();
+  }
+
+  @Override
+  public Finance.PaymentToCorrect lockPayment(UUID paymentId) {
+    jdbc.sql("SELECT id FROM order_payments WHERE id = :id FOR UPDATE")
+        .param("id", paymentId)
+        .query(UUID.class)
+        .single();
+    return jdbc.sql(
+            """
+            SELECT p.id, p.customer_id, p.order_id, coalesce(x.revision, 0) AS revision,
+              coalesce(x.amount_uzs, p.amount_uzs) AS amount_uzs,
+              coalesce(x.method, p.method)::text AS method,
+              CASE WHEN x.id IS NULL THEN p.received_at ELSE x.received_at END AS received_at
+            FROM order_payments p
+            LEFT JOIN LATERAL (SELECT * FROM payment_corrections c WHERE c.payment_id = p.id
+              ORDER BY c.revision DESC LIMIT 1) x ON TRUE
+            WHERE p.id = :id
+            """)
+        .param("id", paymentId)
+        .query((row, index) -> {
+          Timestamp received = row.getTimestamp("received_at");
+          return new Finance.PaymentToCorrect(
+              row.getObject("id", UUID.class),
+              row.getObject("customer_id", UUID.class),
+              row.getObject("order_id", UUID.class),
+              row.getInt("revision"),
+              row.getLong("amount_uzs"),
+              Finance.PaymentMethod.valueOf(row.getString("method")),
+              received == null ? null : received.toInstant());
+        })
+        .single();
+  }
+
+  @Override
+  public UUID correct(Finance.NewCorrection correction) {
+    Finance.PaymentToCorrect payment = correction.payment();
+    Timestamp now = Timestamp.from(correction.now());
+    UUID adjustment = null;
+    if (payment.customerId() != null && correction.movementUzs() != 0) {
+      adjustment =
+          jdbc.sql(
+                  """
+                  INSERT INTO customer_ledger (operation_id, customer_id, order_id, kind,
+                    amount_uzs, actor_id, actor_role, reason, created_at)
+                  VALUES (:operation, :customer, :order, 'ADJUSTMENT', :amount, :actor, 'ADMIN',
+                    :reason, :now)
+                  RETURNING id
+                  """)
+              .param("operation", correction.operationId())
+              .param("customer", payment.customerId())
+              .param("order", payment.orderId(), Types.OTHER)
+              .param("amount", correction.movementUzs())
+              .param("actor", correction.actorId())
+              .param("reason", correction.reason())
+              .param("now", now)
+              .query(UUID.class)
+              .single();
+    }
+    UUID id =
+        jdbc.sql(
+                """
+                INSERT INTO payment_corrections (operation_id, payment_id, revision, amount_uzs,
+                  method, received_at, adjustment_id, actor_id, actor_role, reason, created_at)
+                VALUES (:operation, :payment, :revision, :amount,
+                  CAST(:method AS "PaymentMethod"), :receivedAt, :adjustment, :actor, 'ADMIN',
+                  :reason, :now)
+                RETURNING id
+                """)
+            .param("operation", correction.operationId())
+            .param("payment", payment.id())
+            .param("revision", payment.revision() + 1)
+            .param("amount", correction.amountUzs())
+            .param("method", correction.method().name())
+            .param("receivedAt", Timestamp.from(correction.receivedAt()))
+            .param("adjustment", adjustment, Types.OTHER)
+            .param("actor", correction.actorId())
+            .param("reason", correction.reason())
+            .param("now", now)
+            .query(UUID.class)
+            .single();
+    if (payment.customerId() != null) {
+      nextVersion(payment.customerId());
+    }
+    if (payment.orderId() != null) {
+      nextOrderVersion(payment.orderId(), now);
+    }
+    BigInteger before = correction.balanceBefore();
+    jdbc.sql(
+            """
+            INSERT INTO audit_log (actor_id, actor_role, action, entity_type, entity_id, before,
+              after, reason, request_id, created_at)
+            VALUES (:actor, 'ADMIN', 'FINANCE_PAYMENT_CORRECTED', 'OrderPayment', :entity,
+              jsonb_strip_nulls(jsonb_build_object('amountUzs', CAST(:previous AS text),
+                'balanceUzs', CAST(:before AS text))),
+              jsonb_strip_nulls(jsonb_build_object('amountUzs', CAST(:amount AS text), 'method',
+                CAST(:method AS text), 'receivedAt', CAST(:receivedAt AS text), 'correctionId',
+                CAST(:correction AS text), 'balanceUzs', CAST(:after AS text))),
+              :reason, :request, :now)
+            """)
+        .param("actor", correction.actorId())
+        .param("entity", payment.id().toString())
+        .param("previous", Long.toString(payment.amountUzs()))
+        .param("before", before == null ? null : before.toString(), Types.VARCHAR)
+        .param("amount", Long.toString(correction.amountUzs()))
+        .param("method", correction.method().name())
+        .param("receivedAt", ISO_MILLIS.format(correction.receivedAt()))
+        .param("correction", id.toString())
+        .param(
+            "after",
+            before == null
+                ? null
+                : before.add(BigInteger.valueOf(correction.movementUzs())).toString(),
+            Types.VARCHAR)
+        .param("reason", correction.reason())
+        .param("request", correction.operationId().toString())
+        .param("now", now)
+        .update();
+    return id;
+  }
+
+  private void nextVersion(UUID customerId) {
+    jdbc.sql("UPDATE customers SET finance_version = finance_version + 1 WHERE id = :id")
+        .param("id", customerId)
+        .update();
+  }
+
+  private void nextOrderVersion(UUID orderId, Timestamp now) {
+    jdbc.sql("UPDATE orders SET version = version + 1, updated_at = :now WHERE id = :id")
+        .param("now", now)
+        .param("id", orderId)
+        .update();
   }
 
   /** The payments with their corrections, newest correction first. */

@@ -21,19 +21,33 @@ const paginationSchema = z.object({
   totalPages: z.number().int().nonnegative(),
 })
 
+const correctionSchema = z.object({
+  id: z.uuid(),
+  revision: z.number().int().positive(),
+  amountUzs: amountSchema,
+  method: z.enum(PAYMENT_METHODS),
+  receivedAt: z.iso.datetime(),
+  reason: z.string(),
+  createdAt: z.iso.datetime(),
+  actor: actorSchema,
+})
+
 const paymentSchema = z.object({
   id: z.uuid(),
   operationId: z.uuid(),
   orderId: z.uuid().nullable(),
+  /** As first written; a correction never changes it. */
   amountUzs: uzsSchema,
   /** What the payment counts as after its newest correction. */
   effectiveAmountUzs: amountSchema,
+  /** How and when it came, as its newest correction says. */
   method: z.enum(PAYMENT_METHODS),
   receivedAt: z.iso.datetime().nullable(),
   recordedAt: z.iso.datetime(),
   correctionRevision: z.number().int().nonnegative(),
   actor: actorSchema,
-  corrections: z.array(z.object({ id: z.uuid() }).loose()),
+  /** Newest first. */
+  corrections: z.array(correctionSchema),
 })
 export type Payment = z.infer<typeof paymentSchema>
 
@@ -195,19 +209,220 @@ export function settlementOf(
   }
   let paid = total
   if (mode === 'PARTIAL') {
-    const typed = draft.paid.replace(/\s/g, '')
-    if (!/^[1-9][0-9]{0,18}$/.test(typed)) return { problem: 'amount' }
-    paid = BigInt(typed)
-    if (paid > MAX_UZS || paid >= total) return { problem: 'amount' }
+    const typed = typedUzs(draft.paid)
+    if (typed === null || typed >= total) return { problem: 'amount' }
+    paid = typed
   }
-  const receivedAt = momentOf(draft.receivedAt)
-  if (!receivedAt) return { problem: 'time' }
-  if (new Date(receivedAt).getTime() > now.getTime() + CLOCK_ALLOWANCE_MS) {
-    return { problem: 'future' }
-  }
+  const received = receivedOf(draft.receivedAt, now)
+  if (received.problem) return received
   return {
-    settlement: { mode, paidUzs: paid.toString(), method: draft.method, receivedAt },
+    settlement: { mode, paidUzs: paid.toString(), method: draft.method, receivedAt: received.at },
     owedUzs: (total - paid).toString(),
+  }
+}
+
+/** An amount above nothing as typed, spaces allowed, or null when it is not one the API takes. */
+function typedUzs(typed: string): bigint | null {
+  const digits = typed.replace(/\s/g, '')
+  if (!/^[1-9][0-9]{0,18}$/.test(digits)) return null
+  const amount = BigInt(digits)
+  return amount > MAX_UZS ? null : amount
+}
+
+/** The moment money is said to have been received at, no later than the API takes. */
+function receivedOf(
+  local: string,
+  now: Date,
+): { at: string; problem?: undefined } | { problem: 'time' | 'future' } {
+  const at = momentOf(local)
+  if (!at) return { problem: 'time' }
+  if (new Date(at).getTime() > now.getTime() + CLOCK_ALLOWANCE_MS) return { problem: 'future' }
+  return { at }
+}
+
+/** The API takes a reason of up to 2000 characters. */
+export const MAX_REASON = 2000
+
+/** A reason as the API takes it: the space around it gone, or null when it is not one. */
+export function reasonOf(typed: string): string | null {
+  const reason = typed.trim()
+  const fits = reason.length >= 1 && reason.length <= MAX_REASON
+  const plain = [...reason].every((sign) => sign.charCodeAt(0) >= 0x20 && sign !== '\u007f')
+  return fits && plain ? reason : null
+}
+
+export type FinanceProblem =
+  | 'amount'
+  | 'reason'
+  | 'time'
+  | 'future'
+  /** The customer would owe less than nothing. */
+  | 'below'
+  | 'overflow'
+  /** More than is unpaid of the order, or the order would be paid for more than it costs. */
+  | 'order'
+  /** What is unpaid of the order chosen has not been read yet. */
+  | 'orderUnknown'
+  | 'guest'
+  | 'unchanged'
+type Refused = { problem: FinanceProblem }
+
+/** A debt from before these records, or an adjustment, as typed. */
+export interface MovementDraft {
+  amount: string
+  /** The customer is to owe less: only an adjustment can. */
+  less: boolean
+  reason: string
+}
+export type MovementCheck =
+  { amountUzs: string; reason: string; afterUzs: string; problem?: undefined } | Refused
+
+/** Checks a movement against what the customer owes now. */
+export function movementOf(draft: MovementDraft, balanceUzs: string): MovementCheck {
+  const typed = typedUzs(draft.amount)
+  if (typed === null) return { problem: 'amount' }
+  const amount = draft.less ? -typed : typed
+  const after = BigInt(balanceUzs) + amount
+  if (after < 0n) return { problem: 'below' }
+  if (after > MAX_UZS) return { problem: 'overflow' }
+  const reason = reasonOf(draft.reason)
+  if (!reason) return { problem: 'reason' }
+  return { amountUzs: amount.toString(), reason, afterUzs: after.toString() }
+}
+
+/** A payment of a debt, as typed. */
+export interface DebtPaymentDraft {
+  amount: string
+  method: PaymentMethod
+  receivedAt: string
+  /** May be left empty. */
+  reason: string
+  /** The order the payment counts towards, or empty for none. */
+  orderId: string
+}
+export interface DebtPayment {
+  amountUzs: string
+  method: PaymentMethod
+  receivedAt: string
+  reason?: string
+  orderId?: string
+}
+export type DebtPaymentCheck =
+  { payment: DebtPayment; afterUzs: string; problem?: undefined } | Refused
+
+/**
+ * Checks a payment of a debt against what the customer owes now.
+ *
+ * @param orderLeftUzs what is unpaid of the order chosen; null while that is not known
+ */
+export function debtPaymentOf(
+  draft: DebtPaymentDraft,
+  balanceUzs: string,
+  orderLeftUzs: string | null,
+  now: Date,
+): DebtPaymentCheck {
+  const amount = typedUzs(draft.amount)
+  if (amount === null) return { problem: 'amount' }
+  const after = BigInt(balanceUzs) - amount
+  if (after < 0n) return { problem: 'below' }
+  if (draft.orderId) {
+    if (orderLeftUzs === null) return { problem: 'orderUnknown' }
+    if (amount > BigInt(orderLeftUzs)) return { problem: 'order' }
+  }
+  const received = receivedOf(draft.receivedAt, now)
+  if (received.problem) return received
+  const payment: DebtPayment = {
+    amountUzs: amount.toString(),
+    method: draft.method,
+    receivedAt: received.at,
+  }
+  if (draft.reason.trim()) {
+    const reason = reasonOf(draft.reason)
+    if (!reason) return { problem: 'reason' }
+    payment.reason = reason
+  }
+  if (draft.orderId) payment.orderId = draft.orderId
+  return { payment, afterUzs: after.toString() }
+}
+
+/** What a payment really was, as typed. */
+export interface CorrectionDraft {
+  amount: string
+  method: PaymentMethod
+  receivedAt: string
+  reason: string
+}
+export interface Correction {
+  amountUzs: string
+  method: PaymentMethod
+  receivedAt: string
+  reason: string
+}
+/** What a correction is checked against, as far as the screen it is made on knows. */
+export interface CorrectionGround {
+  /** A guest's payment, which keeps its amount. */
+  guest: boolean
+  /** What the customer owes now; null where that is not shown. */
+  balanceUzs: string | null
+  /** The order the payment is for; null where its figures are not shown. */
+  order: Pick<OrderFinance, 'totalUzs' | 'paidUzs'> | null
+}
+export type CorrectionCheck =
+  | {
+      correction: Correction
+      /** By how much the customer's debt moves: above nothing when they owe more. */
+      movementUzs: string
+      afterUzs: string | null
+      problem?: undefined
+    }
+  | Refused
+
+/** The time of a payment as the correction form first shows it. */
+export const shownTime = (payment: Pick<Payment, 'receivedAt' | 'recordedAt'>): string =>
+  shopClock(new Date(payment.receivedAt ?? payment.recordedAt))
+
+/**
+ * Checks a correction against the payment as it counts now. A time left as the form showed it
+ * stays the payment's own, to the millisecond: the form shows minutes only.
+ */
+export function correctionOf(
+  payment: Payment,
+  draft: CorrectionDraft,
+  ground: CorrectionGround,
+  now: Date,
+): CorrectionCheck {
+  const digits = draft.amount.replace(/\s/g, '')
+  const amount = digits === '0' ? 0n : typedUzs(digits)
+  if (amount === null) return { problem: 'amount' }
+  let receivedAt = payment.receivedAt
+  if (receivedAt === null || draft.receivedAt !== shownTime(payment)) {
+    const received = receivedOf(draft.receivedAt, now)
+    if (received.problem) return received
+    receivedAt = received.at
+  }
+  const movement = BigInt(payment.effectiveAmountUzs) - amount
+  if (ground.guest && movement !== 0n) return { problem: 'guest' }
+  const sameTime =
+    payment.receivedAt !== null &&
+    new Date(payment.receivedAt).getTime() === new Date(receivedAt).getTime()
+  if (movement === 0n && draft.method === payment.method && sameTime) {
+    return { problem: 'unchanged' }
+  }
+  if (ground.order && BigInt(ground.order.paidUzs) - movement > BigInt(ground.order.totalUzs)) {
+    return { problem: 'order' }
+  }
+  let after: bigint | null = null
+  if (ground.balanceUzs !== null) {
+    after = BigInt(ground.balanceUzs) + movement
+    if (after < 0n) return { problem: 'below' }
+    if (after > MAX_UZS) return { problem: 'overflow' }
+  }
+  const reason = reasonOf(draft.reason)
+  if (!reason) return { problem: 'reason' }
+  return {
+    correction: { amountUzs: amount.toString(), method: draft.method, receivedAt, reason },
+    movementUzs: movement.toString(),
+    afterUzs: after === null ? null : after.toString(),
   }
 }
 

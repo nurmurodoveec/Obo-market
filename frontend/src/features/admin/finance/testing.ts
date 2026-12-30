@@ -91,3 +91,16 @@ export const account = (patch: Record<string, unknown> = {}) => ({
   pagination: { page: 1, limit: 24, total: 1, totalPages: 1 },
   ...patch,
 })
+
+/** A correction that made a payment of 50 000 count as 45 000 by card. */
+export const correction = (patch: Record<string, unknown> = {}) => ({
+  id: '0a000000-0000-4000-8000-0000000000c1',
+  revision: 1,
+  amountUzs: '45000',
+  method: 'CARD',
+  receivedAt: '2026-12-16T09:00:00.000Z',
+  reason: 'Kam sanalgan',
+  createdAt: '2026-12-16T09:30:00.000Z',
+  actor,
+  ...patch,
+})

@@ -5,7 +5,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
 import org.springframework.stereotype.Service;
@@ -79,6 +81,49 @@ public class FinanceService {
       Finance.PaymentMethod method,
       String receivedAtText,
       Instant receivedAt) {}
+
+  /**
+   * A debt from before these records, or an adjustment of what a customer owes.
+   *
+   * @param expectedVersion the version of the customer's account the decision was made on
+   * @param amountUzs above nothing when the customer owes more, below when less
+   */
+  public record Movement(UUID operationId, int expectedVersion, long amountUzs, String reason) {}
+
+  /**
+   * A payment of what a customer owes.
+   *
+   * @param orderId the order it is counted towards; {@code null} for none
+   * @param receivedAtText when the money was received, as it was sent
+   * @param reason {@code null} for none
+   */
+  public record DebtPayment(
+      UUID operationId,
+      int expectedVersion,
+      long amountUzs,
+      Finance.PaymentMethod method,
+      String receivedAtText,
+      Instant receivedAt,
+      String reason,
+      UUID orderId) {}
+
+  /**
+   * What a payment really was.
+   *
+   * @param expectedVersion the version of the customer's account, or of the order for a guest's
+   *     payment, the decision was made on
+   * @param expectedCorrectionRevision the number of the payment's newest correction then; 0 for
+   *     none
+   */
+  public record Correction(
+      UUID operationId,
+      int expectedVersion,
+      int expectedCorrectionRevision,
+      long amountUzs,
+      Finance.PaymentMethod method,
+      String receivedAtText,
+      Instant receivedAt,
+      String reason) {}
 
   /**
    * What an operation recorded, for a client that sent it and did not get the answer.
@@ -269,6 +314,320 @@ public class FinanceService {
               payment.orElse(null),
               null);
         });
+  }
+
+  /**
+   * Records what a customer owed before these records began. Once per customer.
+   *
+   * @throws ApplicationException {@code NOT_FOUND}; {@code FINANCE_STALE} when the account changed
+   *     since the decision; {@code OPENING_EXISTS}; {@code MONEY_OVERFLOW}
+   */
+  public Finance.Receipt opening(AuthenticatedSession session, UUID customerId, Movement opening) {
+    Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+    return recorded(
+        session,
+        opening.operationId(),
+        instructions("OPENING", customerId, movementInput(opening)),
+        now,
+        admin -> {
+          lockedCustomer(customerId, opening.expectedVersion());
+          if (records.openingRecorded(customerId)) {
+            throw new ApplicationException(ErrorCode.OPENING_EXISTS);
+          }
+          BigInteger balance = sound(records.balance(customerId));
+          moved(balance, opening.amountUzs());
+          records.move(
+              movement(Finance.OperationKind.OPENING, customerId, opening, balance, admin, now));
+          return new Finance.Receipt(
+              opening.operationId(), Finance.OperationKind.OPENING, customerId, null, null, null);
+        });
+  }
+
+  /**
+   * Raises or lowers what a customer owes, for a reason.
+   *
+   * @throws ApplicationException {@code NOT_FOUND}; {@code FINANCE_STALE}; {@code OVERPAYMENT} when
+   *     the customer would owe less than nothing; {@code MONEY_OVERFLOW}
+   */
+  public Finance.Receipt adjust(AuthenticatedSession session, UUID customerId, Movement change) {
+    Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+    return recorded(
+        session,
+        change.operationId(),
+        instructions("ADJUSTMENT", customerId, movementInput(change)),
+        now,
+        admin -> {
+          lockedCustomer(customerId, change.expectedVersion());
+          BigInteger balance = sound(records.balance(customerId));
+          moved(balance, change.amountUzs());
+          records.move(
+              movement(Finance.OperationKind.ADJUSTMENT, customerId, change, balance, admin, now));
+          return new Finance.Receipt(
+              change.operationId(), Finance.OperationKind.ADJUSTMENT, customerId, null, null, null);
+        });
+  }
+
+  /**
+   * Records money received towards what a customer owes, counted towards one of their recorded
+   * orders when one is named.
+   *
+   * @throws ApplicationException {@code NOT_FOUND} for the customer or the order; {@code
+   *     FINANCE_STALE}; {@code OVERPAYMENT} when it is more than the customer owes, or more than is
+   *     still unpaid of the order; {@code PAYMENT_ORDER_INVALID} when the order is not this
+   *     customer's, not completed or not recorded yet; {@code INVALID_PAYMENT_TIME}
+   */
+  public Finance.Receipt pay(AuthenticatedSession session, UUID customerId, DebtPayment payment) {
+    Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+    Map<String, Object> input = new TreeMap<>();
+    input.put("amountUzs", Long.toString(payment.amountUzs()));
+    input.put("confirmed", true);
+    input.put("expectedVersion", payment.expectedVersion());
+    input.put("method", payment.method().name());
+    input.put("operationId", payment.operationId().toString());
+    if (payment.orderId() != null) {
+      input.put("orderId", payment.orderId().toString());
+    }
+    if (payment.reason() != null) {
+      input.put("reason", payment.reason());
+    }
+    input.put("receivedAt", payment.receivedAtText());
+    return recorded(
+        session,
+        payment.operationId(),
+        instructions("PAYMENT", customerId, input),
+        now,
+        admin -> {
+          lockedCustomer(customerId, payment.expectedVersion());
+          BigInteger balance = sound(records.balance(customerId));
+          moved(balance, -payment.amountUzs());
+          if (payment.orderId() != null) {
+            Finance.OrderToSettle order = lockedOrder(payment.orderId());
+            if (!customerId.equals(order.customerId())
+                || !order.settled()
+                || !order.status().equals(order.stockWorkflow() ? "ISSUED" : "COMPLETED")) {
+              throw new ApplicationException(ErrorCode.PAYMENT_ORDER_INVALID);
+            }
+            BigInteger unpaid =
+                BigInteger.valueOf(order.totalUzs()).subtract(records.paidFor(order.id()));
+            if (BigInteger.valueOf(payment.amountUzs()).compareTo(unpaid) > 0) {
+              throw new ApplicationException(
+                  ErrorCode.OVERPAYMENT, "This amount exceeds the unallocated order debt");
+            }
+          }
+          UUID id =
+              records.pay(
+                  new Finance.NewPayment(
+                      payment.operationId(),
+                      customerId,
+                      payment.orderId(),
+                      payment.amountUzs(),
+                      payment.method(),
+                      received(payment.receivedAt(), now),
+                      payment.reason(),
+                      balance,
+                      admin,
+                      now));
+          return new Finance.Receipt(
+              payment.operationId(),
+              Finance.OperationKind.PAYMENT,
+              customerId,
+              payment.orderId(),
+              id,
+              null);
+        });
+  }
+
+  /**
+   * Records what a payment really was: its amount, how and when it was received. The payment stays
+   * as it was written; the correction is what it counts as from then on, and a customer's debt
+   * moves by the difference. A guest's payment keeps its amount.
+   *
+   * @throws ApplicationException {@code NOT_FOUND}; {@code FINANCE_STALE} when the account, the
+   *     guest's order or the payment changed since the decision; {@code INVALID_PAYMENT_TIME};
+   *     {@code GUEST_PAYMENT_CORRECTION_UNSUPPORTED}; {@code PAYMENT_UNCHANGED}; {@code
+   *     OVERPAYMENT} when the order would be paid for more than it costs or the customer would owe
+   *     less than nothing; {@code MONEY_OVERFLOW}
+   */
+  public Finance.Receipt correct(
+      AuthenticatedSession session, UUID paymentId, Correction correction) {
+    Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+    Map<String, Object> input = new TreeMap<>();
+    input.put("amountUzs", Long.toString(correction.amountUzs()));
+    input.put("confirmed", true);
+    input.put("expectedCorrectionRevision", correction.expectedCorrectionRevision());
+    input.put("expectedVersion", correction.expectedVersion());
+    input.put("method", correction.method().name());
+    input.put("operationId", correction.operationId().toString());
+    input.put("reason", correction.reason());
+    input.put("receivedAt", correction.receivedAtText());
+    return recorded(
+        session,
+        correction.operationId(),
+        instructions("PAYMENT_CORRECTION", paymentId, input),
+        now,
+        admin -> {
+          Finance.PaymentOwner owner =
+              records.paymentOwner(paymentId).orElseThrow(FinanceService::notFound);
+          if (owner.customerId() != null) {
+            lockedCustomer(owner.customerId(), correction.expectedVersion());
+          }
+          Finance.OrderToSettle order =
+              owner.orderId() == null ? null : lockedOrder(owner.orderId());
+          if (owner.customerId() == null
+              && (order == null || order.version() != correction.expectedVersion())) {
+            throw new ApplicationException(
+                ErrorCode.FINANCE_STALE, "The payment history changed; refresh before correcting");
+          }
+          Finance.PaymentToCorrect payment = records.lockPayment(paymentId);
+          if (payment.revision() != correction.expectedCorrectionRevision()) {
+            throw new ApplicationException(
+                ErrorCode.FINANCE_STALE, "The payment has already been corrected");
+          }
+          long movement = payment.amountUzs() - correction.amountUzs();
+          Instant receivedAt = received(correction.receivedAt(), now);
+          if (payment.customerId() == null && movement != 0) {
+            throw new ApplicationException(ErrorCode.GUEST_PAYMENT_CORRECTION_UNSUPPORTED);
+          }
+          if (movement == 0
+              && correction.method() == payment.method()
+              && receivedAt.equals(payment.receivedAt())) {
+            throw new ApplicationException(ErrorCode.PAYMENT_UNCHANGED);
+          }
+          if (order != null
+              && records
+                      .paidFor(order.id())
+                      .subtract(BigInteger.valueOf(movement))
+                      .compareTo(BigInteger.valueOf(order.totalUzs()))
+                  > 0) {
+            throw new ApplicationException(
+                ErrorCode.OVERPAYMENT, "The corrected payment would overpay this order");
+          }
+          BigInteger balance = null;
+          if (payment.customerId() != null) {
+            balance = sound(records.balance(payment.customerId()));
+            moved(balance, movement);
+          }
+          UUID id =
+              records.correct(
+                  new Finance.NewCorrection(
+                      correction.operationId(),
+                      payment,
+                      correction.amountUzs(),
+                      correction.method(),
+                      receivedAt,
+                      correction.reason(),
+                      movement,
+                      balance,
+                      admin,
+                      now));
+          return new Finance.Receipt(
+              correction.operationId(),
+              Finance.OperationKind.PAYMENT_CORRECTION,
+              payment.customerId(),
+              payment.orderId(),
+              paymentId,
+              id);
+        });
+  }
+
+  private static Map<String, Object> movementInput(Movement movement) {
+    Map<String, Object> input = new TreeMap<>();
+    input.put("amountUzs", Long.toString(movement.amountUzs()));
+    input.put("confirmed", true);
+    input.put("expectedVersion", movement.expectedVersion());
+    input.put("operationId", movement.operationId().toString());
+    input.put("reason", movement.reason());
+    return input;
+  }
+
+  private static Finance.NewMovement movement(
+      Finance.OperationKind kind,
+      UUID customerId,
+      Movement movement,
+      BigInteger balance,
+      UUID admin,
+      Instant now) {
+    return new Finance.NewMovement(
+        movement.operationId(),
+        customerId,
+        kind,
+        movement.amountUzs(),
+        movement.reason(),
+        balance,
+        admin,
+        now);
+  }
+
+  /** The balance after a movement, which is neither below nothing nor more than can be kept. */
+  private static void moved(BigInteger balance, long movementUzs) {
+    BigInteger next = balance.add(BigInteger.valueOf(movementUzs));
+    if (next.signum() < 0) {
+      throw new ApplicationException(ErrorCode.OVERPAYMENT);
+    }
+    if (next.compareTo(LARGEST_AMOUNT) > 0) {
+      throw new ApplicationException(
+          ErrorCode.MONEY_OVERFLOW, "The customer balance exceeds the supported range");
+    }
+  }
+
+  /** When money was received, to the millisecond; no later than a minute from now. */
+  private static Instant received(Instant receivedAt, Instant now) {
+    if (receivedAt.isAfter(now.plus(CLOCK_ALLOWANCE))) {
+      throw new ApplicationException(ErrorCode.INVALID_PAYMENT_TIME);
+    }
+    return receivedAt.truncatedTo(ChronoUnit.MILLIS);
+  }
+
+  /**
+   * Everything a request asks for, written the one way the API this one replaces writes it: JSON
+   * with the keys in order and no space, so that the same request has the same hash in both.
+   */
+  private static String instructions(String kind, UUID id, Map<String, Object> input) {
+    StringBuilder text = new StringBuilder("{\"id\":\"").append(id).append("\",\"input\":{");
+    String separator = "";
+    for (Map.Entry<String, Object> field : input.entrySet()) {
+      text.append(separator).append('"').append(field.getKey()).append("\":");
+      if (field.getValue() instanceof String value) {
+        json(text, value);
+      } else {
+        text.append(field.getValue());
+      }
+      separator = ",";
+    }
+    return text.append("},\"kind\":\"").append(kind).append("\"}").toString();
+  }
+
+  /** A string as JSON.stringify writes it. Control characters never get here. */
+  private static void json(StringBuilder text, String value) {
+    text.append('"');
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (c == '"' || c == '\\') {
+        text.append('\\');
+      }
+      text.append(c);
+    }
+    text.append('"');
+  }
+
+  private Finance.OrderToSettle lockedOrder(UUID orderId) {
+    Finance.OrderToSettle order = records.lockOrder(orderId).orElseThrow(FinanceService::notFound);
+    if (order.version() == LAST_VERSION) {
+      throw new ApplicationException(ErrorCode.ORDER_LIMIT);
+    }
+    return order;
+  }
+
+  /** The customer under lock, whose account is as the decision was made on. */
+  private void lockedCustomer(UUID customerId, int expectedVersion) {
+    Finance.Customer customer =
+        records.lockCustomer(customerId).orElseThrow(FinanceService::notFound);
+    if (customer.version() != expectedVersion) {
+      throw new ApplicationException(ErrorCode.FINANCE_STALE);
+    }
+    if (customer.version() == LAST_VERSION) {
+      throw new ApplicationException(ErrorCode.FINANCE_LIMIT);
+    }
   }
 
   /**

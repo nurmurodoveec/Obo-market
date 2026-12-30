@@ -8,7 +8,9 @@ import {
   fetchCustomerPayments,
   fetchOperation,
   fetchOrderFinance,
+  record,
   settleOrder,
+  type Recording,
 } from './api'
 import { isOutcomeUnknown, type OrderFinance, type Receipt, type Settlement } from './model'
 
@@ -79,14 +81,9 @@ export class UnknownOutcomeError extends Error {
  * found, it was not, and the first failure stands. Only when that cannot be read either is the
  * outcome unknown, and sending the very same operation again is then the safe way to learn it.
  */
-async function recordedFor(
-  finance: OrderFinance,
-  settlement: Settlement,
-  operationId: string,
-  session: Session,
-): Promise<Receipt> {
+async function recordedFor(send: () => Promise<Receipt>, operationId: string): Promise<Receipt> {
   try {
-    return await settleOrder(finance, settlement, operationId, session)
+    return await send()
   } catch (error) {
     if (!isOutcomeUnknown(error)) throw error
     let receipt: Receipt | null
@@ -109,7 +106,27 @@ export function useSettleOrder(session: Session) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (step: { finance: OrderFinance; settlement: Settlement; operationId: string }) =>
-      recordedFor(step.finance, step.settlement, step.operationId, session),
+      recordedFor(
+        () => settleOrder(step.finance, step.settlement, step.operationId, session),
+        step.operationId,
+      ),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: orderDeskKeys.all }),
+        queryClient.invalidateQueries({ queryKey: financeKeys.all }),
+      ]),
+  })
+}
+
+/**
+ * One recording about a customer's debt or a payment. As with a settlement, everything about
+ * orders and money is read again whatever the outcome.
+ */
+export function useRecord(session: Session) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (recording: Recording) =>
+      recordedFor(() => record(recording, session), recording.body.operationId),
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: orderDeskKeys.all }),

@@ -121,8 +121,8 @@ describe('CustomerAccountPage', () => {
 
     await waitFor(() =>
       expect(rowsOf('To‘lovlar')).toEqual([
-        'Naqd100 000 so‘m16.12.2026, 14:00ownerBuyurtmani ochish',
-        'Karta45 000 so‘m16.12.2026, 14:00ownerTuzatilgan, avval 50 000 so‘m',
+        'Naqd100 000 so‘m16.12.2026, 14:00ownerBuyurtmani ochishTo‘g‘rilash',
+        'Karta45 000 so‘m16.12.2026, 14:00ownerTuzatilgan, avval 50 000 so‘mTo‘g‘rilash',
       ]),
     )
     expect(

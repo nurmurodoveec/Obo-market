@@ -134,6 +134,146 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: recordDebtPayment
+      summary: Record a payment of what a customer owes
+      description: >
+        The customer owes that much less. With `orderId` the payment is counted towards that order,
+        which must be this customer's, completed and recorded as paid for, and it is no more than
+        is still unpaid of it. The money was received no later than a minute from now. The
+        customer's account gets its next version, and so does the order.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: Origin, in: header, required: true, schema: { type: string } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { $ref: '#/components/schemas/Token' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operationId, confirmed, expectedVersion, amountUzs, method, receivedAt]
+              properties:
+                operationId: { type: string, format: uuid }
+                confirmed: { type: boolean, enum: [true], description: That a person looked at the amounts and agreed. }
+                expectedVersion: { type: integer, minimum: 1, description: The version of the customer's account the decision was made on. }
+                amountUzs: { $ref: '#/components/schemas/Uzs' }
+                method: { $ref: '#/components/schemas/PaymentMethod' }
+                receivedAt: { type: string, description: 'A moment in UTC, e.g. 2026-03-02T10:00:00Z.' }
+                reason: { $ref: '#/components/schemas/Reason' }
+                orderId: { type: string, format: uuid }
+      responses:
+        '200': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/admin/finance/customers/{id}/opening:
+    post:
+      operationId: recordOpeningDebt
+      summary: Record what a customer owed before these records began
+      description: Once per customer. The customer's account gets its next version.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: Origin, in: header, required: true, schema: { type: string } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { $ref: '#/components/schemas/Token' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operationId, confirmed, expectedVersion, amountUzs, reason]
+              properties:
+                operationId: { type: string, format: uuid }
+                confirmed: { type: boolean, enum: [true], description: That a person looked at the amounts and agreed. }
+                expectedVersion: { type: integer, minimum: 1, description: The version of the customer's account the decision was made on. }
+                amountUzs: { $ref: '#/components/schemas/Uzs' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/admin/finance/customers/{id}/adjustments:
+    post:
+      operationId: adjustCustomerDebt
+      summary: Raise or lower what a customer owes, for a reason
+      description: >
+        An amount above nothing raises the debt, one below lowers it, never below nothing. The
+        customer's account gets its next version.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: Origin, in: header, required: true, schema: { type: string } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { $ref: '#/components/schemas/Token' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operationId, confirmed, expectedVersion, amountUzs, reason]
+              properties:
+                operationId: { type: string, format: uuid }
+                confirmed: { type: boolean, enum: [true], description: That a person looked at the amounts and agreed. }
+                expectedVersion: { type: integer, minimum: 1, description: The version of the customer's account the decision was made on. }
+                amountUzs: { type: string, pattern: '^-?[1-9][0-9]{0,18}$' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/admin/finance/payments/{id}/corrections:
+    post:
+      operationId: correctPayment
+      summary: Record what a payment really was
+      description: >
+        Its amount, how and when it was received. The payment stays as it was written; the newest
+        correction is what it counts as. When the amount differs, the customer's debt moves by the
+        difference with an adjustment of its own. A guest's payment keeps its amount, and
+        `expectedVersion` is then the version of the order. Something must differ from what the
+        payment counts as now. The customer's account and the order get their next versions.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: Origin, in: header, required: true, schema: { type: string } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { $ref: '#/components/schemas/Token' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operationId, confirmed, expectedVersion, expectedCorrectionRevision, amountUzs, method, receivedAt, reason]
+              properties:
+                operationId: { type: string, format: uuid }
+                confirmed: { type: boolean, enum: [true], description: That a person looked at the amounts and agreed. }
+                expectedVersion: { type: integer, minimum: 1, description: The version of the customer's account the decision was made on. }
+                expectedCorrectionRevision: { type: integer, minimum: 0, maximum: 2147483646, description: The number of the payment's newest correction; 0 when it has none. }
+                amountUzs: { $ref: '#/components/schemas/Amount' }
+                method: { $ref: '#/components/schemas/PaymentMethod' }
+                receivedAt: { type: string, description: 'A moment in UTC, e.g. 2026-03-02T10:00:00Z.' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
   /api/admin/finance/orders/{id}:
     get:
       operationId: readOrderFinance
@@ -270,7 +410,11 @@ components:
         `ORDER_SETTLED`, `FINANCE_LEGACY_REVIEW` (payments or movements are kept for the order
         already), `INVALID_SETTLEMENT` (the amount does not fit the mode), `GUEST_DEBT_FORBIDDEN`,
         `FINANCE_LIMIT`, `IDEMPOTENCY_CONFLICT` (the operation id was used with other
-        instructions), `FINANCE_BUSY` (send the same operation again); 413 `REQUEST_TOO_LARGE`;
+        instructions), `FINANCE_BUSY` (send the same operation again), `FINANCE_STALE` (the
+        customer's account, a guest's order or the payment changed since the decision),
+        `OVERPAYMENT` (the customer would owe less than nothing, or an order would be paid for
+        more than it costs), `OPENING_EXISTS`, `PAYMENT_ORDER_INVALID` (not this customer's
+        recorded order), `PAYMENT_UNCHANGED`, `GUEST_PAYMENT_CORRECTION_UNSUPPORTED`; 413 `REQUEST_TOO_LARGE`;
         429 `RATE_LIMITED`; 500 `FINANCE_INTEGRITY` (an account below nothing, or more paid for an
         order than it costs).
       content:
@@ -293,6 +437,7 @@ components:
     Uzs: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
     Amount: { type: string, pattern: '^(0|[1-9][0-9]{0,18})$' }
     SettlementMode: { type: string, enum: [FULL, PARTIAL, CREDIT] }
+    Reason: { type: string, minLength: 1, description: '1 to 2000 characters once the space around them is gone; no control characters.' }
     PaymentMethod: { type: string, enum: [CASH, CARD, TRANSFER] }
     Actor:
       type: object

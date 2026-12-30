@@ -48,7 +48,7 @@ Modules, in migration order (endpoint counts are from the current system):
 | `catalog` | Categories, products, prices, variants, import, media | 5 public + 16 management + 3 import + 1 variants + 2 media |
 | `identity` | Sessions, registration, password policy, roles and permissions | 12 auth + 12 RBAC |
 | `ordering` | Cart quote, checkout, orders, returns, seller orders | 17 + 2 + 5 |
-| `payment` | Static payment QR, payment recording, settlements, customer ledger (built: the settlement of an order and the finance reads) | 9 + 10 finance |
+| `payment` | Static payment QR, payment recording, settlements, customer ledger (built: the settlement of an order, debts from before, payments of debts, adjustments, corrections of payments and the finance reads) | 9 + 10 finance |
 | `customer` | Customer profile, purchase history, customer price overrides | 3 |
 | `inventory` | Stock, locations, movements, reconciliation | 15 + 3 |
 | `settings` | Shop settings, exports, notifications, audit log | 7 |

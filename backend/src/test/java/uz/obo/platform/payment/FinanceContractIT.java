@@ -106,6 +106,107 @@ class FinanceContractIT {
         .matches(MATCHES_CONTRACT);
   }
 
+  @Test
+  void debtsPaymentsAdjustmentsAndCorrections() {
+    IdentityFixture identity = new IdentityFixture(jdbc, entityManager);
+    CatalogFixture catalog = new CatalogFixture(jdbc);
+    OrderFixture orders = new OrderFixture(jdbc);
+    UUID product = catalog.typeA("CH-001", catalog.category("Шоколад", 10)).create();
+    identity.liveSession(identity.admin("owner"));
+    UUID user = identity.customer("+998901112233", "Aziz Karimov");
+    UUID customer = identity.customerId(user);
+    identity.sync();
+    UUID order = completed(orders, product).byCustomer(customer, user).create();
+    String received =
+        Instant.now().minus(5, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS).toString();
+    String account = "/customers/" + customer;
+    String start = "{\"operationId\":\"%s\",\"confirmed\":true,\"expectedVersion\":%d,";
+    String opening =
+        (start + "\"amountUzs\":\"500000\",\"reason\":\"Eski qarz\"}")
+            .formatted(UUID.randomUUID(), 1);
+
+    assertThat(post(account + "/opening", opening)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(post(account + "/opening", opening)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(
+            post(
+                account + "/opening",
+                (start + "\"amountUzs\":\"1\",\"reason\":\"Yana\"}")
+                    .formatted(UUID.randomUUID(), 2)))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            post(
+                account + "/adjustments",
+                (start + "\"amountUzs\":\"-1000\",\"reason\":\"Kechirildi\"}")
+                    .formatted(UUID.randomUUID(), 2)))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            post(
+                account + "/adjustments",
+                (start + "\"amountUzs\":\"-999999999\",\"reason\":\"Ko‘p\"}")
+                    .formatted(UUID.randomUUID(), 3)))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(settle(order, body(UUID.randomUUID(), "PARTIAL", 100_000, "CASH", received)))
+        .hasStatusOk();
+    String paying =
+        (start + "\"amountUzs\":\"80000\",\"method\":\"CARD\",\"receivedAt\":\"%s\"")
+            .formatted(UUID.randomUUID(), 4, received);
+    assertThat(post(account + "/payments", paying + ",\"orderId\":\"" + order + "\"}"))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            post(
+                account + "/payments",
+                (start
+                        + "\"amountUzs\":\"1000\",\"method\":\"CASH\",\"receivedAt\":\"%s\","
+                        + "\"reason\":\"Naqd\"}")
+                    .formatted(UUID.randomUUID(), 5, received)))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(post(account + "/payments", paying + "}")).hasStatus(409).matches(MATCHES_CONTRACT);
+    UUID payment =
+        jdbc.sql("SELECT id FROM order_payments WHERE order_id = ? AND amount_uzs = 80000")
+            .param(order)
+            .query(UUID.class)
+            .single();
+    String correcting =
+        (start
+                + "\"expectedCorrectionRevision\":%d,\"amountUzs\":\"70000\","
+                + "\"method\":\"TRANSFER\",\"receivedAt\":\"%s\",\"reason\":\"Kam\"}")
+            .formatted(UUID.randomUUID(), 6, 0, received);
+    assertThat(post("/payments/" + payment + "/corrections", correcting))
+        .hasStatusOk()
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            post(
+                "/payments/" + UUID.randomUUID() + "/corrections",
+                correcting.replace("70000", "7")))
+        .hasStatus(409)
+        .matches(MATCHES_CONTRACT);
+    assertThat(
+            post(
+                "/payments/" + UUID.randomUUID() + "/corrections",
+                correcting.replaceFirst("[0-9a-f-]{36}", UUID.randomUUID().toString())))
+        .hasStatus(404)
+        .matches(MATCHES_CONTRACT);
+    assertThat(get(account)).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(get(account + "/payments")).hasStatusOk().matches(MATCHES_CONTRACT);
+    assertThat(get("/orders/" + order)).hasStatusOk().matches(MATCHES_CONTRACT);
+  }
+
+  private MvcTestResult post(String path, String body) {
+    return mvc.post()
+        .uri(FINANCE + path)
+        .header("Origin", "https://shop.test")
+        .contentType(MediaType.APPLICATION_JSON)
+        .cookie(new Cookie("__Host-obo_session", IdentityFixture.SESSION_TOKEN))
+        .header("X-CSRF-Token", IdentityFixture.CSRF_TOKEN)
+        .content(body)
+        .exchange();
+  }
+
   private static OrderFixture.Row completed(OrderFixture orders, UUID product) {
     return orders.order().line(product, "CH-001", "BOX", 2, 190_000).status("COMPLETED").gathered();
   }

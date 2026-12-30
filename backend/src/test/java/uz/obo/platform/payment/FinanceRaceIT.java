@@ -95,6 +95,14 @@ class FinanceRaceIT {
           jdbc.sql("SET LOCAL session_replication_role = replica").update();
           jdbc.sql("DELETE FROM idempotency_records WHERE actor_id = ?").param(admin).update();
           jdbc.sql("DELETE FROM audit_log WHERE actor_id = ?").param(admin).update();
+          jdbc.sql(
+                  "DELETE FROM payment_corrections WHERE payment_id IN"
+                      + " (SELECT id FROM order_payments WHERE customer_id = ?)")
+              .param(customer)
+              .update();
+          jdbc.sql("DELETE FROM order_settlements WHERE order_id = ?").param(order).update();
+          jdbc.sql("DELETE FROM customer_ledger WHERE customer_id = ?").param(customer).update();
+          jdbc.sql("DELETE FROM order_payments WHERE customer_id = ?").param(customer).update();
           for (String table :
               List.of(
                   "order_settlements",
@@ -118,6 +126,7 @@ class FinanceRaceIT {
             "orders",
             "order_settlements",
             "order_payments",
+            "payment_corrections",
             "customer_ledger",
             "idempotency_records",
             "audit_log",
@@ -160,6 +169,107 @@ class FinanceRaceIT {
             .query(Long.class)
             .single();
     assertRecordedOnce(paid);
+  }
+
+  @Test
+  void manyChangesOfOneAccountDecidedOnOneVersionRecordOne() throws Exception {
+    List<String> outcomes =
+        atOnce(
+            AT_ONCE,
+            turn ->
+                () ->
+                    finance
+                        .adjust(
+                            session,
+                            customer,
+                            new FinanceService.Movement(
+                                UUID.randomUUID(), 1, 1_000 + turn, "Poyga " + turn))
+                        .toString());
+
+    assertThat(outcomes).filteredOn(outcome -> outcome.startsWith("ok")).hasSize(1);
+    assertThat(outcomes)
+        .allMatch(outcome ->
+            outcome.startsWith("ok") || List.of("FINANCE_STALE", "FINANCE_BUSY").contains(outcome));
+    assertThat(count("SELECT count(*) FROM customer_ledger")).isOne();
+    assertThat(count("SELECT count(*) FROM idempotency_records")).isOne();
+    assertThat(count("SELECT count(*) FROM audit_log WHERE action = 'FINANCE_ADJUSTMENT'")).isOne();
+    assertThat(count("SELECT finance_version FROM customers")).isEqualTo(2);
+    assertThat(count("SELECT sum(amount_uzs) FROM customer_ledger")).isBetween(1_000, 1_005);
+  }
+
+  @Test
+  void aDebtPaidManyTimesAtOnceIsPaidOnce() throws Exception {
+    finance.opening(
+        session, customer, new FinanceService.Movement(UUID.randomUUID(), 1, 5_000, "Eski qarz"));
+    Instant received = Instant.parse("2026-12-01T09:00:00Z");
+
+    // Each asks for more than half of what is owed: two of them would leave less than nothing.
+    List<String> outcomes =
+        atOnce(
+            AT_ONCE,
+            turn ->
+                () ->
+                    finance
+                        .pay(
+                            session,
+                            customer,
+                            new FinanceService.DebtPayment(
+                                UUID.randomUUID(),
+                                2,
+                                3_000,
+                                Finance.PaymentMethod.CASH,
+                                received.toString(),
+                                received,
+                                null,
+                                null))
+                        .toString());
+
+    assertThat(outcomes).filteredOn(outcome -> outcome.startsWith("ok")).hasSize(1);
+    assertThat(outcomes)
+        .allMatch(outcome ->
+            outcome.startsWith("ok") || List.of("FINANCE_STALE", "FINANCE_BUSY").contains(outcome));
+    assertThat(count("SELECT count(*) FROM order_payments")).isOne();
+    assertThat(count("SELECT sum(amount_uzs) FROM customer_ledger")).isEqualTo(2_000);
+    assertThat(count("SELECT finance_version FROM customers")).isEqualTo(3);
+  }
+
+  @Test
+  void aPaymentCorrectedManyTimesAtOnceGetsOneCorrection() throws Exception {
+    partial(UUID.randomUUID(), 100_000);
+    UUID payment = jdbc.sql("SELECT id FROM order_payments").query(UUID.class).single();
+    Instant received = Instant.parse("2026-12-01T09:00:00Z");
+
+    List<String> outcomes =
+        atOnce(
+            AT_ONCE,
+            turn ->
+                () ->
+                    finance
+                        .correct(
+                            session,
+                            payment,
+                            new FinanceService.Correction(
+                                UUID.randomUUID(),
+                                2,
+                                0,
+                                90_000 + turn,
+                                Finance.PaymentMethod.CARD,
+                                received.toString(),
+                                received,
+                                "Poyga " + turn))
+                        .toString());
+
+    assertThat(outcomes).filteredOn(outcome -> outcome.startsWith("ok")).hasSize(1);
+    assertThat(outcomes)
+        .allMatch(outcome ->
+            outcome.startsWith("ok") || List.of("FINANCE_STALE", "FINANCE_BUSY").contains(outcome));
+    assertThat(count("SELECT count(*) FROM payment_corrections")).isOne();
+    int counted = count("SELECT amount_uzs FROM payment_corrections");
+    // The charge of the settlement and the one adjustment: the customer owes the rest of the order.
+    assertThat(count("SELECT count(*) FROM customer_ledger")).isEqualTo(2);
+    assertThat(count("SELECT sum(amount_uzs) FROM customer_ledger")).isEqualTo(300_000 - counted);
+    assertThat(new OrderFixture(jdbc).versionOf(order)).isEqualTo(3);
+    assertThat(count("SELECT finance_version FROM customers")).isEqualTo(3);
   }
 
   /** Kept for good, so the database has run the checks it leaves until then. */
